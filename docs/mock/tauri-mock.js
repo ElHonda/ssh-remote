@@ -1,0 +1,264 @@
+/*
+ * Backend SIMULADO, só para gerar o manual (Playwright não consegue dirigir a janela do Tauri).
+ * Implementa os mesmos comandos de `src-tauri/src/lib.rs` com o mesmo formato de resposta e erro.
+ * Um teste (`docs/mock/contract.test.ts`) garante que esta lista não se afasta dos comandos reais.
+ *
+ * Configuração: `window.__MOCK_SEED__` (definido antes do app carregar) e controles em `window.__mock`.
+ */
+(() => {
+  const seed = window.__MOCK_SEED__ || {};
+  const KEY = "__mock_state__";
+  const clone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  // ---- estado "em disco" (sobrevive a reload, como os arquivos do app) ----
+  const load = () => {
+    try { const raw = sessionStorage.getItem(KEY); if (raw) return JSON.parse(raw); } catch { /* sem storage */ }
+    return {
+      vault: { exists: !!seed.vaultExists, password: seed.vaultPassword ?? null },
+      secrets: clone(seed.secrets) ?? {},
+      roots: clone(seed.roots) ?? [],
+      trusted: clone(seed.trusted) ?? [],
+      workspace: clone(seed.workspace) ?? null,
+      imported: false,
+    };
+  };
+  const disk = load();
+  const save = () => { try { sessionStorage.setItem(KEY, JSON.stringify(disk)); } catch { /* sem storage */ } };
+  save();
+
+  // ---- estado de memória (some no reload) ----
+  const mem = {
+    unlocked: false,
+    sessions: new Map(),
+    blackout: false,
+    behavior: clone(seed.behavior) ?? {}, // connId -> { authFail, unknownHost, refuse }
+    dialogs: { ask: seed.askAnswer ?? "Yes", open: seed.openPath ?? "/home/usuario/exportacao-mremoteng.xml" },
+    log: [],
+  };
+
+  // ---- callbacks / canais (contrato do @tauri-apps/api/core) ----
+  const callbacks = new Map();
+  let nextCb = 1;
+  const counters = new Map(); // id do canal -> próximo índice
+  const transformCallback = (cb) => { const id = nextCb++; callbacks.set(id, cb); return id; };
+  const unregisterCallback = (id) => { callbacks.delete(id); counters.delete(id); };
+  const emit = (channel, message) => {
+    if (!channel || !callbacks.has(channel.id)) return;
+    const index = counters.get(channel.id) ?? 0;
+    counters.set(channel.id, index + 1);
+    callbacks.get(channel.id)({ index, message });
+  };
+  const bytes = (s) => new TextEncoder().encode(s).buffer;
+
+  // ---- árvore ----
+  const walk = (nodes, fn, path = []) => {
+    for (const n of nodes) {
+      fn(n, path);
+      if (n.kind === "folder") walk(n.children, fn, [...path, n]);
+    }
+  };
+  const findConn = (id) => { let out = null; walk(disk.roots, (n, p) => { if (n.kind === "connection" && n.id === id) out = { conn: n, path: p }; }); return out; };
+  const typed = (kind, extra = {}) => ({ kind, ...extra });
+
+  // ---- herança (espelha src-tauri/src/resolve.rs) ----
+  const ownAuth = (c) => ({ method: c.use_agent ? "agent" : c.key_path ? "key" : "password", key_path: c.key_path ?? null, secret_ref: c.secret_ref ?? null });
+  const nearest = (path, pick) => {
+    for (let i = path.length - 1; i >= 0; i--) {
+      const v = pick(path[i].defaults || {});
+      if (v !== null && v !== undefined) return { value: v, source: { kind: "folder", id: path[i].id, name: path[i].name } };
+    }
+    return null;
+  };
+  const resolve = (c, path) => {
+    const inh = c.inherit || {};
+    const pick = (flag, fn, own) => (flag && nearest(path, fn)) || { value: own, source: { kind: "own" } };
+    const jump = pick(inh.jump_host, (d) => d.jump_host, c.jump_host ?? null);
+    if (inh.jump_host && jump.value === c.id) jump.value = null;
+    return {
+      user: pick(inh.user, (d) => d.user, c.user),
+      port: pick(inh.port, (d) => d.port, c.port),
+      auth: pick(inh.auth, (d) => d.auth, ownAuth(c)),
+      jump_host: jump,
+      auto_reconnect: pick(inh.auto_reconnect, (d) => d.auto_reconnect, !!c.auto_reconnect),
+    };
+  };
+  const folderView = (parent) => {
+    if (parent === null || parent === undefined) return { user: null, port: null, auth: null, jump_host: null, auto_reconnect: null };
+    let path = null;
+    const dfs = (nodes, stack) => { for (const n of nodes) if (n.kind === "folder") { const s = [...stack, n]; if (n.id === parent) { path = s; return true; } if (dfs(n.children, s)) return true; } return false; };
+    dfs(disk.roots, []);
+    if (!path) return null;
+    return {
+      user: nearest(path, (d) => d.user), port: nearest(path, (d) => d.port), auth: nearest(path, (d) => d.auth),
+      jump_host: nearest(path, (d) => d.jump_host), auto_reconnect: nearest(path, (d) => d.auto_reconnect),
+    };
+  };
+
+  // ---- importação (mesma lógica de contagem de merge.rs, simplificada) ----
+  const importTree = () => clone(seed.importTree) ?? [];
+  const countImport = (mode) => {
+    const existing = new Map();
+    walk(disk.roots, (n) => existing.set(n.id, n));
+    const s = { added_folders: 0, added_connections: 0, updated_folders: 0, updated_connections: 0, unchanged: 0, id_conflicts: 0, secrets_to_store: 0 };
+    let imported = 0;
+    walk(importTree(), (n) => {
+      if (n.kind === "connection") imported++;
+      const cur = existing.get(n.id);
+      if (!cur) { n.kind === "folder" ? s.added_folders++ : s.added_connections++; if (n.kind === "connection" && n.secret_ref) s.secrets_to_store++; return; }
+      if (mode === "add_and_update") {
+        const keys = n.kind === "folder" ? ["name"] : ["name", "host", "port", "user"];
+        if (keys.some((k) => cur[k] !== n[k])) { n.kind === "folder" ? s.updated_folders++ : s.updated_connections++; return; }
+      }
+      s.unchanged++;
+    });
+    return { imported, summary: s };
+  };
+  const previewImport = (args) => {
+    if (args.masterPassword === "errada") throw typed("message", { message: "senha mestra incorreta" });
+    const { imported, summary } = countImport(args.mode);
+    return {
+      report: { imported, skipped_non_ssh: seed.importSkipped ?? 0, unsupported_ssh1: 0, passwords_decrypted: imported, passwords_failed: 0, folder_defaults: seed.importFolderDefaults ?? 0 },
+      summary, needs_vault: summary.secrets_to_store > 0 && !mem.unlocked,
+    };
+  };
+
+  // ---- sessões simuladas ----
+  const hostnameOf = (c) => c.name.toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  const FILES = ["backup.tar.gz", "deploy.sh", "logs", "README.md"];
+  const runLine = (s, line) => {
+    const [cmd, ...rest] = line.trim().split(/\s+/);
+    const arg = rest.join(" ");
+    switch (cmd) {
+      case "": return "";
+      case "whoami": return s.user;
+      case "hostname": return s.host;
+      case "pwd": return `/home/${s.user}`;
+      case "ls": return FILES.join("  ");
+      case "uname": return "Linux " + s.host + " 6.1.0 #1 SMP x86_64 GNU/Linux";
+      case "date": return "seg nov  9 14:32:07 -03 2026";
+      case "uptime": return " 14:32:07 up 41 days,  3:12,  1 user,  load average: 0.08, 0.03, 0.01";
+      case "echo": return arg.replace(/^["']|["']$/g, "");
+      case "exit": case "logout": return null; // encerra
+      default: return `sh: ${cmd}: not found`;
+    }
+  };
+  const banner = (s) => `Welcome to Alpine!\r\n\r\nThe Alpine Wiki contains a large amount of how-to guides and general\r\ninformation about administrating Alpine systems.\r\n\r\n${s.host}:~$ `;
+
+  const openSession = async (a) => {
+    const found = findConn(a.id);
+    if (!found) throw typed("message", { message: "conexão não encontrada" });
+    const eff = resolve(found.conn, found.path);
+    const b = mem.behavior[a.id] || {};
+    const hostKey = `${found.conn.host}:${eff.port.value}`;
+    await sleep(60);
+    if (mem.blackout || b.refuse) throw typed("message", { message: "Connection refused (os error 111)" });
+    if (b.unknownHost && !disk.trusted.includes(hostKey)) throw typed("host_key_unknown", { host: found.conn.host, port: eff.port.value, fingerprint: "SHA256:Lq8mVx3Dk2uJ0nR7sYw1bT9cZfA4eHgP6oXi5vKjNuE" });
+    if (b.passphrase && a.passphrase !== b.passphrase) throw typed("passphrase_required", { path: "~/.ssh/id_ed25519" });
+    const needsPw = eff.auth.value.method === "password";
+    if (needsPw && !mem.unlocked) throw typed("vault_locked");
+    if (b.authFail) throw typed("auth_failed");
+    const s = { id: a.sessionId, host: hostnameOf(found.conn), user: eff.user.value || "usuario", line: "", out: a.onOutput, close: a.onClose, alive: true, connId: a.id };
+    mem.sessions.set(a.sessionId, s);
+    setTimeout(() => s.alive && emit(s.out, bytes(banner(s))), 30);
+  };
+  const writeSession = (a) => {
+    const s = mem.sessions.get(a.sessionId);
+    if (!s || !s.alive) return;
+    const text = new TextDecoder().decode(new Uint8Array(a.data));
+    let out = "";
+    for (const ch of text) {
+      if (ch === "\r" || ch === "\n") {
+        const res = runLine(s, s.line);
+        s.line = "";
+        if (res === null) { out += "\r\nlogout\r\n"; emit(s.out, bytes(out)); s.alive = false; mem.sessions.delete(s.id); emit(s.close, typed("exited", { code: 0 })); return; }
+        out += "\r\n" + (res ? res + "\r\n" : "") + `${s.host}:~$ `;
+      } else if (ch === "\x7f") {
+        if (s.line.length) { s.line = s.line.slice(0, -1); out += "\b \b"; }
+      } else if (ch >= " ") { s.line += ch; out += ch; }
+    }
+    if (out) emit(s.out, bytes(out));
+  };
+
+  // ---- comandos (mesmos nomes e formatos do backend real) ----
+  const handlers = {
+    vault_status: () => ({ exists: disk.vault.exists, unlocked: mem.unlocked }),
+    vault_unlock: ({ password }) => {
+      if (!disk.vault.exists) { disk.vault = { exists: true, password }; mem.unlocked = true; save(); return; }
+      if (disk.vault.password !== password) throw typed("message", { message: "senha mestra incorreta ou cofre corrompido" });
+      mem.unlocked = true;
+    },
+    set_secret: ({ id, password }) => {
+      if (!mem.unlocked) throw typed("vault_locked");
+      if (password) disk.secrets[id] = password; else delete disk.secrets[id];
+      save();
+    },
+    has_secret: ({ id }) => mem.unlocked && id in disk.secrets,
+    list_connections: () => clone(disk.roots),
+    save_connections: ({ roots }) => { disk.roots = clone(roots); save(); },
+    resolve_connections: () => { const out = {}; walk(disk.roots, (n, p) => { if (n.kind === "connection") out[n.id] = resolve(n, p); }); return out; },
+    folder_view: ({ parent }) => folderView(parent),
+    import_preview: previewImport,
+    import_mremoteng: (a) => {
+      const prev = previewImport(a);
+      if (prev.needs_vault) throw typed("vault_locked");
+      const existing = new Set(); walk(disk.roots, (n) => existing.add(n.id));
+      // Só acrescenta o que é novo, na pasta de origem (ou na raiz) — suficiente para as capturas.
+      const add = (nodes, into) => { for (const n of nodes) { if (existing.has(n.id)) { if (n.kind === "folder") add(n.children, disk.roots); continue; } if (n.kind === "folder") { const f = { ...n, children: [] }; into.push(f); existing.add(n.id); add(n.children, f.children); } else { into.push(n); existing.add(n.id); } } };
+      add(importTree(), disk.roots);
+      disk.imported = true; save();
+      return prev;
+    },
+    trust_host: ({ host, port }) => { disk.trusted.push(`${host}:${port}`); save(); },
+    test_connection: async ({ id }) => {
+      const found = findConn(id);
+      if (!found) throw typed("message", { message: "conexão não encontrada" });
+      const b = mem.behavior[id] || {};
+      const eff = resolve(found.conn, found.path);
+      await sleep(80);
+      if (b.refuse || mem.blackout) throw typed("message", { message: "Connection refused (os error 111)" });
+      if (b.unknownHost && !disk.trusted.includes(`${found.conn.host}:${eff.port.value}`)) throw typed("host_key_unknown", { host: found.conn.host, port: eff.port.value, fingerprint: "SHA256:Lq8mVx3Dk2uJ0nR7sYw1bT9cZfA4eHgP6oXi5vKjNuE" });
+      if (eff.auth.value.method === "password" && !mem.unlocked) throw typed("vault_locked");
+      if (b.authFail) throw typed("auth_failed");
+    },
+    save_workspace: ({ layout }) => { disk.workspace = clone(layout); save(); },
+    load_workspace: () => clone(disk.workspace) ?? null,
+    session_open: openSession,
+    session_write: writeSession,
+    session_resize: () => {},
+    session_close: ({ sessionId }) => { const s = mem.sessions.get(sessionId); if (s) { s.alive = false; mem.sessions.delete(sessionId); } },
+    // Plugin de diálogo: `ask` vira `message` com YesNo e espera "Yes"/"No".
+    "plugin:dialog|message": () => mem.dialogs.ask,
+    "plugin:dialog|open": () => mem.dialogs.open,
+  };
+
+  window.__TAURI_INTERNALS__ = {
+    transformCallback, unregisterCallback,
+    convertFileSrc: (p) => p,
+    metadata: { currentWindow: { label: "main" }, currentWebview: { label: "main", windowLabel: "main" } },
+    invoke: async (cmd, args = {}) => {
+      mem.log.push({ cmd, args: cmd.startsWith("session_write") ? "…" : args });
+      const h = handlers[cmd];
+      if (!h) throw typed("message", { message: `comando simulado ausente: ${cmd}` });
+      return h(args);
+    },
+  };
+
+  // ---- controles para os cenários ----
+  window.__mock = {
+    commands: Object.keys(handlers),
+    disk: () => clone(disk),
+    sessions: () => [...mem.sessions.values()].map((s) => ({ id: s.id, connId: s.connId })),
+    /** Derruba as sessões (todas, ou só as de uma conexão) como se a rede tivesse caído. */
+    drop(connId, message = "o servidor encerrou a conexão ou a rede caiu") {
+      for (const s of [...mem.sessions.values()]) {
+        if (connId && s.connId !== connId) continue;
+        s.alive = false; mem.sessions.delete(s.id); emit(s.close, typed("dropped", { message }));
+      }
+    },
+    blackout(on) { mem.blackout = !!on; },
+    behavior(connId, b) { mem.behavior[connId] = { ...(mem.behavior[connId] || {}), ...b }; },
+    answerAsk(a) { mem.dialogs.ask = a; },
+    log: () => clone(mem.log),
+  };
+})();
