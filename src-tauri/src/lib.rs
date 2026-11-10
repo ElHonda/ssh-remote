@@ -1,0 +1,37 @@
+pub mod commands;
+pub mod import;
+pub mod model;
+pub mod resolve;
+pub mod sessions;
+pub mod ssh;
+pub mod store;
+pub mod target;
+pub mod vault;
+
+pub fn run() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .manage(commands::AppState::default())
+        .invoke_handler(tauri::generate_handler![
+            commands::vault_status,
+            commands::vault_unlock,
+            commands::set_secret,
+            commands::has_secret,
+            commands::list_connections,
+            commands::save_connections,
+            commands::import_preview,
+            commands::import_mremoteng,
+            commands::resolve_connections,
+            commands::folder_view,
+            commands::save_workspace,
+            commands::load_workspace,
+            commands::trust_host,
+            commands::test_connection,
+            commands::session_open,
+            commands::session_write,
+            commands::session_resize,
+            commands::session_close,
+        ])
+        .run(tauri::generate_context!())
+        .expect("erro ao iniciar o app");
+}
