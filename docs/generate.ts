@@ -6,6 +6,7 @@
  *
  * `--only` regenera só esses capítulos e remonta o manual com os dados salvos dos demais.
  */
+import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { chromium } from "playwright";
@@ -39,6 +40,13 @@ for (const id of [...(only ?? []), ...except]) {
   }
 }
 
+/** SHA-256 do HTML e de todas as imagens: identifica o conteúdo que o PDF reproduz. */
+function contentDigest(htmlPath: string, imgDir: string): string {
+  const h = createHash("sha256").update(readFileSync(htmlPath));
+  for (const f of readdirSync(imgDir).sort()) h.update(f).update(readFileSync(join(imgDir, f)));
+  return h.digest("hex");
+}
+
 mkdirSync(dataDir, { recursive: true });
 const server = await serveDist(dist);
 const browser = await chromium.launch();
@@ -67,10 +75,21 @@ try {
       .filter((c) => chapters.some((x) => x.id === c.id))
       .sort((a, b) => a.number - b.number);
     const html = writeManual(outDir, all);
-    const manifest: ManualManifest = { appVersion: appVersion(), fingerprint: fingerprint() };
-    writeFileSync(join(outDir, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n");
-    if (!args.includes("--no-pdf")) await writePdf(browser, html, join(outDir, "manual.pdf"));
-    console.log(`\nManual: ${outDir}/MANUAL.md, index.html${args.includes("--no-pdf") ? "" : ", manual.pdf"}`);
+
+    // O PDF embute a data de criação, então regravá-lo muda os bytes mesmo sem mudança de conteúdo.
+    // Só refaz quando o conteúdo (HTML + imagens) mudou; senão o `git diff` fica limpo.
+    const manifestPath = join(outDir, "manifest.json");
+    const pdfPath = join(outDir, "manual.pdf");
+    const previous = existsSync(manifestPath) ? (JSON.parse(readFileSync(manifestPath, "utf8")) as ManualManifest) : null;
+    const digest = contentDigest(html, join(outDir, "img"));
+    const wantPdf = !args.includes("--no-pdf");
+    const pdfCurrent = existsSync(pdfPath) && previous?.pdfSource === digest;
+    if (wantPdf && !pdfCurrent) await writePdf(browser, html, pdfPath);
+    // Com --no-pdf, mantém o registro do PDF anterior (que continua valendo até alguém regerá-lo).
+    const pdfSource = wantPdf ? digest : previous?.pdfSource;
+    const manifest: ManualManifest = { appVersion: appVersion(), fingerprint: fingerprint(), ...(pdfSource ? { pdfSource } : {}) };
+    writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + "\n");
+    console.log(`\nManual: ${outDir}/MANUAL.md, index.html${wantPdf ? (pdfCurrent ? ", manual.pdf (sem mudanças)" : ", manual.pdf") : ""}`);
   }
 } finally {
   await browser.close();
