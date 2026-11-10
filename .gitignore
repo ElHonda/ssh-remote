@@ -1,0 +1,18 @@
+# Dependências e saídas de compilação
+node_modules/
+dist/
+src-tauri/target/
+src-tauri/gen/
+
+# DADOS REAIS DO USUÁRIO: nunca versionar. Um export do mRemoteNG tem hosts e senhas; mesmo cifradas,
+# a senha mestra padrão do mRemoteNG as abre. Para exemplos e testes use tests/fixtures/ (dados fictícios).
+/mRemoteExport*.xml
+/confCons*.xml
+/*.mremoteng.xml
+
+# Configuração local e lixo de editor/sistema
+mise.local.toml
+.DS_Store
+Thumbs.db
+*.bak
+*.mutbak
