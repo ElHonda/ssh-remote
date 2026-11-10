@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- Ícone-fonte do SSH Remote. Para trocar: edite este arquivo (ou substitua por um PNG 1024x1024)
+       e rode `npm run icons`. -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#16294a"/>
+      <stop offset="1" stop-color="#0a0f1c"/>
+    </linearGradient>
+  </defs>
+  <rect x="64" y="64" width="896" height="896" rx="200" fill="url(#bg)"/>
+  <rect x="64" y="64" width="896" height="896" rx="200" fill="none" stroke="#2b4a80" stroke-width="10"/>
+  <rect x="204" y="262" width="616" height="500" rx="64" fill="none" stroke="#4f9dff" stroke-width="44"/>
+  <path d="M330 440 L440 512 L330 584" fill="none" stroke="#4f9dff" stroke-width="44" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M500 600 H690" fill="none" stroke="#4f9dff" stroke-width="44" stroke-linecap="round"/>
+</svg>
