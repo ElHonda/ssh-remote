@@ -1,0 +1,9 @@
+# Scripts de shell precisam de LF mesmo num checkout no Windows (com CRLF o bash quebra).
+*.sh text eol=lf
+*.mjs text eol=lf
+# O restante usa a conversão padrão do git.
+* text=auto
+*.png binary
+*.ico binary
+*.icns binary
+*.pdf binary
