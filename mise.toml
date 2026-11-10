@@ -16,6 +16,11 @@ sudo apt-get install -y build-essential pkg-config libssl-dev libwebkit2gtk-4.1-
   libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev
 """
 
+[tasks.setup-windows]
+description = "Instala os pré-requisitos de sistema no Windows (VS Build Tools C++, WebView2, Git) via winget"
+run_windows = "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/setup-windows.ps1"
+run = "echo 'Esta tarefa é só para Windows (no Linux use: mise run setup-linux).'"
+
 [tasks.doctor]
 description = "Verifica as dependências de sistema do Tauri (Linux)"
 run = "node scripts/doctor.mjs"
