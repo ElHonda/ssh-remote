@@ -1,0 +1,147 @@
+# Compilação manual dos instaladores (Windows e Linux).
+#
+# Só roda quando acionado à mão: Actions > "Compilar instaladores" > Run workflow, informando a versão
+# e a plataforma. Não roda em push, pull request nem agendado.
+name: Compilar instaladores
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Versão do app, no formato X.Y.Z (ex.: 1.2.3). Vai para o instalador e para a tela Sobre."
+        required: true
+        type: string
+        default: "0.1.0"
+      platform:
+        description: "Plataforma a compilar"
+        required: true
+        type: choice
+        options:
+          - all
+          - windows
+          - linux
+        default: all
+      publish:
+        description: "Criar um RASCUNHO de Release (tag v<versão>) com os instaladores"
+        required: false
+        type: boolean
+        default: false
+
+# Só leitura por padrão; o job de Release pede escrita só para si.
+permissions:
+  contents: read
+
+# Duas compilações da mesma versão não correm juntas (a segunda espera a primeira).
+concurrency:
+  group: build-${{ inputs.version }}
+  cancel-in-progress: false
+
+jobs:
+  # Valida as entradas e confere o repositório numa máquina Linux barata, antes de gastar minutos de
+  # Windows (que custam o dobro).
+  plan:
+    name: Validar e planejar
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      matrix: ${{ steps.plan.outputs.matrix }}
+      publish: ${{ steps.plan.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Validar as entradas e montar a matriz
+        id: plan
+        run: npx tsx scripts/ci/plan.ts
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_PLATFORM: ${{ inputs.platform }}
+          INPUT_PUBLISH: ${{ inputs.publish }}
+      - name: O manual está em dia com a interface
+        run: npx tsx docs/status.ts
+      - name: Tipos e testes do frontend
+        run: |
+          npx tsc --noEmit
+          npx tsc -p docs/tsconfig.json
+          npx tsc -p scripts/tsconfig.json
+          npm test
+
+  build:
+    name: Compilar (${{ matrix.name }})
+    needs: plan
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+    defaults:
+      run:
+        # bash também no Windows: os mesmos comandos servem nas duas plataformas.
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "src-tauri -> target"
+          key: ${{ matrix.name }}
+      - name: Dependências do sistema (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file \
+            libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
+      - run: npm ci
+      - name: Aplicar a versão informada
+        run: npx tsx scripts/set-version.ts "$VERSION"
+      - name: Compilar e empacotar
+        run: npm run tauri build
+        env:
+          # Linux: o AppImage roda sem FUSE e sem depender do `strip` do sistema.
+          APPIMAGE_EXTRACT_AND_RUN: "1"
+          NO_STRIP: "true"
+      - name: Reunir os instaladores
+        run: bash scripts/ci/collect.sh "${{ matrix.name }}" "$VERSION"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ssh-remote-${{ needs.plan.outputs.version }}-${{ matrix.name }}
+          path: out/*
+          if-no-files-found: error
+          retention-days: 14
+
+  # Só roda se pedido e se TODAS as plataformas compilaram: nunca sai uma Release pela metade.
+  release:
+    name: Rascunho de Release
+    needs: [plan, build]
+    if: needs.plan.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: ssh-remote-${{ needs.plan.outputs.version }}-*
+          merge-multiple: true
+          path: out
+      - name: Criar o rascunho de Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: |
+          gh release create "v$VERSION" out/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --draft \
+            --title "SSH Remote v$VERSION" \
+            --generate-notes
