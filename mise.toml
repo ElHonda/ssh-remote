@@ -1,0 +1,95 @@
+min_version = "2024.12.0"
+
+[tools]
+node = "22"
+rust = { version = "stable", profile = "minimal", components = "clippy,rustfmt" }
+
+[env]
+_.path = ["{{config_root}}/node_modules/.bin"]
+RUST_BACKTRACE = "1"
+
+[tasks.setup-linux]
+description = "Instala as bibliotecas de sistema exigidas pelo Tauri (Debian/Ubuntu, usa sudo)"
+run = """
+sudo apt-get update
+sudo apt-get install -y build-essential pkg-config libssl-dev libwebkit2gtk-4.1-dev \
+  libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev
+"""
+
+[tasks.doctor]
+description = "Verifica as dependências de sistema do Tauri (Linux)"
+run = "node scripts/doctor.mjs"
+
+[tasks.install]
+description = "Instala as dependências do frontend"
+run = "npm install"
+sources = ["package.json", "package-lock.json"]
+outputs = ["node_modules/.package-lock.json"]
+
+[tasks.dev]
+description = "Abre o app em modo desenvolvimento (Tauri + Vite com hot reload)"
+depends = ["doctor", "install"]
+run = "npm run tauri dev"
+
+[tasks.web]
+description = "Só o frontend no navegador (sem backend; comandos Tauri falham)"
+depends = ["install"]
+run = "npm run dev"
+
+[tasks.test]
+description = "Todos os testes (Rust + frontend)"
+depends = ["test:rust", "test:web"]
+
+[tasks."test:rust"]
+description = "Testes Rust (importador mRemoteNG, cofre)"
+depends = ["doctor"]
+dir = "src-tauri"
+run = "cargo test --lib"
+
+[tasks."test:web"]
+description = "Testes do frontend (vitest)"
+depends = ["install"]
+run = "npm test"
+
+[tasks."test:ssh"]
+description = "Integração SSH contra um sshd local descartável (nunca contra hosts reais)"
+depends = ["doctor"]
+run = "bash scripts/test-ssh.sh"
+
+[tasks."test:docker"]
+description = "Integração SSH contra contêineres Docker (salto + alvo interno)"
+depends = ["doctor"]
+run = "bash scripts/test-docker.sh"
+
+[tasks.docs]
+description = "Gera o manual do usuário (capturas do Playwright -> docs/manual/). Ex.: mise run docs --only reconexao"
+depends = ["install"]
+run = "bash scripts/docs.sh"
+
+[tasks."docs:status"]
+description = "Falha se o manual versionado (e o embutido no app) estiver desatualizado em relação às fontes"
+depends = ["install"]
+run = "npx tsx docs/status.ts"
+
+[tasks."docs:check"]
+description = "Confere o gerador do manual: tipos, renderizador e contrato do backend simulado"
+depends = ["install"]
+run = [
+  "npx tsc -p docs/tsconfig.json",
+  "npx vitest run docs",
+]
+
+[tasks.check]
+description = "Typecheck, clippy e formatação"
+depends = ["doctor", "install"]
+run = [
+  "npx tsc --noEmit",
+  "npx tsc -p docs/tsconfig.json",
+  "cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings",
+  "cargo fmt --manifest-path src-tauri/Cargo.toml --check",
+]
+
+[tasks.build]
+description = "Gera os instaladores (npm run tauri build). Falha se o manual embutido estiver desatualizado"
+depends = ["doctor", "install", "docs:status"]
+run = "npm run tauri build"
