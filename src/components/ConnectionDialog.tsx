@@ -1,0 +1,322 @@
+import { useEffect, useState } from "react";
+import { open as openFile } from "@tauri-apps/plugin-dialog";
+import { NO_INHERIT, type AuthMethod, type Connection, type Folder, type FolderView, type Inherit } from "../types";
+import type { FolderOption } from "../lib/tree";
+import { api } from "../lib/api";
+import {
+  authSummary, defaultsFromForm, folderPasswordAction, formFromDefaults, inheritedHint,
+  validateConnection, validateDefaultsForm, viewField, type DefaultsForm,
+} from "../lib/inherit";
+import { InheritToggle } from "./InheritToggle";
+import { useHelp } from "../lib/help-context";
+
+interface Placement {
+  /** Pasta atual/destino (null = raiz). */
+  parentId: string | null;
+  /** Pastas disponíveis como destino. */
+  folders: FolderOption[];
+}
+
+export type DialogTarget =
+  | (Placement & { kind: "connection"; value: Connection; isNew: boolean; hasSecret: boolean; connectAfter?: boolean })
+  | (Placement & { kind: "folder"; value: Folder; isNew: boolean; hasSecret: boolean });
+
+export interface SaveResult {
+  node: Connection | Folder;
+  /** undefined = manter; "" = remover; texto = nova senha. (Da conexão, ou da pasta no caso de pastas.) */
+  password?: string;
+  parentId: string | null;
+  connectAfter: boolean;
+}
+
+interface Props {
+  target: DialogTarget;
+  onSave: (r: SaveResult) => void;
+  onCancel: () => void;
+  /** Candidatas a jump host. */
+  connections: Connection[];
+}
+
+export function newConnection(): Connection {
+  return {
+    kind: "connection", id: crypto.randomUUID(), name: "", host: "", port: 22, user: "",
+    protocol: "ssh2", description: "", panel: "", secret_ref: null, key_path: null,
+    use_agent: false, jump_host: null, auto_reconnect: false, inherit: { ...NO_INHERIT },
+  };
+}
+
+export function newFolder(): Folder {
+  return { kind: "folder", id: crypto.randomUUID(), name: "", children: [], defaults: {} };
+}
+
+function FolderSelect({ value, folders, onChange }: { value: string | null; folders: FolderOption[]; onChange: (v: string | null) => void }) {
+  return (
+    <label>Pasta
+      <select value={value ?? ""} onChange={(e) => onChange(e.target.value || null)}>
+        <option value="">(raiz)</option>
+        {folders.map((f) => (
+          <option key={f.id} value={f.id}>{" ".repeat(f.depth)}{f.name}</option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+function JumpSelect({ value, connections, exclude, disabled, onChange }: {
+  value: string | null; connections: Connection[]; exclude?: string; disabled?: boolean; onChange: (v: string | null) => void;
+}) {
+  return (
+    <select value={value ?? ""} disabled={disabled} onChange={(e) => onChange(e.target.value || null)}>
+      <option value="">Nenhum (direto)</option>
+      {connections.filter((x) => x.id !== exclude).map((x) => (
+        <option key={x.id} value={x.id}>{x.name} ({x.host})</option>
+      ))}
+    </select>
+  );
+}
+
+export function ConnectionDialog({ target, onSave, onCancel, connections }: Props) {
+  if (target.kind === "folder") return <FolderForm target={target} onSave={onSave} onCancel={onCancel} connections={connections} />;
+  return <ConnectionForm target={target} onSave={onSave} onCancel={onCancel} connections={connections} />;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Pasta: nome, local e os padrões que as conexões abaixo podem herdar.
+// ---------------------------------------------------------------------------------------------
+
+function FolderForm({ target, onSave, onCancel, connections }: Props & { target: Extract<DialogTarget, { kind: "folder" }> }) {
+  const [name, setName] = useState(target.value.name);
+  const [parentId, setParentId] = useState(target.parentId);
+  const [f, setF] = useState<DefaultsForm>(() => formFromDefaults(target.value.defaults));
+  const [error, setError] = useState<string | null>(null);
+  const help = useHelp();
+  const set = <K extends keyof DefaultsForm>(k: K, v: DefaultsForm[K]) => setF((p) => ({ ...p, [k]: v }));
+
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const err = validateDefaultsForm(f);
+    if (err) return setError(err);
+    onSave({
+      node: { ...target.value, name: name.trim(), defaults: defaultsFromForm(f, target.value.id, target.hasSecret) },
+      password: folderPasswordAction(f),
+      parentId,
+      connectAfter: false,
+    });
+  };
+
+  return (
+    <div className="modal-backdrop">
+      <form className="modal wide" onSubmit={submit}>
+        <h3>{target.isNew ? "Nova pasta" : "Editar pasta"}</h3>
+        <label>Nome<input autoFocus value={name} onChange={(e) => setName(e.target.value)} /></label>
+        <FolderSelect value={parentId} folders={target.folders} onChange={setParentId} />
+
+        <div className="defaults-box">
+          <h4>Padrões da pasta</h4>
+          <p className="hint">
+            Valem para as conexões abaixo que marcarem “Herdar da pasta”. Pastas de dentro podem definir os seus.{" "}
+            <button type="button" className="link" onClick={() => help.openManual({ chapterId: "heranca" })}>Saiba mais</button>
+          </p>
+
+          <div className="defrow">
+            <label className="check"><input type="checkbox" checked={f.userOn} onChange={(e) => set("userOn", e.target.checked)} /> Usuário</label>
+            <input disabled={!f.userOn} value={f.user} onChange={(e) => set("user", e.target.value)} placeholder="deploy" />
+          </div>
+          <div className="defrow">
+            <label className="check"><input type="checkbox" checked={f.portOn} onChange={(e) => set("portOn", e.target.checked)} /> Porta</label>
+            <input type="number" disabled={!f.portOn} value={f.port} onChange={(e) => set("port", Number(e.target.value))} />
+          </div>
+
+          <div className="defrow top">
+            <label className="check"><input type="checkbox" checked={f.authOn} onChange={(e) => set("authOn", e.target.checked)} /> Autenticação</label>
+            <div className="stack">
+              <div className={"seg" + (f.authOn ? "" : " off")}>
+                {(["password", "key", "agent"] as AuthMethod[]).map((m) => (
+                  <button key={m} type="button" disabled={!f.authOn} className={f.authMethod === m ? "on" : ""} onClick={() => set("authMethod", m)}>
+                    {m === "password" ? "Senha" : m === "key" ? "Chave" : "Agente"}
+                  </button>
+                ))}
+              </div>
+              {f.authOn && f.authMethod === "password" && (
+                <input type="password" value={f.password} onChange={(e) => set("password", e.target.value)}
+                  placeholder={target.hasSecret ? "•••••• (em branco mantém a atual)" : "Senha da pasta"} />
+              )}
+              {f.authOn && f.authMethod === "key" && (
+                <div className="grid2 keyrow">
+                  <input readOnly value={f.keyPath} placeholder="~/.ssh/id_ed25519" />
+                  <button type="button" onClick={async () => {
+                    const p = await openFile({ multiple: false });
+                    if (typeof p === "string") set("keyPath", p);
+                  }}>Escolher…</button>
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div className="defrow">
+            <label className="check"><input type="checkbox" checked={f.jumpOn} onChange={(e) => set("jumpOn", e.target.checked)} /> Jump host</label>
+            <JumpSelect value={f.jump || null} connections={connections} disabled={!f.jumpOn} onChange={(v) => set("jump", v ?? "")} />
+          </div>
+          <div className="defrow">
+            <label className="check"><input type="checkbox" checked={f.autoOn} onChange={(e) => set("autoOn", e.target.checked)} /> Reconexão</label>
+            <label className="check sub">
+              <input type="checkbox" disabled={!f.autoOn} checked={f.auto} onChange={(e) => set("auto", e.target.checked)} />
+              reconectar automaticamente se a conexão cair
+            </label>
+          </div>
+        </div>
+
+        {error && <p className="error">{error}</p>}
+        <div className="actions">
+          <button type="button" onClick={onCancel}>Cancelar</button>
+          <button type="submit" className="primary" disabled={!name.trim()}>Salvar</button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------------------------
+// Conexão: cada campo herdável tem "Herdar da pasta".
+// ---------------------------------------------------------------------------------------------
+
+function ConnectionForm({ target, onSave, onCancel, connections }: Props & { target: Extract<DialogTarget, { kind: "connection" }> }) {
+  const [c, setC] = useState<Connection>(target.value);
+  const [parentId, setParentId] = useState(target.parentId);
+  const [connectAfter, setConnectAfter] = useState(target.connectAfter ?? false);
+  const [method, setMethod] = useState<AuthMethod>(target.value.use_agent ? "agent" : target.value.key_path ? "key" : "password");
+  const useKey = method === "key";
+  const [password, setPassword] = useState("");
+  const [clearPassword, setClearPassword] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [view, setView] = useState<FolderView | null>(null);
+  const set = <K extends keyof Connection>(k: K, v: Connection[K]) => setC((p) => ({ ...p, [k]: v }));
+  const inh: Inherit = c.inherit ?? NO_INHERIT;
+  const setInh = (k: keyof Inherit, v: boolean) => setC((p) => ({ ...p, inherit: { ...(p.inherit ?? NO_INHERIT), [k]: v } }));
+
+  // O que a pasta escolhida (e as de cima) definem; recalculado ao trocar de pasta.
+  useEffect(() => {
+    let live = true;
+    void api.folderView(parentId).then((v) => { if (live) setView(v); }).catch(() => { if (live) setView(null); });
+    return () => { live = false; };
+  }, [parentId]);
+
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const next: Connection = {
+      ...c, name: c.name.trim(), host: c.host.trim(), user: c.user.trim(), inherit: inh,
+      key_path: useKey ? c.key_path || null : null, use_agent: method === "agent", jump_host: c.jump_host || null,
+    };
+    if (!inh.auth && useKey && !next.key_path) return setError("Escolha o arquivo da chave privada");
+    const err = validateConnection(next, inh.user && !!viewField(view, "user"));
+    if (err) return setError(err);
+    let pw: string | undefined;
+    if (!inh.auth) {
+      if (method !== "password" || clearPassword) pw = "";
+      else if (password) pw = password;
+    }
+    // pw undefined = senha atual mantida; "" = removida; texto = nova senha no cofre.
+    next.secret_ref = pw === undefined ? c.secret_ref ?? null : pw === "" ? null : next.id;
+    onSave({ node: next, password: pw, parentId, connectAfter });
+  };
+
+  const showAuthFields = !inh.auth;
+
+  return (
+    <div className="modal-backdrop">
+      <form className="modal wide" onSubmit={submit}>
+        <h3>{target.isNew ? "Nova conexão" : "Editar conexão"}</h3>
+        <label>Nome<input autoFocus value={c.name} onChange={(e) => set("name", e.target.value)} /></label>
+        <div className="grid-eq">
+          <FolderSelect value={parentId} folders={target.folders} onChange={setParentId} />
+          <label>Protocolo
+            <select value={c.protocol} onChange={(e) => set("protocol", e.target.value as Connection["protocol"])}>
+              <option value="ssh2">SSH-2 (padrão)</option>
+              <option value="ssh1">SSH-1 (não suportado)</option>
+            </select>
+          </label>
+        </div>
+        <label>Host<input value={c.host} onChange={(e) => set("host", e.target.value)} placeholder="10.0.0.1" /></label>
+
+        <div className="grid-eq">
+          <div className="fld">
+            <div className="fld-head"><span>Usuário</span><InheritToggle checked={inh.user} onChange={(v) => setInh("user", v)} /></div>
+            <input disabled={inh.user} value={c.user} onChange={(e) => set("user", e.target.value)} />
+          </div>
+          <div className="fld">
+            <div className="fld-head"><span>Porta</span><InheritToggle checked={inh.port} onChange={(v) => setInh("port", v)} /></div>
+            <input type="number" disabled={inh.port} value={c.port} onChange={(e) => set("port", Number(e.target.value))} />
+          </div>
+        </div>
+        {inh.user && <p className="hint-inh">Usuário: {inheritedHint(viewField(view, "user"), (v) => v)}</p>}
+        {inh.port && <p className="hint-inh">Porta: {inheritedHint(viewField(view, "port"), (v) => String(v))}</p>}
+
+        <div className="fld-head"><span className="lbl">Autenticação</span><InheritToggle checked={inh.auth} onChange={(v) => setInh("auth", v)} /></div>
+        {!showAuthFields && <p className="hint-inh">{inheritedHint(viewField(view, "auth"), (a) => authSummary(a))}</p>}
+        {showAuthFields && (
+          <>
+            <div className="seg">
+              <button type="button" className={method === "password" ? "on" : ""} onClick={() => setMethod("password")}>Senha</button>
+              <button type="button" className={method === "key" ? "on" : ""} onClick={() => setMethod("key")}>Chave privada</button>
+              <button type="button" className={method === "agent" ? "on" : ""} onClick={() => setMethod("agent")}>Agente SSH</button>
+            </div>
+            {method === "agent" ? (
+              <p className="hint">Usa as chaves carregadas no agente (SSH_AUTH_SOCK). Disponível em Linux/macOS.</p>
+            ) : useKey ? (
+              <div className="grid2 keyrow">
+                <input readOnly value={c.key_path ?? ""} placeholder="~/.ssh/id_ed25519" />
+                <button type="button" onClick={async () => {
+                  const p = await openFile({ multiple: false });
+                  if (typeof p === "string") set("key_path", p);
+                }}>Escolher…</button>
+              </div>
+            ) : (
+              <>
+                <label>Senha
+                  <input type="password" value={password} disabled={clearPassword} onChange={(e) => setPassword(e.target.value)}
+                    placeholder={target.hasSecret ? "•••••• (em branco mantém a atual)" : ""} />
+                </label>
+                {target.hasSecret && (
+                  <label className="check"><input type="checkbox" checked={clearPassword} onChange={(e) => setClearPassword(e.target.checked)} /> Remover senha salva</label>
+                )}
+                <p className="hint">Guardada no cofre criptografado.</p>
+              </>
+            )}
+          </>
+        )}
+
+        <div className="fld">
+          <div className="fld-head"><span>Jump host (opcional)</span><InheritToggle checked={inh.jump_host} onChange={(v) => setInh("jump_host", v)} /></div>
+          <JumpSelect value={c.jump_host ?? null} connections={connections} exclude={c.id} disabled={inh.jump_host} onChange={(v) => set("jump_host", v)} />
+        </div>
+        {inh.jump_host && (
+          <p className="hint-inh">
+            {inheritedHint(viewField(view, "jump_host"), (id) => {
+              const j = connections.find((x) => x.id === id);
+              return j ? `${j.name} (${j.host})` : id;
+            })}
+          </p>
+        )}
+
+        <label>Descrição<input value={c.description} onChange={(e) => set("description", e.target.value)} /></label>
+
+        <div className="fld-head check-row">
+          <label className="check">
+            <input type="checkbox" disabled={inh.auto_reconnect} checked={inh.auto_reconnect ? (viewField(view, "auto_reconnect")?.value ?? false) : c.auto_reconnect === true}
+              onChange={(e) => set("auto_reconnect", e.target.checked)} />
+            Reconectar automaticamente se a conexão cair
+          </label>
+          <InheritToggle checked={inh.auto_reconnect} onChange={(v) => setInh("auto_reconnect", v)} />
+        </div>
+        {inh.auto_reconnect && <p className="hint-inh">{inheritedHint(viewField(view, "auto_reconnect"), (v) => (v ? "ligada" : "desligada"))}</p>}
+
+        <label className="check"><input type="checkbox" checked={connectAfter} onChange={(e) => setConnectAfter(e.target.checked)} /> Conectar ao salvar</label>
+        {error && <p className="error">{error}</p>}
+        <div className="actions">
+          <button type="button" onClick={onCancel}>Cancelar</button>
+          <button type="submit" className="primary">{connectAfter ? "Salvar e conectar" : "Salvar"}</button>
+        </div>
+      </form>
+    </div>
+  );
+}
