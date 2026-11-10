@@ -1,0 +1,48 @@
+{
+  "activeGroup": "1",
+  "grid": {
+    "height": 800,
+    "orientation": "HORIZONTAL",
+    "root": {
+      "data": [
+        {
+          "data": {
+            "activeView": "f288e0fa-c387-4737-bce7-461f725ba992-1794247228205-lued",
+            "id": "1",
+            "views": [
+              "7f70d0e3-914b-40d4-b5b4-de098c6046ba-1794247224196-k7by",
+              "f288e0fa-c387-4737-bce7-461f725ba992-1794247228205-lued"
+            ]
+          },
+          "size": 980,
+          "type": "leaf"
+        }
+      ],
+      "size": 800,
+      "type": "branch"
+    },
+    "width": 980
+  },
+  "panels": {
+    "7f70d0e3-914b-40d4-b5b4-de098c6046ba-1794247224196-k7by": {
+      "contentComponent": "terminal",
+      "id": "7f70d0e3-914b-40d4-b5b4-de098c6046ba-1794247224196-k7by",
+      "params": {
+        "connId": "7f70d0e3-914b-40d4-b5b4-de098c6046ba",
+        "host": "127.0.0.1",
+        "port": 2210
+      },
+      "title": "manual"
+    },
+    "f288e0fa-c387-4737-bce7-461f725ba992-1794247228205-lued": {
+      "contentComponent": "terminal",
+      "id": "f288e0fa-c387-4737-bce7-461f725ba992-1794247228205-lued",
+      "params": {
+        "connId": "f288e0fa-c387-4737-bce7-461f725ba992",
+        "host": "127.0.0.1",
+        "port": 2210
+      },
+      "title": "auto"
+    }
+  }
+}
