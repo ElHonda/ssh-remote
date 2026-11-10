@@ -1,0 +1,126 @@
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Protocol {
+    Ssh2,
+    /// Importado do mRemoteNG, mas não suportado (OpenSSH removeu o SSH-1).
+    Ssh1,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "lowercase")]
+pub enum Node {
+    Folder(Folder),
+    Connection(Connection),
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Folder {
+    pub id: String,
+    pub name: String,
+    pub children: Vec<Node>,
+    /// Valores que as conexões abaixo herdam (quando marcam "herdar" no campo).
+    #[serde(default)]
+    pub defaults: FolderDefaults,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum AuthMethod {
+    Password,
+    Key,
+    Agent,
+}
+
+/// Autenticação padrão de uma pasta.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct AuthDefaults {
+    pub method: AuthMethod,
+    #[serde(default)]
+    pub key_path: Option<String>,
+    /// Referência no cofre (a senha da pasta fica sob o id da própria pasta).
+    #[serde(default)]
+    pub secret_ref: Option<String>,
+}
+
+/// Campos que uma pasta pode definir para as conexões abaixo. `None` = a pasta não define
+/// (o valor passa para a pasta de cima).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct FolderDefaults {
+    #[serde(default)]
+    pub user: Option<String>,
+    #[serde(default)]
+    pub port: Option<u16>,
+    #[serde(default)]
+    pub auth: Option<AuthDefaults>,
+    #[serde(default)]
+    pub jump_host: Option<String>,
+    #[serde(default)]
+    pub auto_reconnect: Option<bool>,
+}
+
+impl FolderDefaults {
+    pub fn is_empty(&self) -> bool {
+        *self == FolderDefaults::default()
+    }
+}
+
+/// Por campo: `true` = a conexão usa o valor definido pela pasta mais próxima que o tem.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Inherit {
+    #[serde(default)]
+    pub user: bool,
+    #[serde(default)]
+    pub port: bool,
+    /// Método de autenticação, chave e senha andam juntos.
+    #[serde(default)]
+    pub auth: bool,
+    #[serde(default)]
+    pub jump_host: bool,
+    #[serde(default)]
+    pub auto_reconnect: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Connection {
+    pub id: String,
+    pub name: String,
+    pub host: String,
+    pub port: u16,
+    pub user: String,
+    pub protocol: Protocol,
+    #[serde(default)]
+    pub description: String,
+    /// Painel de origem no mRemoteNG; usado para agrupar ao abrir.
+    #[serde(default)]
+    pub panel: String,
+    /// Referência no cofre; a senha nunca fica neste arquivo.
+    #[serde(default)]
+    pub secret_ref: Option<String>,
+    /// Caminho de chave privada (alternativa à senha).
+    #[serde(default)]
+    pub key_path: Option<String>,
+    /// Usa as chaves do agente SSH (`SSH_AUTH_SOCK`).
+    #[serde(default)]
+    pub use_agent: bool,
+    /// Id de outra conexão usada como jump host (ProxyJump).
+    #[serde(default)]
+    pub jump_host: Option<String>,
+    /// Reconecta sozinho quando a conexão cai (não quando o shell termina nem em falha de autenticação).
+    #[serde(default)]
+    pub auto_reconnect: bool,
+    #[serde(default)]
+    pub inherit: Inherit,
+}
+
+#[derive(Debug, Default, Serialize)]
+pub struct ImportReport {
+    pub imported: usize,
+    pub skipped_non_ssh: usize,
+    pub unsupported_ssh1: usize,
+    pub passwords_decrypted: usize,
+    pub passwords_failed: usize,
+    /// Pastas que ficaram com padrões herdáveis (usuário, porta ou senha).
+    pub folder_defaults: usize,
+}
