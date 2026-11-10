@@ -72,6 +72,38 @@ Os arquivos saem em `src-tauri\target\release\`:
 - No Windows o **agente SSH não é suportado** (use senha ou chave privada). Os dados ficam em `%APPDATA%\ssh-remote\`.
 - Para trocar o ícone: edite `src-tauri/icons/icon-source.svg` (ou use um PNG 1024×1024) e rode `npm run icons`.
 
+## Compilar pelo GitHub Actions
+
+O workflow **Compilar instaladores** (`.github/workflows/build.yml`) gera os instaladores de Windows e Linux nos
+servidores do GitHub, sem precisar de uma máquina Windows. Ele roda **somente por acionamento manual**: não dispara em
+push, pull request nem por agenda.
+
+No GitHub: **Actions → Compilar instaladores → Run workflow** e preencha:
+
+| Campo | O que é |
+|---|---|
+| `version` | versão no formato `X.Y.Z` (ex.: `1.2.3`). Vai para o nome do instalador e para a tela Sobre. Um `v` inicial é aceito e removido. |
+| `platform` | `all` (Windows e Linux), `windows` ou `linux` |
+| `publish` | marcado, cria um **rascunho de Release** `v<versão>` com os instaladores (só se todas as plataformas compilarem) |
+
+Saídas (aba do run, em *Artifacts*, guardadas por 14 dias; o resumo do run lista tamanhos):
+
+| Plataforma | Arquivos |
+|---|---|
+| Windows | instalador `.exe` (NSIS), `.msi` e o executável solto `…_portable.exe` |
+| Linux | `.deb`, `.rpm` e `.AppImage` |
+| Ambas | `SHA256SUMS-<plataforma>.txt` |
+
+Como funciona: um job barato em Linux valida a versão e a plataforma, confere que o manual está em dia e roda os testes do
+frontend **antes** de gastar minutos de Windows; depois cada plataforma estampa a versão (`npm run version:set -- 1.2.3`,
+que altera `package.json`, `tauri.conf.json` e `Cargo.toml` só no ambiente do workflow), compila e empacota. As entradas
+chegam aos scripts por variáveis de ambiente, e as permissões são só de leitura (escrita apenas no job da Release).
+
+- Repositório **público**: os runners padrão são gratuitos. **Privado** na conta Free: US$ 12 de computação por mês (o Windows
+  custa mais por minuto que o Linux; veja a página de cobrança do GitHub).
+- Os instaladores **não são assinados**: o Windows mostra o aviso do SmartScreen. O workflow não compila para macOS.
+- A Release é criada como **rascunho**; revise e publique no GitHub.
+
 ## Manual do usuário
 
 O manual com capturas de tela fica em [`docs/manual/`](docs/manual/MANUAL.md) (também em HTML e PDF), é **versionado** com o código e **embutido no aplicativo**: menu **Ajuda** (botão **?** da barra de ferramentas, ou **F1**). Ele é **gerado** por `mise run docs`. Como funciona e como atualizá-lo: [`docs/README.md`](docs/README.md).
