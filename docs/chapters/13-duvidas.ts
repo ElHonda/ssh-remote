@@ -1,0 +1,32 @@
+import type { Chapter } from "../lib/manual";
+
+const chapter: Chapter = {
+  id: "duvidas",
+  title: "Dúvidas frequentes",
+  intro: `Respostas rápidas para as situações mais comuns.`,
+  async run(m) {
+    // Capítulo só de texto: cada pergunta é um passo, sem captura de tela.
+    const page = await m.open();
+    const q = (title: string, text: string) => m.step(page, { title, text });
+
+    await q("Esqueci a senha mestra do cofre", `Ela **não pode ser recuperada**: é isso que protege as suas senhas. Feche o aplicativo, apague o arquivo \`vault.json\` (veja *Onde ficam os seus dados*) e crie um cofre novo. As conexões continuam na árvore, mas você precisará informar as senhas de novo.`);
+    await q("A conexão tem uma marca “v1” e não abre", `A marca indica **SSH-1**, um protocolo antigo que foi removido dos servidores modernos e que este aplicativo **não suporta**. Edite a conexão e use **SSH-2**; se o servidor só aceita SSH-1, ele precisa ser atualizado.`);
+    await q("“Cofre bloqueado” ao abrir uma conexão", `Conexões que usam senha precisam do cofre **aberto**. Clique no indicador **Bloqueado** no topo da barra lateral (ou abra a conexão de novo) e informe a senha mestra. Conexões por chave ou agente funcionam mesmo com o cofre bloqueado.`);
+    await q("Apareceu um alerta de chave de host alterada", `A conexão foi interrompida de propósito, antes de enviar qualquer senha. Pode ser um servidor reinstalado, mas também alguém se passando por ele. **Confirme com o administrador** antes de continuar.`);
+    await q("A sessão caiu e não reconectou sozinha", `A reconexão automática precisa estar **ligada** na conexão (ou na pasta) e só vale para **quedas de rede**. Não acontece se você digitou \`exit\`, se a senha foi recusada ou se a chave do servidor mudou. Nesses casos, use o botão **Reconectar** ou **Enter** no terminal.`);
+    await q("Reabri o aplicativo e as abas não voltaram", `A faixa de reabertura aparece **depois de desbloquear o cofre**. Se você a ignorou, a disposição antiga continua guardada até você escolher **Reabrir** ou **Descartar**. Conexões excluídas nesse meio-tempo são omitidas.`);
+    await q("Posso usar a mesma senha em várias conexões?", `Sim, e sem repetir: defina o usuário e a senha **na pasta** e marque **Herdar da pasta** nas conexões (capítulo *Pastas que passam valores adiante*).`);
+    await q("Atalhos e gestos úteis", `| Quero… | Faça |
+|---|---|
+| Abrir o manual | **F1** (ou o botão **?** da barra de ferramentas) |
+| Abrir uma conexão | **Dois cliques** no nome |
+| Abrir todas as de uma pasta | Botão **▶** na pasta |
+| Conectar a um endereço na hora | Digite \`usuario@host:porta\` na busca e aperte **Enter** |
+| Reconectar uma sessão encerrada ou caída | **Enter** no terminal |
+| Dividir a tela | Arraste uma **aba** para a borda de outro painel |
+| Mover conexões entre pastas | **Arraste** e solte na pasta |
+| Ver o que vale numa conexão que herda | **Editar** na conexão |`);
+    await q("O que este aplicativo ainda não faz", `Hoje ele **não** faz transferência de arquivos (SFTP), redirecionamento de portas, nem exporta as conexões. Também não abre RDP ou VNC: é só SSH.`);
+  },
+};
+export default chapter;

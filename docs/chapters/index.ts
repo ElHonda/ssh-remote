@@ -1,0 +1,21 @@
+import type { Chapter } from "../lib/manual";
+import visaoGeral from "./01-visao-geral";
+import cofre from "./02-cofre";
+import criarConexoes from "./03-criar-conexoes";
+import conexaoRapida from "./04-conexao-rapida";
+import pastas from "./05-pastas";
+import sessoes from "./06-sessoes";
+import reconexao from "./07-reconexao";
+import reabrir from "./08-reabrir";
+import heranca from "./09-heranca";
+import jumpHost from "./10-jump-host";
+import importar from "./11-importar";
+import seguranca from "./12-seguranca";
+import duvidas from "./13-duvidas";
+import ajuda from "./14-ajuda";
+
+/** Ordem do manual. Para incluir um capítulo novo, crie o arquivo e acrescente-o aqui. */
+export const chapters: Chapter[] = [
+  visaoGeral, cofre, criarConexoes, conexaoRapida, pastas, sessoes, reconexao,
+  reabrir, heranca, jumpHost, importar, seguranca, duvidas, ajuda,
+];
