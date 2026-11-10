@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Export FICTÍCIO do mRemoteNG para testes e exemplo de importação. Gerado por scripts/make-import-fixture.ts.
+     Aponta para os servidores SSH de teste do Docker (mise run test:docker): bastião em 127.0.0.1:2201 e
+     alvo interno "sshr-target", que só é alcançável passando pelo bastião (configure o jump host depois).
+     Usuário "tester", senha "tester-pass", senha mestra do arquivo: a padrão do mRemoteNG. -->
+<mrng:Connections xmlns:mrng="http://mremoteng.org" Name="Conexoes" Export="false" EncryptionEngine="AES" BlockCipherMode="GCM" KdfIterations="1000" FullFileEncryption="false" Protected="A3m32GJWO2EWFSZazEbCbwlXUJh4EE7hDaVMo+uhSZtx6OuW1ceR7xU2NN/CSapVv/6dp88nPLjbqP3dQBoRvThe" ConfVersion="2.6">
+  <Node Name="Docker de teste" Type="Container" Expanded="true" Icon="mRemoteNG" Panel="General" Id="11111111-1111-4111-8111-111111111111" Username="" Domain="" Password="" Hostname="" Protocol="RDP" Port="3389" InheritUsername="false" InheritPort="false" InheritPassword="false">
+    <Node Type="Connection" Icon="mRemoteNG" Panel="General" Domain="" InheritUsername="false" InheritPort="false" InheritPassword="false" Name="docker-bastiao" Id="11111111-1111-4111-8111-aaaaaaaaaaa1" Descr="Bastião do Docker de teste (porta 2201)" Username="tester" Password="Lg+Cdwwqtd6ylH+PDkRHMF90T8bUHXjA8Ua5l4heuOrGYthnVc5AcAhgNTAy6TTQNmRfhS9UI4/iI9o=" Hostname="127.0.0.1" Protocol="SSH2" Port="2201" />
+    <Node Type="Connection" Icon="mRemoteNG" Panel="General" Domain="" InheritUsername="false" InheritPort="false" InheritPassword="false" Name="docker-alvo" Id="11111111-1111-4111-8111-aaaaaaaaaaa2" Descr="Só alcançável pelo bastião: defina docker-bastiao como jump host" Username="tester" Password="OejF10EXEZJOagPqk8Nw5QpvTUtzDVMsJjFNogLwKmdwSgaFQq94sgL/qzgQ7lcnJ1Q6LkNLgRrK6lA=" Hostname="sshr-target" Protocol="SSH2" Port="22" />
+    <Node Type="Connection" Icon="mRemoteNG" Panel="General" Domain="" InheritUsername="false" InheritPort="false" InheritPassword="false" Name="docker-rdp" Id="11111111-1111-4111-8111-aaaaaaaaaaa3" Descr="Não é SSH: o importador ignora" Username="tester" Password="" Hostname="127.0.0.1" Protocol="RDP" Port="3389" />
+  </Node>
+  <Node Name="Docker (herda da pasta)" Type="Container" Expanded="true" Icon="mRemoteNG" Panel="General" Id="22222222-2222-4222-8222-222222222222" Username="tester" Domain="" Password="MzXOdhwhS4r+mRI0EvpehRodtoQJR62HZpMAgFGYFrxjCPkzpaPLqlKF3ajU42clis38yCEQzfFpnnw=" Hostname="" Protocol="RDP" Port="3389" InheritUsername="false" InheritPort="false" InheritPassword="false">
+    <Node Type="Connection" Icon="mRemoteNG" Panel="General" Domain="" InheritUsername="true" InheritPort="false" InheritPassword="true" Name="docker-herdada" Id="22222222-2222-4222-8222-bbbbbbbbbbb1" Descr="Sem usuário nem senha próprios: herda os da pasta" Username="" Password="" Hostname="127.0.0.1" Protocol="SSH2" Port="2201" />
+  </Node>
+</mrng:Connections>
