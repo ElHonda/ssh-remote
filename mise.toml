@@ -85,6 +85,7 @@ depends = ["doctor", "install"]
 run = [
   "npx tsc --noEmit",
   "npx tsc -p docs/tsconfig.json",
+  "npx tsc -p scripts/tsconfig.json",
   "cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings",
   "cargo fmt --manifest-path src-tauri/Cargo.toml --check",
 ]
