@@ -1,0 +1,56 @@
+{
+  "id": "sessoes",
+  "number": 6,
+  "title": "Sessões, abas e painéis",
+  "intro": "Cada conexão aberta vira uma **aba** com um terminal completo. Você pode abrir várias ao mesmo tempo, dividir a tela e arrastar as abas para organizar o seu espaço de trabalho.",
+  "steps": [
+    {
+      "title": "Abrindo uma sessão",
+      "text": "Dê **dois cliques** numa conexão (ou clique em **Conectar** na linha). A sessão abre numa aba e o terminal já fica pronto para digitar. O aplicativo usa a senha do cofre e confere a identidade do servidor automaticamente.",
+      "notes": [
+        {
+          "kind": "dica",
+          "text": "Observe o usuário **deploy**: a conexão web-01 não tem usuário próprio, ele vem da pasta Produção (veja *Pastas que passam valores adiante*)."
+        }
+      ],
+      "legend": [
+        "A **aba** da sessão, com o nome da conexão.",
+        "O **terminal**: clique nele e digite; ele responde ao teclado como um terminal comum."
+      ],
+      "image": "img/06-sessao.png"
+    },
+    {
+      "title": "Várias sessões ao mesmo tempo",
+      "text": "Cada conexão aberta ganha a sua própria aba. Clique numa aba para alternar entre elas. Os terminais continuam rodando em segundo plano.",
+      "legend": [
+        "Aba da primeira sessão.",
+        "Aba da segunda sessão (ativa)."
+      ],
+      "image": "img/06-abas.png"
+    },
+    {
+      "title": "Abrindo uma pasta inteira",
+      "text": "Clique em **Abrir todas** (o botão ▶ numa pasta) para abrir **todas as conexões dela de uma vez**. Elas se distribuem numa **grade** de painéis do mesmo tamanho, ideal para acompanhar vários servidores lado a lado.",
+      "legend": [
+        "**Abrir todas** as conexões da pasta.",
+        "Cada painel tem a sua aba e o seu terminal."
+      ],
+      "image": "img/06-pasta-em-grade.png"
+    },
+    {
+      "title": "Dividindo a tela",
+      "text": "Arraste uma **aba** até a borda de um painel para **dividir** a tela: os dois terminais ficam lado a lado. Solte a aba sobre as abas de outro painel para juntá-las, e arraste a linha entre dois painéis para mudar o tamanho de cada um. Para fechar uma sessão, clique no **×** da aba.",
+      "notes": [
+        {
+          "kind": "dica",
+          "text": "A disposição das abas é guardada sozinha. Na próxima vez, o aplicativo oferece **reabrir a última sessão** (veja o capítulo *Reabrindo a última sessão*)."
+        }
+      ],
+      "legend": [
+        "Primeiro painel, com a sessão **web-01**.",
+        "Segundo painel, com a sessão **web-02**, lado a lado."
+      ],
+      "image": "img/06-dividida.png"
+    }
+  ]
+}

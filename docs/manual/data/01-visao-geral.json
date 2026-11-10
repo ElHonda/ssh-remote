@@ -1,0 +1,38 @@
+{
+  "id": "visao-geral",
+  "number": 1,
+  "title": "Conhecendo a tela",
+  "intro": "O SSH Remote reúne todas as suas conexões SSH numa árvore de pastas e abre cada uma em **abas e painéis** que você pode arrastar e dividir. Este capítulo mostra onde fica cada coisa.",
+  "steps": [
+    {
+      "title": "A janela principal",
+      "text": "À esquerda fica a **barra lateral**, com as suas conexões. À direita fica a **área de sessões**, onde os terminais aparecem. Quando nenhuma sessão está aberta, a área mostra uma dica de como começar.",
+      "legend": [
+        "Nome do aplicativo e estado do **cofre de senhas** (aberto ou bloqueado).",
+        "Botões para **nova conexão**, **nova pasta**, **importar do mRemoteNG** e, à direita, o menu **Ajuda** (**?**).",
+        "Campo de **busca** e de **conexão rápida**.",
+        "**Árvore** de pastas e conexões.",
+        "Barra de **estado**: mostra o resultado das últimas ações.",
+        "**Área de sessões**: os terminais abertos aparecem aqui."
+      ],
+      "image": "img/01-janela-principal.png"
+    },
+    {
+      "title": "Ações de cada item",
+      "text": "Passe o mouse sobre uma conexão ou pasta para ver as ações. Para abrir, basta dar **dois cliques** no nome.",
+      "notes": [
+        {
+          "kind": "dica",
+          "text": "Uma conexão marcada com **v1** usa SSH-1, que foi removido dos servidores modernos e **não conecta**. Use SSH-2."
+        }
+      ],
+      "legend": [
+        "**Conectar**: abre a sessão (numa pasta, abre todas as conexões dela).",
+        "**Testar**: só confere se consegue autenticar; não executa nenhum comando no servidor.",
+        "**Editar** os dados da conexão.",
+        "**Excluir** (pede confirmação)."
+      ],
+      "image": "img/01-acoes-do-item.png"
+    }
+  ]
+}

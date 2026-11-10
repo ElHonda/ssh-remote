@@ -1,0 +1,32 @@
+{
+  "id": "reabrir",
+  "number": 8,
+  "title": "Reabrindo a última sessão",
+  "intro": "O aplicativo **lembra quais terminais estavam abertos** e como estavam organizados. Na próxima vez que você o abrir, basta um clique para voltar ao ponto onde parou, mesmo depois de um fechamento inesperado.",
+  "steps": [
+    {
+      "title": "A faixa de reabertura",
+      "text": "Ao abrir o aplicativo (e desbloquear o cofre), uma faixa azul informa **quantos terminais estavam abertos** da última vez. Nada é reaberto sozinho: a escolha é sua.",
+      "notes": [
+        {
+          "kind": "dica",
+          "text": "Se você abrir uma conexão sem escolher, a disposição antiga continua guardada até você decidir."
+        }
+      ],
+      "legend": [
+        "**Reabrir**: volta às mesmas abas e painéis e reconecta cada sessão.",
+        "**Descartar**: começa do zero e esquece a disposição anterior."
+      ],
+      "image": "img/08-faixa.png"
+    },
+    {
+      "title": "Sessões reabertas",
+      "text": "As abas voltam para o mesmo lugar e cada sessão **reconecta**. A barra de estado mostra quantas foram reabertas. Se uma conexão tiver sido **excluída** nesse meio-tempo, ela é omitida e o aviso informa quantas.",
+      "legend": [
+        "As abas voltam como estavam.",
+        "Cada sessão é reconectada."
+      ],
+      "image": "img/08-reaberto.png"
+    }
+  ]
+}
