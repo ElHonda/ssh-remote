@@ -1,0 +1,579 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { DockviewReact, type DockviewApi, type DockviewReadyEvent, type IWatermarkPanelProps } from "dockview";
+import "dockview/dist/styles/dockview.css";
+import { ask, open as openFile } from "@tauri-apps/plugin-dialog";
+import { api, asCmdError } from "./lib/api";
+import { addNode, connectionsIn, defaultParent, deleteNode, foldersIn, listFolders, moveNode, parentOf, updateNode } from "./lib/tree";
+import { looksLikeQuickConnect, parseQuickConnect } from "./lib/quick";
+import { Autosave } from "./lib/autosave";
+import { orphanPanels, sessionCount } from "./lib/layout";
+import { ConnectionsContext } from "./lib/connections-context";
+import { findConnection } from "./lib/tree";
+import { ConnectionTree } from "./components/ConnectionTree";
+import { TerminalPane } from "./components/TerminalPane";
+import { PasswordModal } from "./components/PasswordModal";
+import { Icon } from "./components/Icon";
+import {
+  ConnectionDialog, newConnection, newFolder, type DialogTarget, type SaveResult,
+} from "./components/ConnectionDialog";
+import { ImportPreviewModal } from "./components/ImportPreviewModal";
+import { HelpMenu } from "./components/HelpMenu";
+import { HelpViewer } from "./components/HelpViewer";
+import { AboutDialog } from "./components/AboutDialog";
+import { HelpContext, type HelpTarget } from "./lib/help-context";
+import { manual } from "./help/manualData";
+import { plural } from "./lib/format";
+import type { Connection, Effective, ImportPreview, MergeMode, Node } from "./types";
+
+function Watermark(_: IWatermarkPanelProps) {
+  return (
+    <div className="empty">
+      <Icon name="terminal" size={40} />
+      <h2>Nenhuma sessão aberta</h2>
+      <p>Dê dois cliques numa conexão (ou numa pasta, para abrir todas) na barra lateral.</p>
+      <p className="tip">Arraste as abas para dividir a tela ou separar em painéis.</p>
+    </div>
+  );
+}
+
+const components = { terminal: TerminalPane };
+
+const listChildren = (nodes: Node[], folderId: string): number | undefined => {
+  for (const n of nodes) {
+    if (n.kind !== "folder") continue;
+    if (n.id === folderId) return n.children.length;
+    const r = listChildren(n.children, folderId);
+    if (r !== undefined) return r;
+  }
+};
+
+type Tone = "info" | "ok" | "error";
+type Modal =
+  | null
+  | { kind: "unlock"; resolve: (ok: boolean) => void }
+  | { kind: "import"; path: string; error: string | null }
+  | { kind: "importPreview"; path: string; master: string | undefined; preview: ImportPreview; mode: MergeMode; busy: boolean }
+  | { kind: "passphrase"; path: string; resolve: (v: string | null) => void }
+  | { kind: "about" }
+  | { kind: "edit"; target: DialogTarget };
+
+export default function App() {
+  const [nodes, setNodes] = useState<Node[]>([]);
+  const [modal, setModal] = useState<Modal>(null);
+  const [status, setStatusRaw] = useState<{ text: string; tone: Tone }>({ text: "Pronto", tone: "info" });
+  const [vault, setVault] = useState({ exists: false, unlocked: false });
+  const [unlockError, setUnlockError] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [treeHeight, setTreeHeight] = useState(500);
+  const [restore, setRestore] = useState<{ layout: unknown; count: number } | null>(null);
+  /** Manual aberto sobre a área de sessões (as sessões continuam rodando por baixo). */
+  const [help, setHelp] = useState<HelpTarget | null>(null);
+  const helpApi = useMemo(() => ({
+    openManual: (t: HelpTarget = {}) => setHelp(t),
+    openAbout: () => setModal({ kind: "about" }),
+  }), []);
+  const dock = useRef<DockviewApi | null>(null);
+  const autosave = useRef(
+    new Autosave<unknown>({ save: (l) => api.saveWorkspace(l), onError: (e) => console.error("autosave do layout falhou", e) }),
+  );
+  const nodesRef = useRef<Node[]>([]);
+  nodesRef.current = nodes;
+  const [effective, setEffective] = useState<Record<string, Effective>>({});
+  const effectiveRef = useRef<Record<string, Effective>>({});
+  effectiveRef.current = effective;
+  /** A conexão com os valores EFETIVOS que dependem de herança (hoje: reconexão automática). */
+  const lookup = useCallback((id: string) => {
+    const c = findConnection(nodesRef.current, id);
+    const e = effectiveRef.current[id];
+    return c && e ? { ...c, auto_reconnect: e.auto_reconnect.value } : c;
+  }, []);
+  const refreshEffective = useCallback(async () => setEffective(await api.resolveConnections()), []);
+  const treeBox = useRef<HTMLDivElement>(null);
+  const setStatus = (text: string, tone: Tone = "info") => setStatusRaw({ text, tone });
+
+  const refreshVault = useCallback(async () => setVault(await api.vaultStatus()), []);
+
+  /** Garante o cofre desbloqueado; pede a senha se necessário. Resolve false se o usuário recusar. */
+  const ensureVault = useCallback(async (): Promise<boolean> => {
+    const st = await api.vaultStatus();
+    setVault(st);
+    if (st.unlocked) return true;
+    setUnlockError(null);
+    return new Promise<boolean>((resolve) => setModal({ kind: "unlock", resolve }));
+  }, []);
+
+  useEffect(() => {
+    void api.listConnections().then(setNodes);
+    void refreshEffective();
+    void ensureVault();
+  }, [ensureVault, refreshEffective]);
+
+  useEffect(() => {
+    const el = treeBox.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setTreeHeight(el.clientHeight));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  const persist = useCallback((next: Node[]) => {
+    setNodes(next);
+    // Os valores efetivos dependem da árvore salva: recalcula quando a gravação termina.
+    void api.saveConnections(next).then(refreshEffective);
+  }, [refreshEffective]);
+
+  /** A autenticação efetiva (própria ou herdada) usa senha do cofre? */
+  const needsVault = (c: Connection) => {
+    const e = effective[c.id];
+    return e ? e.auth.value.method === "password" : !c.use_agent && !c.key_path;
+  };
+
+  const openConnection = useCallback(
+    (c: Connection, position?: { referencePanel: string; direction: "right" | "below" }): string | undefined => {
+      const d = dock.current;
+      if (!d) return;
+      if (c.protocol === "ssh1") { setStatus(`${c.name}: SSH-1 não é suportado`, "error"); return; }
+      const id = `${c.id}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      d.addPanel({
+        id, component: "terminal", title: c.name,
+        params: { connId: c.id, host: c.host, port: c.port },
+        ...(position ? { position } : {}),
+      });
+      return id;
+    },
+    [],
+  );
+
+  const openNode = useCallback(async (n: Node) => {
+    const conns = connectionsIn(n);
+    if (conns.some(needsVault) && !(await ensureVault())) {
+      setStatus("Cofre bloqueado: conexões com senha não abrem", "error");
+      return;
+    }
+    // Várias conexões (pasta) entram numa grade ~quadrada em vez de uma fileira de colunas estreitas.
+    // A 1ª linha é criada da esquerda p/ a direita; as demais dividem a própria coluna para baixo.
+    const cols = Math.ceil(Math.sqrt(conns.length));
+    const rows = Math.ceil(conns.length / cols);
+    const ids: (string | undefined)[] = [];
+    conns.forEach((c, i) => {
+      const above = ids[i - cols];
+      const left = ids[i - 1];
+      const position =
+        i >= cols && above ? { referencePanel: above, direction: "below" as const }
+        : i > 0 && left ? { referencePanel: left, direction: "right" as const }
+        : undefined;
+      ids.push(openConnection(c, position));
+    });
+    const d = dock.current;
+    if (d && conns.length > 1) {
+      // Equaliza os painéis (cada divisão pela metade deixaria as linhas desiguais).
+      requestAnimationFrame(() => {
+        ids.forEach((id) => d.getPanel(id ?? "")?.api.setSize({ width: Math.floor(d.width / cols), height: Math.floor(d.height / rows) }));
+      });
+    }
+  }, [ensureVault, openConnection]);
+
+  const testNode = useCallback(async (n: Node) => {
+    if (n.kind !== "connection") return;
+    if (needsVault(n) && !(await ensureVault())) { setStatus("Cofre bloqueado", "error"); return; }
+    setStatus(`Testando ${n.name} (só autentica, sem executar comandos)…`);
+    let passphrase: string | undefined;
+    // Repete após o usuário confiar num host ou informar a passphrase.
+    for (let attempt = 0; attempt < 6; attempt++) {
+      try {
+        await api.testConnection(n.id, passphrase);
+        setStatus(`${n.name}: autenticação OK`, "ok");
+        return;
+      } catch (raw) {
+        const e = asCmdError(raw);
+        if (e.kind === "host_key_unknown") {
+          const ok = await ask(`Primeira conexão com ${e.host}:${e.port}\nFingerprint: ${e.fingerprint}\n\nConfiar neste host?`, { title: "Host desconhecido", kind: "warning" });
+          if (!ok) { setStatus(`${n.name}: host não confiado`, "error"); return; }
+          await api.trustHost(e.host, e.port, e.fingerprint);
+        } else if (e.kind === "passphrase_required") {
+          const p = await new Promise<string | null>((resolve) => setModal({ kind: "passphrase", path: e.path, resolve }));
+          setModal(null);
+          if (p === null) { setStatus(`${n.name}: passphrase não informada`, "error"); return; }
+          passphrase = p;
+        } else if (e.kind === "host_key_changed") {
+          setStatus(`${n.name}: ALERTA — a chave de ${e.host}:${e.port} mudou; conexão abortada`, "error");
+          return;
+        } else if (e.kind === "vault_locked") {
+          setStatus("Cofre bloqueado", "error");
+          return;
+        } else if (e.kind === "auth_failed") {
+          setStatus(`${n.name}: autenticação recusada`, "error");
+          return;
+        } else {
+          setStatus(`${n.name}: ${e.message}`, "error");
+          return;
+        }
+      }
+    }
+  }, [ensureVault]);
+
+  const editNode = useCallback(async (n: Node) => {
+    const parentId = parentOf(nodes, n.id) ?? null;
+    if (n.kind === "folder") {
+      // Uma pasta não pode ir para dentro de si mesma nem de suas subpastas.
+      const hasSecret = await api.hasSecret(n.id);
+      setModal({ kind: "edit", target: { kind: "folder", value: n, isNew: false, hasSecret, parentId, folders: listFolders(nodes, n.id) } });
+      return;
+    }
+    const hasSecret = await api.hasSecret(n.id);
+    setModal({ kind: "edit", target: { kind: "connection", value: n, isNew: false, hasSecret, parentId, folders: listFolders(nodes) } });
+  }, [nodes]);
+
+  const deleteNodeAsk = useCallback(async (n: Node) => {
+    const extra = n.kind === "folder" ? " e tudo dentro dela" : "";
+    if (!(await ask(`Excluir "${n.name}"${extra}?`, { title: "Excluir", kind: "warning" }))) return;
+    // Senhas de conexões E de pastas (a senha padrão de uma pasta fica sob o id da pasta).
+    const ids = [...connectionsIn(n).map((c) => c.id), ...foldersIn(n)];
+    persist(deleteNode(nodes, n.id));
+    await Promise.allSettled(ids.map((id) => api.setSecret(id, null)));
+    setStatus(`"${n.name}" excluído`);
+  }, [nodes, persist]);
+
+  const startNew = (kind: "connection" | "folder", prefill?: Partial<Connection>, connectAfter = false) => {
+    const parentId = defaultParent(nodes, selectedId);
+    const folders = listFolders(nodes);
+    setModal({
+      kind: "edit",
+      target: kind === "folder"
+        ? { kind, value: newFolder(), isNew: true, hasSecret: false, parentId, folders }
+        : { kind, value: { ...newConnection(), ...prefill }, isNew: true, hasSecret: false, parentId, folders, connectAfter },
+    });
+  };
+
+  /** Campo único: texto comum filtra a árvore; `user@host:porta` ou `ssh ...` + Enter abre uma nova conexão. */
+  const submitQuickConnect = () => {
+    const q = parseQuickConnect(search);
+    if (!q || !looksLikeQuickConnect(search)) return;
+    startNew("connection", { name: q.host, host: q.host, port: q.port, user: q.user }, true);
+    setSearch("");
+  };
+
+  const saveDialog = async (r: SaveResult, isNew: boolean) => {
+    if (r.password !== undefined && r.password !== "" && !(await ensureVault())) {
+      setStatus(`"${r.node.name}" não salvo: desbloqueie o cofre para guardar a senha`, "error");
+      return;
+    }
+    setModal(null);
+    if (r.password !== undefined) { // conexão OU pasta (senha padrão da pasta, sob o id dela)
+      try { await api.setSecret(r.node.id, r.password || null); }
+      catch (raw) {
+        const e = asCmdError(raw);
+        if (e.kind !== "vault_locked") { setStatus(`Conexão não salva: ${e.kind === "message" ? e.message : e.kind}`, "error"); return; }
+      }
+    }
+    let next: Node[];
+    if (isNew) {
+      next = addNode(nodes, r.parentId, r.node);
+    } else {
+      next = updateNode(nodes, r.node);
+      if ((parentOf(nodes, r.node.id) ?? null) !== r.parentId) {
+        // Mudou de pasta: vai para o fim da pasta de destino.
+        const destSize = r.parentId === null ? next.length : (listChildren(next, r.parentId) ?? 0);
+        next = moveNode(next, r.node.id, r.parentId, destSize);
+      }
+    }
+    persist(next);
+    setStatus(`"${r.node.name}" salvo`, "ok");
+    if (r.connectAfter && r.node.kind === "connection") void openNode(r.node);
+  };
+
+  /** Mostra o erro de importação no próprio modal da senha mestra, ou no status. */
+  const importFailed = (raw: unknown, path: string) => {
+    const e = asCmdError(raw);
+    const message = e.kind === "message" ? e.message : e.kind === "vault_locked" ? "cofre bloqueado" : e.kind;
+    setModal({ kind: "import", path, error: message });
+  };
+
+  /** Lê o arquivo e mostra o que a importação faria (nada é gravado ainda). */
+  const startImportPreview = async (path: string, master: string | undefined, mode: MergeMode) => {
+    try {
+      const preview = await api.importPreview(path, master, mode);
+      setModal({ kind: "importPreview", path, master, preview, mode, busy: false });
+    } catch (raw) {
+      importFailed(raw, path);
+    }
+  };
+
+  const changeImportMode = async (m: Extract<Modal, { kind: "importPreview" }>, mode: MergeMode) => {
+    setModal({ ...m, mode, busy: true });
+    try {
+      const preview = await api.importPreview(m.path, m.master, mode);
+      setModal({ kind: "importPreview", path: m.path, master: m.master, preview, mode, busy: false });
+    } catch (raw) {
+      importFailed(raw, m.path);
+    }
+  };
+
+  const confirmImport = async (m: Extract<Modal, { kind: "importPreview" }>) => {
+    // As senhas vão para o cofre antes da árvore: com ele bloqueado, pede o desbloqueio primeiro.
+    if (m.preview.needs_vault && !(await ensureVault())) { setStatus("Importação cancelada: cofre bloqueado", "error"); setModal(null); return; }
+    setModal({ ...m, busy: true });
+    try {
+      const r = await api.importMremoteng(m.path, m.master, m.mode);
+      setModal(null);
+      setNodes(await api.listConnections());
+      await refreshEffective();
+      const s = r.summary;
+      const parts = [
+        s.added_connections + s.added_folders ? `${plural(s.added_connections, "conexão nova", "conexões novas")}${s.added_folders ? ` e ${plural(s.added_folders, "pasta", "pastas")}` : ""}` : "",
+        s.updated_connections + s.updated_folders ? `${s.updated_connections + s.updated_folders} atualizados` : "",
+        s.unchanged ? `${s.unchanged} já existiam` : "",
+      ].filter(Boolean);
+      setStatus(`Importação: ${parts.join(", ") || "nada a fazer"}`, "ok");
+    } catch (raw) {
+      setModal(null);
+      const e = asCmdError(raw);
+      setStatus(`Falha na importação: ${e.kind === "message" ? e.message : e.kind}`, "error");
+    }
+  };
+
+  /** Reabre o layout salvo: fecha o que pertencer a conexões excluídas e atualiza nomes/endereços. */
+  const doRestore = async () => {
+    const d = dock.current;
+    if (!d || !restore) return;
+    const conns = nodes.flatMap(connectionsIn);
+    if (conns.some(needsVault)) await ensureVault(); // se recusar, as sessões avisam "cofre bloqueado" e dá para reconectar
+    const valid = new Set(conns.map((c) => c.id));
+    const orphans = orphanPanels(restore.layout, valid);
+    try {
+      d.fromJSON(restore.layout as Parameters<DockviewApi["fromJSON"]>[0]);
+    } catch {
+      d.clear();
+      setStatus("O layout salvo é incompatível e foi ignorado", "error");
+      setRestore(null);
+      autosave.current.enable(() => d.toJSON());
+      return;
+    }
+    for (const o of orphans) d.getPanel(o.id)?.api.close();
+    for (const p of d.panels) {
+      const c = lookup((p.params as { connId?: string } | undefined)?.connId ?? "");
+      if (!c) continue;
+      p.api.setTitle(c.name);
+      p.api.updateParameters({ connId: c.id, host: c.host, port: c.port });
+    }
+    setRestore(null);
+    autosave.current.enable();
+    autosave.current.request(() => d.toJSON());
+    const kept = restore.count - orphans.length;
+    const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+    setStatus(
+      `Reabertas ${plural(kept, "sessão", "sessões")}` +
+        (orphans.length ? `; ${plural(orphans.length, "removida", "removidas")} (conexão excluída)` : ""),
+      "ok",
+    );
+  };
+
+  const discardRestore = () => {
+    const d = dock.current;
+    setRestore(null);
+    // Grava o estado atual já: o layout antigo some e a faixa não reaparece no próximo início.
+    autosave.current.enable(() => d?.toJSON() ?? {});
+  };
+
+  const onDockReady = async (e: DockviewReadyEvent) => {
+    dock.current = e.api;
+    e.api.onDidLayoutChange(() => autosave.current.request(() => e.api.toJSON()));
+    const saved = await api.loadWorkspace();
+    const n = sessionCount(saved);
+    if (n > 0) {
+      // Não grava nada até o usuário decidir: um layout vazio não pode sobrescrever o salvo.
+      autosave.current.markSaved(saved);
+      setRestore({ layout: saved, count: n });
+    } else {
+      autosave.current.enable();
+    }
+  };
+
+  // F1 abre/fecha o manual. Em fase de captura, para chegar antes do terminal (o xterm trata F1 como tecla).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "F1") return;
+      e.preventDefault();
+      e.stopPropagation();
+      setHelp((h) => (h ? null : {}));
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, []);
+
+  useEffect(() => {
+    const a = autosave.current;
+    const flush = () => void a.flush();
+    window.addEventListener("beforeunload", flush);
+    // Não usar `dispose()` aqui: o StrictMode executa efeito -> limpeza -> efeito, e `dispose()` é
+    // definitivo (o autosave ficaria morto e nenhum layout seria gravado). `flush()` é seguro.
+    return () => { window.removeEventListener("beforeunload", flush); void a.flush(); };
+  }, []);
+
+  const submitUnlock = async (pw: string, m: Extract<Modal, { kind: "unlock" }>) => {
+    try {
+      await api.vaultUnlock(pw);
+      await refreshVault();
+      setModal(null);
+      setStatus("Cofre desbloqueado", "ok");
+      m.resolve(true);
+    } catch (raw) {
+      const e = asCmdError(raw);
+      setUnlockError(e.kind === "message" ? e.message : "Falha ao desbloquear");
+    }
+  };
+
+  return (
+    <HelpContext.Provider value={helpApi}>
+    <div className="app">
+      <aside className="sidebar">
+        <header className="brand">
+          <span className="logo"><Icon name="terminal" size={16} /></span>
+          <span className="title">SSH Remote</span>
+          <button
+            className={"vault " + (vault.unlocked ? "open" : "closed")}
+            title={vault.unlocked ? "Cofre desbloqueado" : "Cofre bloqueado — clique para desbloquear"}
+            onClick={() => !vault.unlocked && void ensureVault()}
+          >
+            <Icon name={vault.unlocked ? "unlock" : "lock"} size={14} />
+            {vault.unlocked ? "Aberto" : "Bloqueado"}
+          </button>
+        </header>
+
+        <div className="toolbar">
+          <button title="Nova conexão" onClick={() => startNew("connection")}><Icon name="plus" /></button>
+          <button title="Nova pasta" onClick={() => startNew("folder")}><Icon name="folderPlus" /></button>
+          <button title="Importar do mRemoteNG" onClick={async () => {
+            const p = await openFile({ filters: [{ name: "mRemoteNG", extensions: ["xml"] }] });
+            if (typeof p === "string") setModal({ kind: "import", path: p, error: null });
+          }}><Icon name="upload" /></button>
+          <HelpMenu />
+        </div>
+
+        <label className="search">
+          <Icon name="search" size={14} />
+          <input
+            placeholder="Buscar ou conectar (user@host:porta)"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key !== "Enter") return;
+              // Sem isto, o Enter seguinte cairia no formulário que acabou de abrir e o submeteria vazio.
+              e.preventDefault();
+              submitQuickConnect();
+            }}
+          />
+          {search && <button type="button" title="Limpar" onClick={() => setSearch("")}><Icon name="x" size={12} /></button>}
+        </label>
+
+        {looksLikeQuickConnect(search) && (
+          <div className="quick-hint">
+            Enter para criar a conexão <b>{search.trim()}</b>
+          </div>
+        )}
+
+        <div className="tree" ref={treeBox}>
+          {nodes.length === 0 ? (
+            <div className="tree-empty">
+              <p>Nenhuma conexão ainda.</p>
+              <button className="primary" onClick={() => startNew("connection")}>Criar conexão</button>
+            </div>
+          ) : (
+            <ConnectionTree
+              nodes={nodes}
+              height={treeHeight}
+              search={looksLikeQuickConnect(search) ? "" : search}
+              effective={effective}
+              onSelect={setSelectedId}
+              onMove={(id, parent, index) => persist(moveNode(nodes, id, parent, index))}
+              onOpen={(n) => void openNode(n)}
+              onTest={(n) => void testNode(n)}
+              onEdit={(n) => void editNode(n)}
+              onDelete={(n) => void deleteNodeAsk(n)}
+            />
+          )}
+        </div>
+
+        <footer className={"status " + status.tone}>
+          <span className="dot" />
+          <span className="text">{status.text}</span>
+        </footer>
+      </aside>
+
+      <main className="dock">
+        {restore && (
+          <div className="restore-banner" role="status">
+            <span className="msg">
+              A última sessão tinha <b>{restore.count}</b> {restore.count === 1 ? "terminal aberto" : "terminais abertos"}.
+            </span>
+            <button className="primary" onClick={() => void doRestore()}>Reabrir</button>
+            <button onClick={discardRestore}>Descartar</button>
+          </div>
+        )}
+        <div className="dock-body">
+          <ConnectionsContext.Provider value={lookup}>
+            <DockviewReact
+              className="dockview-theme-dark dockview-theme-sshr"
+              components={components}
+              watermarkComponent={Watermark}
+              onReady={(e: DockviewReadyEvent) => void onDockReady(e)}
+            />
+          </ConnectionsContext.Provider>
+        </div>
+        {help && <HelpViewer manual={manual} appVersion={__APP_VERSION__} initial={help} onClose={() => setHelp(null)} />}
+      </main>
+
+      {modal?.kind === "about" && <AboutDialog appVersion={__APP_VERSION__} manual={manual} onClose={() => setModal(null)} />}
+      {modal?.kind === "unlock" && (
+        <PasswordModal
+          title={vault.exists ? "Desbloquear cofre" : "Criar cofre de senhas"}
+          hint={vault.exists
+            ? "Informe a senha mestra para usar as senhas salvas."
+            : "Escolha uma senha mestra. Ela protege as senhas das conexões e não pode ser recuperada."}
+          confirm={!vault.exists}
+          error={unlockError}
+          submitLabel={vault.exists ? "Desbloquear" : "Criar cofre"}
+          cancelLabel="Agora não"
+          onCancel={() => { modal.resolve(false); setModal(null); }}
+          onSubmit={(pw) => void submitUnlock(pw, modal)}
+        />
+      )}
+      {modal?.kind === "edit" && (
+        <ConnectionDialog
+          key={modal.target.value.id}
+          target={modal.target}
+          connections={nodes.flatMap(connectionsIn)}
+          onCancel={() => setModal(null)}
+          onSave={(r) => void saveDialog(r, modal.target.isNew)}
+        />
+      )}
+      {modal?.kind === "passphrase" && (
+        <PasswordModal
+          title="Passphrase da chave" hint={modal.path}
+          onCancel={() => modal.resolve(null)} onSubmit={(v) => modal.resolve(v)}
+        />
+      )}
+      {modal?.kind === "import" && (
+        <PasswordModal
+          title="Senha mestra do mRemoteNG" hint="Deixe em branco se o arquivo usa a senha padrão." optional
+          error={modal.error}
+          submitLabel="Continuar"
+          onCancel={() => setModal(null)}
+          onSubmit={(pw) => void startImportPreview(modal.path, pw || undefined, "add_only")}
+        />
+      )}
+      {modal?.kind === "importPreview" && (
+        <ImportPreviewModal
+          preview={modal.preview}
+          mode={modal.mode}
+          busy={modal.busy}
+          onMode={(m) => void changeImportMode(modal, m)}
+          onConfirm={() => void confirmImport(modal)}
+          onCancel={() => setModal(null)}
+        />
+      )}
+    </div>
+    </HelpContext.Provider>
+  );
+}
