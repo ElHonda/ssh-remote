@@ -1,0 +1,114 @@
+export type AuthMethod = "password" | "key" | "agent";
+
+export interface AuthDefaults {
+  method: AuthMethod;
+  key_path?: string | null;
+  secret_ref?: string | null;
+}
+
+/** O que uma pasta define para as conexões abaixo (null/ausente = não define). */
+export interface FolderDefaults {
+  user?: string | null;
+  port?: number | null;
+  auth?: AuthDefaults | null;
+  jump_host?: string | null;
+  auto_reconnect?: boolean | null;
+}
+
+/** Por campo: a conexão usa o valor da pasta mais próxima que o define. */
+export interface Inherit {
+  user: boolean;
+  port: boolean;
+  auth: boolean;
+  jump_host: boolean;
+  auto_reconnect: boolean;
+}
+
+export const NO_INHERIT: Inherit = { user: false, port: false, auth: false, jump_host: false, auto_reconnect: false };
+
+export interface Folder {
+  kind: "folder";
+  id: string;
+  name: string;
+  children: Node[];
+  defaults?: FolderDefaults;
+}
+
+export interface Connection {
+  kind: "connection";
+  id: string;
+  name: string;
+  host: string;
+  port: number;
+  user: string;
+  protocol: "ssh2" | "ssh1";
+  description: string;
+  panel: string;
+  secret_ref?: string | null;
+  key_path?: string | null;
+  use_agent: boolean;
+  jump_host?: string | null;
+  auto_reconnect?: boolean;
+  inherit?: Inherit;
+}
+
+export type Node = Folder | Connection;
+
+export type CmdError =
+  | { kind: "host_key_unknown"; host: string; port: number; fingerprint: string }
+  | { kind: "host_key_changed"; host: string; port: number; expected: string; got: string }
+  | { kind: "passphrase_required"; path: string }
+  | { kind: "vault_locked" }
+  | { kind: "auth_failed" }
+  | { kind: "message"; message: string };
+
+export interface ImportReport {
+  imported: number;
+  skipped_non_ssh: number;
+  unsupported_ssh1: number;
+  passwords_decrypted: number;
+  passwords_failed: number;
+  folder_defaults: number;
+}
+
+export type Source = { kind: "own" } | { kind: "folder"; id: string; name: string };
+export interface Resolved<T> {
+  value: T;
+  source: Source;
+}
+
+/** Valores efetivos (com herança) de uma conexão, calculados no backend. */
+export interface Effective {
+  user: Resolved<string>;
+  port: Resolved<number>;
+  auth: Resolved<AuthDefaults>;
+  jump_host: Resolved<string | null>;
+  auto_reconnect: Resolved<boolean>;
+}
+
+/** O que uma conexão nova em certa pasta herdaria (null = nenhuma pasta define). */
+export interface FolderView {
+  user: Resolved<string> | null;
+  port: Resolved<number> | null;
+  auth: Resolved<AuthDefaults> | null;
+  jump_host: Resolved<string> | null;
+  auto_reconnect: Resolved<boolean> | null;
+}
+
+export type MergeMode = "add_only" | "add_and_update";
+
+export interface MergeSummary {
+  added_folders: number;
+  added_connections: number;
+  updated_folders: number;
+  updated_connections: number;
+  unchanged: number;
+  id_conflicts: number;
+  secrets_to_store: number;
+}
+
+export interface ImportPreview {
+  report: ImportReport;
+  summary: MergeSummary;
+  needs_vault: boolean;
+}

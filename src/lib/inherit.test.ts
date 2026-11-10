@@ -1,0 +1,165 @@
+import { describe, expect, it } from "vitest";
+import {
+  authSummary, defaultsFromForm, emptyDefaultsForm, folderPasswordAction, formFromDefaults,
+  inheritedHint, validateConnection, validateDefaultsForm, type DefaultsForm,
+} from "./inherit";
+import { isNoop, plural, summaryLines } from "./format";
+import { NO_INHERIT, type Connection, type FolderDefaults, type MergeSummary } from "../types";
+
+const base = (over: Partial<DefaultsForm> = {}): DefaultsForm => ({ ...emptyDefaultsForm(), ...over });
+
+describe("defaultsFromForm", () => {
+  it("campos desligados viram null; ligados levam o valor (aparado)", () => {
+    expect(defaultsFromForm(base(), "f", false)).toEqual({ user: null, port: null, auth: null, jump_host: null, auto_reconnect: null });
+    const d = defaultsFromForm(base({ userOn: true, user: "  deploy ", portOn: true, port: 2200, autoOn: true, auto: false }), "f", false);
+    expect(d.user).toBe("deploy");
+    expect(d.port).toBe(2200);
+    expect(d.auto_reconnect).toBe(false); // false é um valor, não "ausente"
+  });
+  it("senha: a referência do cofre é o id da pasta só quando há senha nova ou existente", () => {
+    const pw = (password: string, has: boolean) =>
+      defaultsFromForm(base({ authOn: true, authMethod: "password", password }), "pasta-1", has).auth?.secret_ref;
+    expect(pw("nova", false)).toBe("pasta-1");
+    expect(pw("", true)).toBe("pasta-1");
+    expect(pw("", false)).toBeNull();
+  });
+  it("chave e agente não carregam referência de senha", () => {
+    expect(defaultsFromForm(base({ authOn: true, authMethod: "key", keyPath: " /k " }), "f", true).auth).toEqual({ method: "key", key_path: "/k", secret_ref: null });
+    expect(defaultsFromForm(base({ authOn: true, authMethod: "agent", keyPath: "/ignorado" }), "f", true).auth).toEqual({ method: "agent", key_path: null, secret_ref: null });
+  });
+  it("jump host ligado mas vazio não grava nada", () => {
+    expect(defaultsFromForm(base({ jumpOn: true, jump: "" }), "f", false).jump_host).toBeNull();
+  });
+});
+
+describe("formFromDefaults", () => {
+  it("faz o caminho de volta", () => {
+    const d: FolderDefaults = { user: "u", port: 2222, auth: { method: "key", key_path: "/k" }, jump_host: "j", auto_reconnect: false };
+    const f = formFromDefaults(d);
+    expect(f).toMatchObject({ userOn: true, user: "u", portOn: true, port: 2222, authOn: true, authMethod: "key", keyPath: "/k", jumpOn: true, jump: "j", autoOn: true, auto: false });
+    expect(defaultsFromForm(f, "x", false)).toEqual({ ...d, auth: { method: "key", key_path: "/k", secret_ref: null } });
+  });
+  it("pasta sem padrões (ou arquivo antigo, sem o campo) = tudo desligado", () => {
+    expect(formFromDefaults(undefined)).toEqual(emptyDefaultsForm());
+    expect(formFromDefaults({})).toEqual(emptyDefaultsForm());
+  });
+  it("0 e false são valores definidos, não 'ausentes'", () => {
+    const f = formFromDefaults({ auto_reconnect: false, user: "" });
+    expect(f.autoOn).toBe(true);
+    expect(f.userOn).toBe(true);
+  });
+});
+
+describe("ida e volta (propriedade, com sementes)", () => {
+  const rng = (seed: number) => { let s = seed >>> 0; return () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 2 ** 32); };
+  it("defaults -> form -> defaults preserva tudo, em 500 combinações", () => {
+    for (let seed = 1; seed <= 500; seed++) {
+      const r = rng(seed);
+      const d: FolderDefaults = {
+        user: r() < 0.5 ? `u${seed}` : null,
+        port: r() < 0.5 ? 1 + Math.floor(r() * 65000) : null,
+        auth: r() < 0.5 ? (["password", "key", "agent"] as const).map((m) => ({ method: m }))[Math.floor(r() * 3)] : null,
+        jump_host: r() < 0.5 ? `j${seed}` : null,
+        auto_reconnect: r() < 0.5 ? r() < 0.5 : null,
+      };
+      if (d.auth?.method === "key") d.auth = { method: "key", key_path: `/k/${seed}`, secret_ref: null };
+      else if (d.auth?.method === "password") d.auth = { method: "password", key_path: null, secret_ref: "pasta" };
+      else if (d.auth) d.auth = { method: "agent", key_path: null, secret_ref: null };
+      const back = defaultsFromForm(formFromDefaults(d), "pasta", true);
+      expect(back, `semente ${seed}`).toEqual(d);
+    }
+  });
+});
+
+describe("folderPasswordAction", () => {
+  it("mantém, troca ou remove conforme a escolha", () => {
+    expect(folderPasswordAction(base({ authOn: true, authMethod: "password", password: "" }))).toBeUndefined();
+    expect(folderPasswordAction(base({ authOn: true, authMethod: "password", password: "nova" }))).toBe("nova");
+    expect(folderPasswordAction(base({ authOn: true, authMethod: "key" }))).toBe("");
+    expect(folderPasswordAction(base({ authOn: true, authMethod: "agent", password: "x" }))).toBe("");
+    expect(folderPasswordAction(base({ authOn: false, password: "x" }))).toBe("");
+  });
+});
+
+describe("validateDefaultsForm", () => {
+  it("aceita o vazio e valida só o que está ligado", () => {
+    expect(validateDefaultsForm(base())).toBeNull();
+    expect(validateDefaultsForm(base({ user: "", portOn: true, port: 22 }))).toBeNull();
+    expect(validateDefaultsForm(base({ userOn: true, user: "  " }))).toMatch(/usuário/);
+    expect(validateDefaultsForm(base({ portOn: true, port: 0 }))).toMatch(/Porta/);
+    expect(validateDefaultsForm(base({ portOn: true, port: 65536 }))).toMatch(/Porta/);
+    expect(validateDefaultsForm(base({ portOn: true, port: 22.5 }))).toMatch(/Porta/);
+    expect(validateDefaultsForm(base({ portOn: true, port: 65535 }))).toBeNull();
+    expect(validateDefaultsForm(base({ authOn: true, authMethod: "key", keyPath: " " }))).toMatch(/chave/);
+    expect(validateDefaultsForm(base({ authOn: true, authMethod: "agent" }))).toBeNull();
+    expect(validateDefaultsForm(base({ jumpOn: true, jump: "" }))).toMatch(/jump/);
+  });
+});
+
+describe("textos de herança", () => {
+  it("authSummary", () => {
+    expect(authSummary({ method: "password" })).toBe("Senha");
+    expect(authSummary({ method: "agent" })).toBe("Agente SSH");
+    expect(authSummary({ method: "key", key_path: "/k" })).toBe("Chave /k");
+    expect(authSummary(null)).toBe("—");
+  });
+  it("inheritedHint mostra a pasta de origem ou avisa que ninguém define", () => {
+    const view = { value: "deploy", source: { kind: "folder" as const, id: "f", name: "Produção" } };
+    expect(inheritedHint(view, (v) => v)).toBe("Herdado de «Produção»: deploy");
+    expect(inheritedHint(null, (v: string) => v)).toMatch(/Nenhuma pasta define/);
+  });
+});
+
+describe("resumo da importação", () => {
+  const zero: MergeSummary = { added_folders: 0, added_connections: 0, updated_folders: 0, updated_connections: 0, unchanged: 0, id_conflicts: 0, secrets_to_store: 0 };
+  it("singular e plural", () => {
+    expect(plural(1, "conexão", "conexões")).toBe("1 conexão");
+    expect(plural(0, "conexão", "conexões")).toBe("0 conexões");
+    expect(plural(2, "conexão", "conexões")).toBe("2 conexões");
+  });
+  it("omite o que é zero e descreve o resto", () => {
+    expect(summaryLines(zero)).toEqual([]);
+    expect(summaryLines({ ...zero, added_connections: 1, unchanged: 7 })).toEqual(["1 conexão nova", "7 itens já existiam e ficaram como estão"]);
+    expect(summaryLines({ ...zero, added_folders: 2, updated_connections: 1, id_conflicts: 1 })).toEqual([
+      "2 pastas novas", "1 conexão atualizada", "1 item entra com id novo (conflito)",
+    ]);
+  });
+  it("isNoop: só conta o que muda a árvore", () => {
+    expect(isNoop({ ...zero, unchanged: 8 })).toBe(true);
+    expect(isNoop({ ...zero, id_conflicts: 1 })).toBe(true); // conflito vem sempre acompanhado de uma adição
+    expect(isNoop({ ...zero, added_folders: 1 })).toBe(false);
+    expect(isNoop({ ...zero, updated_connections: 1 })).toBe(false);
+  });
+});
+
+describe("validateConnection", () => {
+  const ok: Connection = {
+    kind: "connection", id: "c", name: "srv", host: "h", port: 22, user: "u", protocol: "ssh2",
+    description: "", panel: "", inherit: { ...NO_INHERIT },
+  } as Connection;
+  const mk = (over: Partial<Connection>): Connection => ({ ...ok, ...over });
+
+  it("aceita uma conexão completa", () => expect(validateConnection(ok)).toBeNull());
+  it("exige nome e host", () => {
+    expect(validateConnection(mk({ name: " " }))).toMatch(/nome/);
+    expect(validateConnection(mk({ host: "" }))).toMatch(/host/);
+  });
+  it("exige usuário, a menos que ele venha de uma pasta que o define", () => {
+    expect(validateConnection(mk({ user: "" }))).toMatch(/usuário/);
+    expect(validateConnection(mk({ user: " " }))).toMatch(/usuário/);
+    expect(validateConnection(mk({ user: "", inherit: { ...NO_INHERIT, user: true } }), true)).toBeNull();
+    // Marcou herdar, mas nenhuma pasta define: o campo próprio volta a ser exigido.
+    expect(validateConnection(mk({ user: "", inherit: { ...NO_INHERIT, user: true } }), false)).toMatch(/usuário/);
+  });
+  it("valida a porta própria só quando ela não é herdada", () => {
+    for (const port of [0, -1, 65536, 22.5, NaN]) expect(validateConnection(mk({ port })), String(port)).toMatch(/Porta/);
+    expect(validateConnection(mk({ port: 1 }))).toBeNull();
+    expect(validateConnection(mk({ port: 65535 }))).toBeNull();
+    expect(validateConnection(mk({ port: 0, inherit: { ...NO_INHERIT, port: true } }))).toBeNull();
+  });
+  it("conexão antiga, sem o campo inherit, valida como sempre", () => {
+    const legacy = { ...ok } as Partial<Connection>;
+    delete legacy.inherit;
+    expect(validateConnection(legacy as Connection)).toBeNull();
+  });
+});
