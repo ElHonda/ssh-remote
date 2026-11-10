@@ -1,0 +1,64 @@
+{
+  "id": "cofre",
+  "number": 2,
+  "title": "Cofre de senhas",
+  "intro": "As senhas das conexões ficam num **cofre criptografado**, protegido por uma **senha mestra** que só você conhece. Nenhuma senha é gravada em texto claro. O cofre é criado na primeira vez que você abre o aplicativo.",
+  "steps": [
+    {
+      "title": "Criando o cofre",
+      "text": "Na primeira abertura, o aplicativo pede para você **escolher a senha mestra**. Digite-a duas vezes e clique em **Criar cofre**.",
+      "notes": [
+        {
+          "kind": "atencao",
+          "text": "A senha mestra **não pode ser recuperada**. Se você a esquecer, será preciso apagar o cofre e cadastrar as senhas de novo."
+        }
+      ],
+      "legend": [
+        "A **senha mestra** que protege todas as outras.",
+        "Repita para evitar erro de digitação.",
+        "**Agora não**: usa o aplicativo sem cofre (só conexões por chave ou agente funcionam)."
+      ],
+      "image": "img/02-criar-cofre.png"
+    },
+    {
+      "title": "Conferindo a senha",
+      "text": "Se as duas senhas forem diferentes, o aplicativo avisa e não deixa criar o cofre.",
+      "legend": [
+        "Aviso: as senhas não coincidem."
+      ],
+      "image": "img/02-senhas-diferentes.png"
+    },
+    {
+      "title": "Cofre aberto",
+      "text": "Com o cofre criado, o indicador no topo muda para **Aberto** (em verde). Enquanto ele estiver aberto, as senhas salvas são usadas automaticamente.",
+      "legend": [
+        "Indicador do cofre: **Aberto**."
+      ],
+      "image": "img/02-cofre-aberto.png"
+    },
+    {
+      "title": "Desbloqueando nas próximas vezes",
+      "text": "A cada vez que você abre o aplicativo, ele pede a senha mestra para **desbloquear** o cofre.",
+      "legend": [
+        "Confirma a senha mestra."
+      ],
+      "image": "img/02-desbloquear.png"
+    },
+    {
+      "title": "Senha incorreta",
+      "text": "Com a senha errada, o cofre continua bloqueado e o aplicativo mostra o motivo. Você pode tentar de novo.",
+      "legend": [
+        "Mensagem de erro."
+      ],
+      "image": "img/02-senha-incorreta.png"
+    },
+    {
+      "title": "Cofre bloqueado",
+      "text": "Se você escolher **Agora não**, o aplicativo abre com o cofre **Bloqueado**. Conexões que usam senha não abrem até você desbloqueá-lo: clique no indicador para tentar de novo, ou abra uma conexão e o aplicativo pede a senha mestra.",
+      "legend": [
+        "Indicador do cofre: **Bloqueado** (clique para desbloquear)."
+      ],
+      "image": "img/02-cofre-bloqueado.png"
+    }
+  ]
+}

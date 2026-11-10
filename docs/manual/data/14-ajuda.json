@@ -1,0 +1,61 @@
+{
+  "id": "ajuda",
+  "number": 14,
+  "title": "Ajuda e manual dentro do aplicativo",
+  "intro": "Este manual também está **dentro do aplicativo**, sempre à mão e **sem precisar de internet**. Ele acompanha a versão que você está usando: o que você lê aqui é o que o aplicativo faz.",
+  "steps": [
+    {
+      "title": "O menu Ajuda",
+      "text": "Clique no botão **?**, no canto direito da barra de ferramentas (ou aperte **F1**). O menu abre o manual, as dúvidas frequentes e a tela **Sobre**, com a versão do aplicativo.",
+      "legend": [
+        "Botão **Ajuda** (atalho **F1**).",
+        "Abre o **manual completo**.",
+        "Vai direto às **dúvidas frequentes**.",
+        "Mostra a **versão** do aplicativo."
+      ],
+      "image": "img/14-menu.png"
+    },
+    {
+      "title": "O manual no aplicativo",
+      "text": "O manual abre **sobre a área de sessões**, sem fechar nada: os seus terminais continuam rodando por baixo. À esquerda ficam os **capítulos**; à direita, o texto com as mesmas imagens e legendas deste manual. Use **← →** no fim da página para ir ao capítulo anterior ou ao próximo.",
+      "notes": [
+        {
+          "kind": "dica",
+          "text": "Clique numa **imagem** para ampliá-la; clique de novo (ou aperte **Esc**) para voltar."
+        }
+      ],
+      "legend": [
+        "Lista de **capítulos**: clique para ir a um deles.",
+        "**Busca** em todo o manual.",
+        "**Fecha** o manual (ou aperte **Esc**).",
+        "O texto do capítulo escolhido."
+      ],
+      "image": "img/14-visualizador.png"
+    },
+    {
+      "title": "Buscando no manual",
+      "text": "Digite uma palavra e a lista mostra **os trechos do manual** que a contêm, com um resumo de cada um. A busca ignora maiúsculas e **acentos** (`reconexao` acha *reconexão*) e, com várias palavras, mostra só o que contém **todas**. Clique num resultado para ir direto ao ponto.",
+      "legend": [
+        "Termo digitado.",
+        "Cada resultado mostra o **passo** e um trecho do texto."
+      ],
+      "image": "img/14-busca.png"
+    },
+    {
+      "title": "Ajuda no lugar certo",
+      "text": "Algumas telas têm um link de ajuda que abre o manual **já no capítulo certo**: **Como funciona?** na importação e **Saiba mais** nos padrões de uma pasta.",
+      "legend": [
+        "O manual abriu direto no capítulo sobre importação."
+      ],
+      "image": "img/14-contextual.png"
+    },
+    {
+      "title": "Sobre o aplicativo",
+      "text": "A tela **Sobre** mostra a **versão** do aplicativo e a versão para a qual este manual foi gerado. Informe a versão ao pedir suporte.",
+      "legend": [
+        "Versão do aplicativo."
+      ],
+      "image": "img/14-sobre.png"
+    }
+  ]
+}

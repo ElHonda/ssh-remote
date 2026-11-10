@@ -1,0 +1,62 @@
+{
+  "id": "importar",
+  "number": 11,
+  "title": "Importando do mRemoteNG",
+  "intro": "Se você vem do mRemoteNG, não precisa recadastrar nada: exporte as conexões de lá e importe aqui. O aplicativo traz **pastas, endereços, usuários e senhas** e entende a herança de pastas do mRemoteNG.",
+  "steps": [
+    {
+      "title": "Escolha o arquivo e informe a senha mestra",
+      "text": "Clique em **Importar** (a seta para cima) e escolha o arquivo exportado pelo mRemoteNG (`.xml`). Se o arquivo usa uma **senha mestra própria**, digite-a; se usa a senha padrão do mRemoteNG, deixe em branco e clique em **Continuar**.",
+      "notes": [
+        {
+          "kind": "dica",
+          "text": "Não confunda com a senha mestra **deste** aplicativo (o cofre). Esta é só para ler o arquivo do mRemoteNG."
+        }
+      ],
+      "legend": [
+        "Senha mestra **do arquivo do mRemoteNG** (em branco = senha padrão)."
+      ],
+      "image": "img/11-senha-mestra.png"
+    },
+    {
+      "title": "Senha do arquivo incorreta",
+      "text": "Se a senha não abrir o arquivo, o aplicativo avisa na mesma janela e você pode tentar de novo. **Nada é importado** até você confirmar a prévia.",
+      "legend": [
+        "Aviso de senha incorreta."
+      ],
+      "image": "img/11-senha-errada.png"
+    },
+    {
+      "title": "A prévia da importação",
+      "text": "Antes de gravar, o aplicativo mostra **o que vai acontecer**: quantas conexões e pastas são novas, quantas já existem e quantas senhas irão para o cofre. Você escolhe o modo:",
+      "notes": [
+        {
+          "kind": "dica",
+          "text": "**Só adicionar o novo** não mexe em nada que já existe aqui. **Adicionar e atualizar** também corrige nome, endereço, porta, usuário e herança dos itens que já existem, mantendo o que só existe neste aplicativo (chave, agente, jump host, reconexão automática)."
+        }
+      ],
+      "legend": [
+        "**Modo**: *Só adicionar o novo* (seguro) ou *Adicionar e atualizar*.",
+        "**Resumo** do que será feito.",
+        "Confirma e grava."
+      ],
+      "image": "img/11-previa.png"
+    },
+    {
+      "title": "Importado",
+      "text": "As pastas e conexões aparecem na árvore, e a barra de estado resume o resultado. As senhas foram guardadas no cofre e nenhuma conexão de outro tipo (RDP, VNC…) é trazida: este aplicativo é só para SSH.",
+      "legend": [
+        "A pasta importada, com as conexões de dentro."
+      ],
+      "image": "img/11-resultado.png"
+    },
+    {
+      "title": "Importar de novo é seguro",
+      "text": "Os itens do mRemoteNG têm identificadores estáveis, então **importar o mesmo arquivo outra vez não duplica nada**: o aplicativo reconhece o que já existe. Se houver novidades no arquivo, só elas entram.",
+      "legend": [
+        "Nada novo: o botão **Importar** fica desabilitado."
+      ],
+      "image": "img/11-reimportar.png"
+    }
+  ]
+}

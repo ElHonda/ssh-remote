@@ -1,0 +1,57 @@
+{
+  "id": "heranca",
+  "number": 9,
+  "title": "Pastas que passam valores adiante",
+  "intro": "Quando muitas conexões compartilham o mesmo usuário, a mesma senha ou a mesma porta, não precisa repetir tudo em cada uma. Defina **uma vez na pasta** e as conexões de dentro **herdam**. Se algum dia o valor mudar, você corrige num lugar só.",
+  "steps": [
+    {
+      "title": "Definindo os padrões de uma pasta",
+      "text": "Edite a pasta e use a seção **Padrões da pasta**. Marque o que a pasta deve definir: **usuário**, **porta**, **autenticação**, **jump host** e **reconexão automática**. O que ficar desmarcado não é definido pela pasta.",
+      "legend": [
+        "Usuário padrão: **deploy**.",
+        "Autenticação padrão: **senha**. A senha fica no cofre, não no arquivo de configuração.",
+        "Reconexão automática ligada para as conexões da pasta."
+      ],
+      "image": "img/09-padroes-da-pasta.png"
+    },
+    {
+      "title": "Herdando na conexão",
+      "text": "Na conexão, cada campo tem **Herdar da pasta**. Quando marcado, o campo próprio fica desabilitado e o aplicativo mostra **de qual pasta** vem o valor. Aqui, **web-01** não tem usuário nem senha próprios: usa os da pasta *Produção*.",
+      "notes": [
+        {
+          "kind": "dica",
+          "text": "Cada campo herda **separadamente**: dá para herdar a senha da pasta e ter uma porta própria, por exemplo."
+        }
+      ],
+      "legend": [
+        "**Herdar da pasta** marcado para o usuário.",
+        "A origem do valor: *Herdado de «Produção»: deploy*.",
+        "A autenticação também vem da pasta."
+      ],
+      "image": "img/09-heranca-na-conexao.png"
+    },
+    {
+      "title": "Conferindo com o botão Testar",
+      "text": "O botão **Testar** usa exatamente os valores efetivos (os herdados incluídos) e só confere se a **autenticação** funciona, sem executar nenhum comando no servidor.",
+      "legend": [
+        "Resultado do teste: **autenticação OK**."
+      ],
+      "image": "img/09-teste-ok.png"
+    },
+    {
+      "title": "Qual valor vale?",
+      "text": "Para cada campo marcado como herdado, vale o valor da **pasta mais próxima** que o define, subindo a partir da pasta onde a conexão está:\n\n1. Se a pasta da conexão define o campo, vale esse valor.\n2. Se não define, o aplicativo olha a pasta de cima, e assim por diante.\n3. Se **nenhuma** pasta define, vale o valor da própria conexão.\n\nAo **mover** uma conexão para outra pasta, ela passa a herdar os valores da pasta nova.",
+      "notes": [
+        {
+          "kind": "atencao",
+          "text": "Se você marca **Herdar da pasta** mas nenhuma pasta define aquele campo, o aplicativo avisa que vale o valor da conexão. O usuário, por exemplo, volta a ser obrigatório."
+        },
+        {
+          "kind": "dica",
+          "text": "Um **jump host** herdado nunca aponta para a própria conexão: o bastião dentro da pasta conecta direto, sem passar por si mesmo."
+        }
+      ],
+      "legend": []
+    }
+  ]
+}

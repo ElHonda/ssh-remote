@@ -1,0 +1,53 @@
+{
+  "id": "pastas",
+  "number": 5,
+  "title": "Organizando com pastas",
+  "intro": "Pastas agrupam conexões parecidas (por ambiente, cliente ou projeto). Você pode criar pastas dentro de pastas, arrastar itens entre elas e filtrar tudo pela busca.",
+  "steps": [
+    {
+      "title": "Criando uma pasta",
+      "text": "Clique em **Nova pasta** (o ícone de pasta com **+**), dê um nome e escolha onde ela fica: na raiz ou dentro de outra pasta. A seção **Padrões da pasta** é opcional e está explicada no capítulo sobre herança.",
+      "legend": [
+        "**Nome** da pasta.",
+        "**Pasta pai**: deixe em “(raiz)” para criar no topo.",
+        "**Padrões da pasta** (opcional): valores que as conexões de dentro podem herdar."
+      ],
+      "image": "img/05-nova-pasta.png"
+    },
+    {
+      "title": "Movendo conexões e pastas",
+      "text": "**Arraste** uma conexão (ou uma pasta inteira) e solte sobre a pasta de destino. A ordem e o aninhamento são gravados na hora. Uma pasta não pode ser colocada dentro dela mesma.",
+      "notes": [
+        {
+          "kind": "dica",
+          "text": "Também dá para mudar a pasta pelo botão **Editar**: o campo **Pasta** do diálogo move o item."
+        }
+      ],
+      "legend": [
+        "A conexão **bastiao** foi movida para dentro da pasta **Backup**."
+      ],
+      "image": "img/05-arrastar.png"
+    },
+    {
+      "title": "Filtrando pela busca",
+      "text": "Digite parte do **nome** ou do **host** no campo de busca: a árvore mostra só o que combina. Apague o texto (ou clique no **×**) para ver tudo de novo.",
+      "legend": [
+        "Texto digitado na busca.",
+        "Só as conexões que combinam aparecem."
+      ],
+      "image": "img/05-busca.png"
+    },
+    {
+      "title": "Excluindo",
+      "text": "Use o botão **Excluir** (lixeira) que aparece ao passar o mouse. O aplicativo pede confirmação; ao excluir uma **pasta**, tudo o que está dentro dela também é excluído (com o cofre aberto, as senhas dessas conexões são apagadas junto).",
+      "notes": [
+        {
+          "kind": "atencao",
+          "text": "Excluir não pode ser desfeito. Para só reorganizar, mova o item em vez de excluí-lo."
+        }
+      ],
+      "legend": [],
+      "image": "img/05-excluido.png"
+    }
+  ]
+}

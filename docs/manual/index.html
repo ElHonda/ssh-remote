@@ -1,0 +1,336 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Manual do usuário — SSH Remote</title><style>
+:root{--fg:#1f2937;--muted:#6b7280;--line:#e5e7eb;--accent:#2563eb;--tip:#ecfdf5;--tipb:#10b981;--warn:#fffbeb;--warnb:#f59e0b}
+*{box-sizing:border-box}
+body{font:16px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--fg);margin:0;background:#fff}
+.page{max-width:860px;margin:0 auto;padding:40px 24px 80px}
+h1{font-size:2rem;margin:0 0 4px}
+.version{color:var(--muted);margin:0 0 32px}
+h2{font-size:1.5rem;margin:56px 0 8px;padding-top:24px;border-top:2px solid var(--line)}
+h3{font-size:1.15rem;margin:32px 0 6px}
+nav.toc{background:#f9fafb;border:1px solid var(--line);border-radius:10px;padding:16px 24px;margin-bottom:24px}
+nav.toc ol{margin:6px 0 0;padding-left:20px}
+nav.toc a{color:var(--accent);text-decoration:none}
+figure{margin:16px 0}
+figure img{max-width:100%;height:auto;border:1px solid var(--line);border-radius:10px;box-shadow:0 2px 10px rgba(0,0,0,.08)}
+.shot{margin:8px 0}
+.legend{margin:8px 0 0;padding-left:0;list-style:none;counter-reset:n;display:grid;gap:4px}
+.legend li{counter-increment:n;position:relative;padding-left:32px;font-size:.95rem;line-height:1.5}
+.legend li::before{content:counter(n);position:absolute;left:0;top:1px;width:22px;height:22px;border-radius:50%;background:#f59e0b;color:#1f1300;font-weight:700;font-size:12px;line-height:22px;text-align:center}
+.note{border-left:4px solid;border-radius:6px;padding:8px 14px;margin:14px 0}
+.note.dica{background:var(--tip);border-color:var(--tipb)}
+.note.atencao{background:var(--warn);border-color:var(--warnb)}
+table{border-collapse:collapse;margin:12px 0;width:100%}
+th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}
+th{background:#f9fafb}
+code,kbd{font:.9em ui-monospace,Menlo,Consolas,monospace;background:#f3f4f6;border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+@media print{.page{padding:0}h2{break-before:page;border-top:0}figure,.note,.legend,.shot{break-inside:avoid}nav.toc{break-after:page}a{color:inherit}}
+</style></head><body><div class="page"><h1>Manual do usuário — SSH Remote</h1><p class="version">Versão 0.1.0</p>
+<nav class="toc"><strong>Sumário</strong><ol><li><a href="#1-conhecendo-a-tela">Conhecendo a tela</a></li><li><a href="#2-cofre-de-senhas">Cofre de senhas</a></li><li><a href="#3-criando-conexoes">Criando conexões</a></li><li><a href="#4-conexao-rapida">Conexão rápida</a></li><li><a href="#5-organizando-com-pastas">Organizando com pastas</a></li><li><a href="#6-sessoes-abas-e-paineis">Sessões, abas e painéis</a></li><li><a href="#7-quedas-e-reconexao">Quedas e reconexão</a></li><li><a href="#8-reabrindo-a-ultima-sessao">Reabrindo a última sessão</a></li><li><a href="#9-pastas-que-passam-valores-adiante">Pastas que passam valores adiante</a></li><li><a href="#10-servidores-atras-de-um-bastiao-jump-host">Servidores atrás de um bastião (jump host)</a></li><li><a href="#11-importando-do-mremoteng">Importando do mRemoteNG</a></li><li><a href="#12-testes-de-conexao-e-seguranca">Testes de conexão e segurança</a></li><li><a href="#13-duvidas-frequentes">Dúvidas frequentes</a></li><li><a href="#14-ajuda-e-manual-dentro-do-aplicativo">Ajuda e manual dentro do aplicativo</a></li></ol></nav>
+<section><h2 id="1-conhecendo-a-tela">1. Conhecendo a tela</h2><p>O SSH Remote reúne todas as suas conexões SSH numa árvore de pastas e abre cada uma em <strong>abas e painéis</strong> que você pode arrastar e dividir. Este capítulo mostra onde fica cada coisa.</p>
+
+<h3 id="1-1-a-janela-principal">1.1 A janela principal</h3><p>À esquerda fica a <strong>barra lateral</strong>, com as suas conexões. À direita fica a <strong>área de sessões</strong>, onde os terminais aparecem. Quando nenhuma sessão está aberta, a área mostra uma dica de como começar.</p>
+
+<div class="shot"><figure><img src="img/01-janela-principal.png" alt="A janela principal" loading="lazy"></figure><ol class="legend"><li>Nome do aplicativo e estado do <strong>cofre de senhas</strong> (aberto ou bloqueado).</li><li>Botões para <strong>nova conexão</strong>, <strong>nova pasta</strong>, <strong>importar do mRemoteNG</strong> e, à direita, o menu <strong>Ajuda</strong> (<strong>?</strong>).</li><li>Campo de <strong>busca</strong> e de <strong>conexão rápida</strong>.</li><li><strong>Árvore</strong> de pastas e conexões.</li><li>Barra de <strong>estado</strong>: mostra o resultado das últimas ações.</li><li><strong>Área de sessões</strong>: os terminais abertos aparecem aqui.</li></ol></div>
+<h3 id="1-2-acoes-de-cada-item">1.2 Ações de cada item</h3><p>Passe o mouse sobre uma conexão ou pasta para ver as ações. Para abrir, basta dar <strong>dois cliques</strong> no nome.</p>
+
+<div class="shot"><figure><img src="img/01-acoes-do-item.png" alt="Ações de cada item" loading="lazy"></figure><ol class="legend"><li><strong>Conectar</strong>: abre a sessão (numa pasta, abre todas as conexões dela).</li><li><strong>Testar</strong>: só confere se consegue autenticar; não executa nenhum comando no servidor.</li><li><strong>Editar</strong> os dados da conexão.</li><li><strong>Excluir</strong> (pede confirmação).</li></ol></div>
+<div class="note dica"><strong>Dica:</strong> Uma conexão marcada com <strong>v1</strong> usa SSH-1, que foi removido dos servidores modernos e <strong>não conecta</strong>. Use SSH-2.</div>
+</section>
+<section><h2 id="2-cofre-de-senhas">2. Cofre de senhas</h2><p>As senhas das conexões ficam num <strong>cofre criptografado</strong>, protegido por uma <strong>senha mestra</strong> que só você conhece. Nenhuma senha é gravada em texto claro. O cofre é criado na primeira vez que você abre o aplicativo.</p>
+
+<h3 id="2-1-criando-o-cofre">2.1 Criando o cofre</h3><p>Na primeira abertura, o aplicativo pede para você <strong>escolher a senha mestra</strong>. Digite-a duas vezes e clique em <strong>Criar cofre</strong>.</p>
+
+<div class="shot"><figure><img src="img/02-criar-cofre.png" alt="Criando o cofre" loading="lazy"></figure><ol class="legend"><li>A <strong>senha mestra</strong> que protege todas as outras.</li><li>Repita para evitar erro de digitação.</li><li><strong>Agora não</strong>: usa o aplicativo sem cofre (só conexões por chave ou agente funcionam).</li></ol></div>
+<div class="note atencao"><strong>Atenção:</strong> A senha mestra <strong>não pode ser recuperada</strong>. Se você a esquecer, será preciso apagar o cofre e cadastrar as senhas de novo.</div>
+<h3 id="2-2-conferindo-a-senha">2.2 Conferindo a senha</h3><p>Se as duas senhas forem diferentes, o aplicativo avisa e não deixa criar o cofre.</p>
+
+<div class="shot"><figure><img src="img/02-senhas-diferentes.png" alt="Conferindo a senha" loading="lazy"></figure><ol class="legend"><li>Aviso: as senhas não coincidem.</li></ol></div>
+<h3 id="2-3-cofre-aberto">2.3 Cofre aberto</h3><p>Com o cofre criado, o indicador no topo muda para <strong>Aberto</strong> (em verde). Enquanto ele estiver aberto, as senhas salvas são usadas automaticamente.</p>
+
+<div class="shot"><figure><img src="img/02-cofre-aberto.png" alt="Cofre aberto" loading="lazy"></figure><ol class="legend"><li>Indicador do cofre: <strong>Aberto</strong>.</li></ol></div>
+<h3 id="2-4-desbloqueando-nas-proximas-vezes">2.4 Desbloqueando nas próximas vezes</h3><p>A cada vez que você abre o aplicativo, ele pede a senha mestra para <strong>desbloquear</strong> o cofre.</p>
+
+<div class="shot"><figure><img src="img/02-desbloquear.png" alt="Desbloqueando nas próximas vezes" loading="lazy"></figure><ol class="legend"><li>Confirma a senha mestra.</li></ol></div>
+<h3 id="2-5-senha-incorreta">2.5 Senha incorreta</h3><p>Com a senha errada, o cofre continua bloqueado e o aplicativo mostra o motivo. Você pode tentar de novo.</p>
+
+<div class="shot"><figure><img src="img/02-senha-incorreta.png" alt="Senha incorreta" loading="lazy"></figure><ol class="legend"><li>Mensagem de erro.</li></ol></div>
+<h3 id="2-6-cofre-bloqueado">2.6 Cofre bloqueado</h3><p>Se você escolher <strong>Agora não</strong>, o aplicativo abre com o cofre <strong>Bloqueado</strong>. Conexões que usam senha não abrem até você desbloqueá-lo: clique no indicador para tentar de novo, ou abra uma conexão e o aplicativo pede a senha mestra.</p>
+
+<div class="shot"><figure><img src="img/02-cofre-bloqueado.png" alt="Cofre bloqueado" loading="lazy"></figure><ol class="legend"><li>Indicador do cofre: <strong>Bloqueado</strong> (clique para desbloquear).</li></ol></div>
+</section>
+<section><h2 id="3-criando-conexoes">3. Criando conexões</h2><p>Uma <strong>conexão</strong> guarda tudo o que é preciso para entrar num servidor: endereço, usuário e forma de autenticação. Depois de cadastrada, abrir a sessão é um clique.</p>
+
+<h3 id="3-1-o-dialogo-de-nova-conexao">3.1 O diálogo de nova conexão</h3><p>Clique em <strong>＋</strong> na barra lateral (ou em <strong>Criar conexão</strong>, quando a lista está vazia). Os campos obrigatórios são <strong>Nome</strong>, <strong>Host</strong> e <strong>Usuário</strong>.</p>
+
+<div class="shot"><figure><img src="img/03-dialogo.png" alt="O diálogo de nova conexão" loading="lazy"></figure><ol class="legend"><li><strong>Nome</strong> que aparece na árvore.</li><li><strong>Host</strong>: nome ou endereço IP do servidor.</li><li><strong>Usuário</strong> com que você entra.</li><li><strong>Porta</strong> do SSH (22 é a padrão).</li><li><strong>Forma de autenticação</strong>: senha, chave privada ou agente SSH.</li><li>Marque para <strong>abrir a sessão</strong> assim que salvar.</li></ol></div>
+<div class="note dica"><strong>Dica:</strong> Os campos com <strong>Herdar da pasta</strong> pegam o valor definido pela pasta. Veja o capítulo <em>Pastas que passam valores adiante</em>.</div>
+<h3 id="3-2-preenchendo-os-dados">3.2 Preenchendo os dados</h3><p>Preencha o nome, o host e o usuário. Em <strong>Senha</strong>, digite a senha do servidor: ela é guardada no <strong>cofre criptografado</strong> e nunca aparece em arquivos de configuração.</p>
+
+<div class="shot"><figure><img src="img/03-preenchido.png" alt="Preenchendo os dados" loading="lazy"></figure><ol class="legend"><li>A senha fica no cofre; o campo mostra só pontos.</li></ol></div>
+<div class="note atencao"><strong>Atenção:</strong> Para guardar uma senha, o cofre precisa estar <strong>aberto</strong>. Se estiver bloqueado, o aplicativo pede a senha mestra antes de salvar.</div>
+<h3 id="3-3-autenticacao-por-chave-privada">3.3 Autenticação por chave privada</h3><p>Se o servidor usa <strong>chave SSH</strong>, escolha <strong>Chave privada</strong> e clique em <strong>Escolher…</strong> para selecionar o arquivo (por exemplo, <code>~/.ssh/id_ed25519</code>). Se a chave tem frase-senha, o aplicativo pergunta quando você conecta; a frase <strong>não é gravada</strong>.</p>
+
+<div class="shot"><figure><img src="img/03-chave.png" alt="Autenticação por chave privada" loading="lazy"></figure><ol class="legend"><li>Seleciona o arquivo da chave privada.</li></ol></div>
+<h3 id="3-4-autenticacao-pelo-agente-ssh">3.4 Autenticação pelo agente SSH</h3><p>Com o <strong>Agente SSH</strong>, o aplicativo usa as chaves que já estão carregadas no agente do seu sistema (<code>ssh-add</code>). Não é preciso informar senha nem arquivo.</p>
+
+<div class="shot"><figure><img src="img/03-agente.png" alt="Autenticação pelo agente SSH" loading="lazy"></figure><ol class="legend"><li>Explicação do modo agente.</li></ol></div>
+<div class="note atencao"><strong>Atenção:</strong> O agente SSH está disponível no Linux e no macOS. No Windows, use senha ou chave.</div>
+<h3 id="3-5-conexao-salva">3.5 Conexão salva</h3><p>A conexão aparece na árvore e a barra de estado confirma. Para abrir, dê <strong>dois cliques</strong> no nome.</p>
+
+<div class="shot"><figure><img src="img/03-salva.png" alt="Conexão salva" loading="lazy"></figure><ol class="legend"><li>A nova conexão na árvore. A barra de estado, no rodapé, confirma: <strong>“app-01” salvo</strong>.</li></ol></div>
+</section>
+<section><h2 id="4-conexao-rapida">4. Conexão rápida</h2><p>Precisa entrar num servidor agora, sem preencher um formulário? Digite o endereço no campo de busca.</p>
+
+<h3 id="4-1-digite-o-endereco">4.1 Digite o endereço</h3><p>No campo de busca, digite <code>usuario@host</code> ou <code>usuario@host:porta</code>. O aplicativo reconhece que é um endereço e mostra uma dica. Você também pode <strong>colar um comando</strong> <code>ssh usuario@host -p 2222</code>.</p>
+
+<div class="shot"><figure><img src="img/04-digitando.png" alt="Digite o endereço" loading="lazy"></figure><ol class="legend"><li>Digite o endereço no formato <strong>usuario@host:porta</strong>.</li><li>A dica avisa que <strong>Enter</strong> cria a conexão.</li></ol></div>
+<div class="note dica"><strong>Dica:</strong> Texto comum, como <code>web</code>, não é um endereço: ele só <strong>filtra</strong> a árvore pelo nome ou pelo host.</div>
+<h3 id="4-2-o-dialogo-ja-vem-preenchido">4.2 O diálogo já vem preenchido</h3><p>Ao apertar <strong>Enter</strong>, abre o diálogo de nova conexão com host, porta e usuário preenchidos e <strong>Conectar ao salvar</strong> marcado. Informe a senha e clique em <strong>Salvar e conectar</strong>.</p>
+
+<div class="shot"><figure><img src="img/04-dialogo.png" alt="O diálogo já vem preenchido" loading="lazy"></figure><ol class="legend"><li>Host, porta e usuário vêm do que você digitou.</li><li>Porta extraída do endereço.</li><li>Salva a conexão <strong>e</strong> abre a sessão.</li></ol></div>
+<div class="note dica"><strong>Dica:</strong> A conexão rápida <strong>fica salva</strong> na árvore. Se não quiser guardá-la, exclua-a depois.</div>
+</section>
+<section><h2 id="5-organizando-com-pastas">5. Organizando com pastas</h2><p>Pastas agrupam conexões parecidas (por ambiente, cliente ou projeto). Você pode criar pastas dentro de pastas, arrastar itens entre elas e filtrar tudo pela busca.</p>
+
+<h3 id="5-1-criando-uma-pasta">5.1 Criando uma pasta</h3><p>Clique em <strong>Nova pasta</strong> (o ícone de pasta com <strong>+</strong>), dê um nome e escolha onde ela fica: na raiz ou dentro de outra pasta. A seção <strong>Padrões da pasta</strong> é opcional e está explicada no capítulo sobre herança.</p>
+
+<div class="shot"><figure><img src="img/05-nova-pasta.png" alt="Criando uma pasta" loading="lazy"></figure><ol class="legend"><li><strong>Nome</strong> da pasta.</li><li><strong>Pasta pai</strong>: deixe em “(raiz)” para criar no topo.</li><li><strong>Padrões da pasta</strong> (opcional): valores que as conexões de dentro podem herdar.</li></ol></div>
+<h3 id="5-2-movendo-conexoes-e-pastas">5.2 Movendo conexões e pastas</h3><p><strong>Arraste</strong> uma conexão (ou uma pasta inteira) e solte sobre a pasta de destino. A ordem e o aninhamento são gravados na hora. Uma pasta não pode ser colocada dentro dela mesma.</p>
+
+<div class="shot"><figure><img src="img/05-arrastar.png" alt="Movendo conexões e pastas" loading="lazy"></figure><ol class="legend"><li>A conexão <strong>bastiao</strong> foi movida para dentro da pasta <strong>Backup</strong>.</li></ol></div>
+<div class="note dica"><strong>Dica:</strong> Também dá para mudar a pasta pelo botão <strong>Editar</strong>: o campo <strong>Pasta</strong> do diálogo move o item.</div>
+<h3 id="5-3-filtrando-pela-busca">5.3 Filtrando pela busca</h3><p>Digite parte do <strong>nome</strong> ou do <strong>host</strong> no campo de busca: a árvore mostra só o que combina. Apague o texto (ou clique no <strong>×</strong>) para ver tudo de novo.</p>
+
+<div class="shot"><figure><img src="img/05-busca.png" alt="Filtrando pela busca" loading="lazy"></figure><ol class="legend"><li>Texto digitado na busca.</li><li>Só as conexões que combinam aparecem.</li></ol></div>
+<h3 id="5-4-excluindo">5.4 Excluindo</h3><p>Use o botão <strong>Excluir</strong> (lixeira) que aparece ao passar o mouse. O aplicativo pede confirmação; ao excluir uma <strong>pasta</strong>, tudo o que está dentro dela também é excluído (com o cofre aberto, as senhas dessas conexões são apagadas junto).</p>
+
+<div class="shot"><figure><img src="img/05-excluido.png" alt="Excluindo" loading="lazy"></figure></div>
+<div class="note atencao"><strong>Atenção:</strong> Excluir não pode ser desfeito. Para só reorganizar, mova o item em vez de excluí-lo.</div>
+</section>
+<section><h2 id="6-sessoes-abas-e-paineis">6. Sessões, abas e painéis</h2><p>Cada conexão aberta vira uma <strong>aba</strong> com um terminal completo. Você pode abrir várias ao mesmo tempo, dividir a tela e arrastar as abas para organizar o seu espaço de trabalho.</p>
+
+<h3 id="6-1-abrindo-uma-sessao">6.1 Abrindo uma sessão</h3><p>Dê <strong>dois cliques</strong> numa conexão (ou clique em <strong>Conectar</strong> na linha). A sessão abre numa aba e o terminal já fica pronto para digitar. O aplicativo usa a senha do cofre e confere a identidade do servidor automaticamente.</p>
+
+<div class="shot"><figure><img src="img/06-sessao.png" alt="Abrindo uma sessão" loading="lazy"></figure><ol class="legend"><li>A <strong>aba</strong> da sessão, com o nome da conexão.</li><li>O <strong>terminal</strong>: clique nele e digite; ele responde ao teclado como um terminal comum.</li></ol></div>
+<div class="note dica"><strong>Dica:</strong> Observe o usuário <strong>deploy</strong>: a conexão web-01 não tem usuário próprio, ele vem da pasta Produção (veja <em>Pastas que passam valores adiante</em>).</div>
+<h3 id="6-2-varias-sessoes-ao-mesmo-tempo">6.2 Várias sessões ao mesmo tempo</h3><p>Cada conexão aberta ganha a sua própria aba. Clique numa aba para alternar entre elas. Os terminais continuam rodando em segundo plano.</p>
+
+<div class="shot"><figure><img src="img/06-abas.png" alt="Várias sessões ao mesmo tempo" loading="lazy"></figure><ol class="legend"><li>Aba da primeira sessão.</li><li>Aba da segunda sessão (ativa).</li></ol></div>
+<h3 id="6-3-abrindo-uma-pasta-inteira">6.3 Abrindo uma pasta inteira</h3><p>Clique em <strong>Abrir todas</strong> (o botão ▶ numa pasta) para abrir <strong>todas as conexões dela de uma vez</strong>. Elas se distribuem numa <strong>grade</strong> de painéis do mesmo tamanho, ideal para acompanhar vários servidores lado a lado.</p>
+
+<div class="shot"><figure><img src="img/06-pasta-em-grade.png" alt="Abrindo uma pasta inteira" loading="lazy"></figure><ol class="legend"><li><strong>Abrir todas</strong> as conexões da pasta.</li><li>Cada painel tem a sua aba e o seu terminal.</li></ol></div>
+<h3 id="6-4-dividindo-a-tela">6.4 Dividindo a tela</h3><p>Arraste uma <strong>aba</strong> até a borda de um painel para <strong>dividir</strong> a tela: os dois terminais ficam lado a lado. Solte a aba sobre as abas de outro painel para juntá-las, e arraste a linha entre dois painéis para mudar o tamanho de cada um. Para fechar uma sessão, clique no <strong>×</strong> da aba.</p>
+
+<div class="shot"><figure><img src="img/06-dividida.png" alt="Dividindo a tela" loading="lazy"></figure><ol class="legend"><li>Primeiro painel, com a sessão <strong>web-01</strong>.</li><li>Segundo painel, com a sessão <strong>web-02</strong>, lado a lado.</li></ol></div>
+<div class="note dica"><strong>Dica:</strong> A disposição das abas é guardada sozinha. Na próxima vez, o aplicativo oferece <strong>reabrir a última sessão</strong> (veja o capítulo <em>Reabrindo a última sessão</em>).</div>
+</section>
+<section><h2 id="7-quedas-e-reconexao">7. Quedas e reconexão</h2><p>Redes falham e servidores reiniciam. Quando uma sessão cai, o aplicativo avisa o motivo e oferece reconectar, <strong>sem perder o histórico</strong> da tela. Para conexões importantes, ele pode reconectar sozinho.</p>
+
+<h3 id="7-1-quando-a-conexao-cai">7.1 Quando a conexão cai</h3><p>Se a rede cair ou o servidor reiniciar, uma <strong>faixa</strong> aparece sobre o terminal com o motivo. O que já estava na tela continua visível. Clique em <strong>Reconectar</strong> (ou aperte <strong>Enter</strong> no terminal) para tentar de novo.</p>
+
+<div class="shot"><figure><img src="img/07-faixa-queda.png" alt="Quando a conexão cai" loading="lazy"></figure><ol class="legend"><li>O <strong>motivo</strong> da queda.</li><li><strong>Reconectar</strong> agora.</li><li>Fecha a aba.</li></ol></div>
+<h3 id="7-2-reconectado">7.2 Reconectado</h3><p>Ao reconectar, a nova sessão abre <strong>na mesma aba</strong>, logo abaixo do histórico, com o aviso <strong>[reconectado]</strong> em verde. A faixa some.</p>
+
+<div class="shot"><figure><img src="img/07-reconectado.png" alt="Reconectado" loading="lazy"></figure><ol class="legend"><li>O histórico anterior permanece; a nova sessão começa depois do aviso.</li></ol></div>
+<h3 id="7-3-quando-o-servidor-ainda-nao-voltou">7.3 Quando o servidor ainda não voltou</h3><p>Se o servidor continuar fora do ar, a tentativa falha e a faixa mostra o motivo (aqui, <em>Connection refused</em>). Você pode tentar de novo quantas vezes quiser.</p>
+
+<div class="shot"><figure><img src="img/07-ainda-fora.png" alt="Quando o servidor ainda não voltou" loading="lazy"></figure><ol class="legend"><li>O erro da última tentativa.</li></ol></div>
+<h3 id="7-4-reconexao-automatica">7.4 Reconexão automática</h3><p>Conexões com <strong>Reconectar automaticamente se a conexão cair</strong> tentam sozinhas, esperando cada vez mais entre as tentativas (1, 2, 4, 8, 15 e 30 segundos, no máximo 6 tentativas). A faixa mostra a <strong>contagem regressiva</strong>. Clique em <strong>Agora</strong> para não esperar, ou em <strong>Cancelar</strong> para parar.</p>
+
+<div class="shot"><figure><img src="img/07-automatica.png" alt="Reconexão automática" loading="lazy"></figure><ol class="legend"><li>Tempo até a próxima tentativa e o número da tentativa.</li><li>Tenta <strong>agora</strong>, sem esperar.</li><li><strong>Cancela</strong> as tentativas automáticas.</li></ol></div>
+<div class="note dica"><strong>Dica:</strong> Ative a opção por conexão no diálogo <strong>Editar</strong>, ou deixe a <strong>pasta</strong> definir para todas as conexões dela.</div>
+<div class="note atencao"><strong>Atenção:</strong> Só <strong>quedas de rede</strong> são repetidas sozinhas. Se você digitou <code>exit</code>, se a senha foi recusada ou se a chave do servidor mudou, o aplicativo <strong>não</strong> tenta de novo.</div>
+<h3 id="7-5-quando-voce-encerra-a-sessao">7.5 Quando você encerra a sessão</h3><p>Se você digita <code>exit</code> (ou o servidor encerra a sessão), a faixa mostra <strong>Sessão encerrada</strong> com o código de saída. Isso <strong>não</strong> é uma queda: o aplicativo não reconecta sozinho. Aperte <strong>Enter</strong> ou clique em <strong>Reconectar</strong> para abrir de novo.</p>
+
+<div class="shot"><figure><img src="img/07-encerrada.png" alt="Quando você encerra a sessão" loading="lazy"></figure><ol class="legend"><li>Sessão encerrada, com o código de saída.</li><li>Abre uma nova sessão na mesma aba.</li></ol></div>
+</section>
+<section><h2 id="8-reabrindo-a-ultima-sessao">8. Reabrindo a última sessão</h2><p>O aplicativo <strong>lembra quais terminais estavam abertos</strong> e como estavam organizados. Na próxima vez que você o abrir, basta um clique para voltar ao ponto onde parou, mesmo depois de um fechamento inesperado.</p>
+
+<h3 id="8-1-a-faixa-de-reabertura">8.1 A faixa de reabertura</h3><p>Ao abrir o aplicativo (e desbloquear o cofre), uma faixa azul informa <strong>quantos terminais estavam abertos</strong> da última vez. Nada é reaberto sozinho: a escolha é sua.</p>
+
+<div class="shot"><figure><img src="img/08-faixa.png" alt="A faixa de reabertura" loading="lazy"></figure><ol class="legend"><li><strong>Reabrir</strong>: volta às mesmas abas e painéis e reconecta cada sessão.</li><li><strong>Descartar</strong>: começa do zero e esquece a disposição anterior.</li></ol></div>
+<div class="note dica"><strong>Dica:</strong> Se você abrir uma conexão sem escolher, a disposição antiga continua guardada até você decidir.</div>
+<h3 id="8-2-sessoes-reabertas">8.2 Sessões reabertas</h3><p>As abas voltam para o mesmo lugar e cada sessão <strong>reconecta</strong>. A barra de estado mostra quantas foram reabertas. Se uma conexão tiver sido <strong>excluída</strong> nesse meio-tempo, ela é omitida e o aviso informa quantas.</p>
+
+<div class="shot"><figure><img src="img/08-reaberto.png" alt="Sessões reabertas" loading="lazy"></figure><ol class="legend"><li>As abas voltam como estavam.</li><li>Cada sessão é reconectada.</li></ol></div>
+</section>
+<section><h2 id="9-pastas-que-passam-valores-adiante">9. Pastas que passam valores adiante</h2><p>Quando muitas conexões compartilham o mesmo usuário, a mesma senha ou a mesma porta, não precisa repetir tudo em cada uma. Defina <strong>uma vez na pasta</strong> e as conexões de dentro <strong>herdam</strong>. Se algum dia o valor mudar, você corrige num lugar só.</p>
+
+<h3 id="9-1-definindo-os-padroes-de-uma-pasta">9.1 Definindo os padrões de uma pasta</h3><p>Edite a pasta e use a seção <strong>Padrões da pasta</strong>. Marque o que a pasta deve definir: <strong>usuário</strong>, <strong>porta</strong>, <strong>autenticação</strong>, <strong>jump host</strong> e <strong>reconexão automática</strong>. O que ficar desmarcado não é definido pela pasta.</p>
+
+<div class="shot"><figure><img src="img/09-padroes-da-pasta.png" alt="Definindo os padrões de uma pasta" loading="lazy"></figure><ol class="legend"><li>Usuário padrão: <strong>deploy</strong>.</li><li>Autenticação padrão: <strong>senha</strong>. A senha fica no cofre, não no arquivo de configuração.</li><li>Reconexão automática ligada para as conexões da pasta.</li></ol></div>
+<h3 id="9-2-herdando-na-conexao">9.2 Herdando na conexão</h3><p>Na conexão, cada campo tem <strong>Herdar da pasta</strong>. Quando marcado, o campo próprio fica desabilitado e o aplicativo mostra <strong>de qual pasta</strong> vem o valor. Aqui, <strong>web-01</strong> não tem usuário nem senha próprios: usa os da pasta <em>Produção</em>.</p>
+
+<div class="shot"><figure><img src="img/09-heranca-na-conexao.png" alt="Herdando na conexão" loading="lazy"></figure><ol class="legend"><li><strong>Herdar da pasta</strong> marcado para o usuário.</li><li>A origem do valor: <em>Herdado de «Produção»: deploy</em>.</li><li>A autenticação também vem da pasta.</li></ol></div>
+<div class="note dica"><strong>Dica:</strong> Cada campo herda <strong>separadamente</strong>: dá para herdar a senha da pasta e ter uma porta própria, por exemplo.</div>
+<h3 id="9-3-conferindo-com-o-botao-testar">9.3 Conferindo com o botão Testar</h3><p>O botão <strong>Testar</strong> usa exatamente os valores efetivos (os herdados incluídos) e só confere se a <strong>autenticação</strong> funciona, sem executar nenhum comando no servidor.</p>
+
+<div class="shot"><figure><img src="img/09-teste-ok.png" alt="Conferindo com o botão Testar" loading="lazy"></figure><ol class="legend"><li>Resultado do teste: <strong>autenticação OK</strong>.</li></ol></div>
+<h3 id="9-4-qual-valor-vale">9.4 Qual valor vale?</h3><p>Para cada campo marcado como herdado, vale o valor da <strong>pasta mais próxima</strong> que o define, subindo a partir da pasta onde a conexão está:</p>
+<ol>
+<li>Se a pasta da conexão define o campo, vale esse valor.</li>
+<li>Se não define, o aplicativo olha a pasta de cima, e assim por diante.</li>
+<li>Se <strong>nenhuma</strong> pasta define, vale o valor da própria conexão.</li>
+</ol>
+<p>Ao <strong>mover</strong> uma conexão para outra pasta, ela passa a herdar os valores da pasta nova.</p>
+
+<div class="note atencao"><strong>Atenção:</strong> Se você marca <strong>Herdar da pasta</strong> mas nenhuma pasta define aquele campo, o aplicativo avisa que vale o valor da conexão. O usuário, por exemplo, volta a ser obrigatório.</div>
+<div class="note dica"><strong>Dica:</strong> Um <strong>jump host</strong> herdado nunca aponta para a própria conexão: o bastião dentro da pasta conecta direto, sem passar por si mesmo.</div>
+</section>
+<section><h2 id="10-servidores-atras-de-um-bastiao-jump-host">10. Servidores atrás de um bastião (jump host)</h2><p>Alguns servidores só podem ser alcançados passando por outro, o <strong>bastião</strong> (ou <em>jump host</em>). O aplicativo faz esse caminho sozinho: você escolhe o bastião e abre a sessão como qualquer outra.</p>
+
+<h3 id="10-1-escolhendo-o-bastiao">10.1 Escolhendo o bastião</h3><p>No diálogo da conexão, em <strong>Jump host</strong>, escolha <strong>outra conexão já cadastrada</strong> para ser o caminho. O endereço do servidor final (aqui, <code>10.60.0.4</code>) é resolvido <strong>a partir do bastião</strong>, então pode ser um endereço que só existe na rede interna.</p>
+
+<div class="shot"><figure><img src="img/10-escolher.png" alt="Escolhendo o bastião" loading="lazy"></figure><ol class="legend"><li>A conexão <strong>bastiao</strong> será o caminho até o servidor.</li><li>Endereço do servidor final, visto de dentro da rede do bastião.</li></ol></div>
+<div class="note dica"><strong>Dica:</strong> Também dá para <strong>encadear</strong> vários saltos (o bastião pode ter o seu próprio jump host) e definir o jump host <strong>na pasta</strong>, para que todas as conexões dela passem por ele (capítulo anterior).</div>
+<h3 id="10-2-como-funciona-e-o-que-e-verificado">10.2 Como funciona, e o que é verificado</h3><p>Ao abrir a sessão, o aplicativo conecta ao bastião, autentica nele e, por dentro dessa conexão, conecta ao servidor final. Cada salto usa as <strong>próprias credenciais</strong>.</p>
+<p>A <strong>identidade de cada servidor é conferida separadamente</strong>: se a chave de qualquer um dos saltos for desconhecida ou tiver mudado, a conexão é interrompida <strong>antes</strong> de qualquer senha ser enviada àquele servidor.</p>
+
+<div class="note atencao"><strong>Atenção:</strong> Se o bastião cair, as sessões que passam por ele também caem. Com <strong>reconexão automática</strong>, o aplicativo refaz o caminho inteiro.</div>
+<div class="note atencao"><strong>Atenção:</strong> O aplicativo detecta ciclos (A passa por B, que passa por A) e limita a cadeia a 8 saltos, avisando em vez de ficar tentando.</div>
+</section>
+<section><h2 id="11-importando-do-mremoteng">11. Importando do mRemoteNG</h2><p>Se você vem do mRemoteNG, não precisa recadastrar nada: exporte as conexões de lá e importe aqui. O aplicativo traz <strong>pastas, endereços, usuários e senhas</strong> e entende a herança de pastas do mRemoteNG.</p>
+
+<h3 id="11-1-escolha-o-arquivo-e-informe-a-senha-mestra">11.1 Escolha o arquivo e informe a senha mestra</h3><p>Clique em <strong>Importar</strong> (a seta para cima) e escolha o arquivo exportado pelo mRemoteNG (<code>.xml</code>). Se o arquivo usa uma <strong>senha mestra própria</strong>, digite-a; se usa a senha padrão do mRemoteNG, deixe em branco e clique em <strong>Continuar</strong>.</p>
+
+<div class="shot"><figure><img src="img/11-senha-mestra.png" alt="Escolha o arquivo e informe a senha mestra" loading="lazy"></figure><ol class="legend"><li>Senha mestra <strong>do arquivo do mRemoteNG</strong> (em branco = senha padrão).</li></ol></div>
+<div class="note dica"><strong>Dica:</strong> Não confunda com a senha mestra <strong>deste</strong> aplicativo (o cofre). Esta é só para ler o arquivo do mRemoteNG.</div>
+<h3 id="11-2-senha-do-arquivo-incorreta">11.2 Senha do arquivo incorreta</h3><p>Se a senha não abrir o arquivo, o aplicativo avisa na mesma janela e você pode tentar de novo. <strong>Nada é importado</strong> até você confirmar a prévia.</p>
+
+<div class="shot"><figure><img src="img/11-senha-errada.png" alt="Senha do arquivo incorreta" loading="lazy"></figure><ol class="legend"><li>Aviso de senha incorreta.</li></ol></div>
+<h3 id="11-3-a-previa-da-importacao">11.3 A prévia da importação</h3><p>Antes de gravar, o aplicativo mostra <strong>o que vai acontecer</strong>: quantas conexões e pastas são novas, quantas já existem e quantas senhas irão para o cofre. Você escolhe o modo:</p>
+
+<div class="shot"><figure><img src="img/11-previa.png" alt="A prévia da importação" loading="lazy"></figure><ol class="legend"><li><strong>Modo</strong>: <em>Só adicionar o novo</em> (seguro) ou <em>Adicionar e atualizar</em>.</li><li><strong>Resumo</strong> do que será feito.</li><li>Confirma e grava.</li></ol></div>
+<div class="note dica"><strong>Dica:</strong> <strong>Só adicionar o novo</strong> não mexe em nada que já existe aqui. <strong>Adicionar e atualizar</strong> também corrige nome, endereço, porta, usuário e herança dos itens que já existem, mantendo o que só existe neste aplicativo (chave, agente, jump host, reconexão automática).</div>
+<h3 id="11-4-importado">11.4 Importado</h3><p>As pastas e conexões aparecem na árvore, e a barra de estado resume o resultado. As senhas foram guardadas no cofre e nenhuma conexão de outro tipo (RDP, VNC…) é trazida: este aplicativo é só para SSH.</p>
+
+<div class="shot"><figure><img src="img/11-resultado.png" alt="Importado" loading="lazy"></figure><ol class="legend"><li>A pasta importada, com as conexões de dentro.</li></ol></div>
+<h3 id="11-5-importar-de-novo-e-seguro">11.5 Importar de novo é seguro</h3><p>Os itens do mRemoteNG têm identificadores estáveis, então <strong>importar o mesmo arquivo outra vez não duplica nada</strong>: o aplicativo reconhece o que já existe. Se houver novidades no arquivo, só elas entram.</p>
+
+<div class="shot"><figure><img src="img/11-reimportar.png" alt="Importar de novo é seguro" loading="lazy"></figure><ol class="legend"><li>Nada novo: o botão <strong>Importar</strong> fica desabilitado.</li></ol></div>
+</section>
+<section><h2 id="12-testes-de-conexao-e-seguranca">12. Testes de conexão e segurança</h2><p>O aplicativo foi pensado para <strong>não enviar nada a um servidor que você não reconhece</strong>. Este capítulo mostra como testar uma conexão sem abrir sessão e o que acontece quando a identidade de um servidor não confere.</p>
+
+<h3 id="12-1-testar-sem-abrir-sessao">12.1 Testar sem abrir sessão</h3><p>O botão <strong>Testar</strong> (o ícone de ✓ na linha) conecta, autentica e <strong>desconecta</strong>. Ele <strong>nunca abre um terminal nem executa comandos</strong> no servidor. Serve para conferir se o endereço, o usuário e a senha estão certos.</p>
+
+<div class="shot"><figure><img src="img/12-teste-ok.png" alt="Testar sem abrir sessão" loading="lazy"></figure><ol class="legend"><li>Resultado: <strong>autenticação OK</strong>.</li></ol></div>
+<h3 id="12-2-quando-a-senha-e-recusada">12.2 Quando a senha é recusada</h3><p>Se o servidor recusar as credenciais, o resultado aparece em vermelho. Abra <strong>Editar</strong> na conexão e confira o usuário e a senha. O aplicativo <strong>não repete</strong> a tentativa sozinho, para não bloquear a sua conta por excesso de erros.</p>
+
+<div class="shot"><figure><img src="img/12-teste-recusado.png" alt="Quando a senha é recusada" loading="lazy"></figure><ol class="legend"><li>Autenticação recusada.</li></ol></div>
+<h3 id="12-3-confiando-num-servidor-novo">12.3 Confiando num servidor novo</h3><p>Na <strong>primeira vez</strong> que você conecta a um servidor, o aplicativo mostra a <strong>impressão digital</strong> (<em>fingerprint</em>) da chave dele e pergunta se você confia. Compare com a que o administrador do servidor informou e responda <strong>Sim</strong> só se forem iguais. A partir daí, o aplicativo memoriza e confere a cada conexão.</p>
+<p>Se a chave de um servidor <strong>mudar</strong> depois, a conexão é <strong>interrompida antes de enviar qualquer senha</strong> e uma mensagem de <strong>ALERTA</strong> explica o que aconteceu.</p>
+
+<div class="note atencao"><strong>Atenção:</strong> Um alerta de chave alterada pode indicar que alguém está se passando pelo servidor. <strong>Não insista</strong>: confirme com o administrador se o servidor foi reinstalado antes de continuar.</div>
+<div class="note dica"><strong>Dica:</strong> Em conexões com jump host, a identidade de <strong>cada salto</strong> é conferida separadamente.</div>
+<h3 id="12-4-onde-ficam-os-seus-dados">12.4 Onde ficam os seus dados</h3><p>Tudo fica <strong>no seu computador</strong>, na pasta de configuração do aplicativo:</p>
+<ul>
+<li><strong>Linux:</strong> <code>~/.config/ssh-remote/</code></li>
+<li><strong>macOS:</strong> <code>~/Library/Application Support/ssh-remote/</code></li>
+<li><strong>Windows:</strong> <code>%APPDATA%\ssh-remote\</code></li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Arquivo</th>
+<th>O que guarda</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>connections.json</code></td>
+<td>a árvore de pastas e conexões (<strong>sem senhas</strong>)</td>
+</tr>
+<tr>
+<td><code>vault.json</code></td>
+<td>as senhas, <strong>criptografadas</strong> pela senha mestra</td>
+</tr>
+<tr>
+<td><code>known_hosts.json</code></td>
+<td>os servidores em que você já confiou</td>
+</tr>
+<tr>
+<td><code>workspace.json</code></td>
+<td>as abas abertas da última sessão</td>
+</tr>
+</tbody></table>
+<p>Para fazer <strong>backup</strong>, copie essa pasta. Para recomeçar do zero, feche o aplicativo e apague-a.</p>
+
+</section>
+<section><h2 id="13-duvidas-frequentes">13. Dúvidas frequentes</h2><p>Respostas rápidas para as situações mais comuns.</p>
+
+<h3 id="13-1-esqueci-a-senha-mestra-do-cofre">13.1 Esqueci a senha mestra do cofre</h3><p>Ela <strong>não pode ser recuperada</strong>: é isso que protege as suas senhas. Feche o aplicativo, apague o arquivo <code>vault.json</code> (veja <em>Onde ficam os seus dados</em>) e crie um cofre novo. As conexões continuam na árvore, mas você precisará informar as senhas de novo.</p>
+
+<h3 id="13-2-a-conexao-tem-uma-marca-v1-e-nao-abre">13.2 A conexão tem uma marca “v1” e não abre</h3><p>A marca indica <strong>SSH-1</strong>, um protocolo antigo que foi removido dos servidores modernos e que este aplicativo <strong>não suporta</strong>. Edite a conexão e use <strong>SSH-2</strong>; se o servidor só aceita SSH-1, ele precisa ser atualizado.</p>
+
+<h3 id="13-3-cofre-bloqueado-ao-abrir-uma-conexao">13.3 “Cofre bloqueado” ao abrir uma conexão</h3><p>Conexões que usam senha precisam do cofre <strong>aberto</strong>. Clique no indicador <strong>Bloqueado</strong> no topo da barra lateral (ou abra a conexão de novo) e informe a senha mestra. Conexões por chave ou agente funcionam mesmo com o cofre bloqueado.</p>
+
+<h3 id="13-4-apareceu-um-alerta-de-chave-de-host-alterada">13.4 Apareceu um alerta de chave de host alterada</h3><p>A conexão foi interrompida de propósito, antes de enviar qualquer senha. Pode ser um servidor reinstalado, mas também alguém se passando por ele. <strong>Confirme com o administrador</strong> antes de continuar.</p>
+
+<h3 id="13-5-a-sessao-caiu-e-nao-reconectou-sozinha">13.5 A sessão caiu e não reconectou sozinha</h3><p>A reconexão automática precisa estar <strong>ligada</strong> na conexão (ou na pasta) e só vale para <strong>quedas de rede</strong>. Não acontece se você digitou <code>exit</code>, se a senha foi recusada ou se a chave do servidor mudou. Nesses casos, use o botão <strong>Reconectar</strong> ou <strong>Enter</strong> no terminal.</p>
+
+<h3 id="13-6-reabri-o-aplicativo-e-as-abas-nao-voltaram">13.6 Reabri o aplicativo e as abas não voltaram</h3><p>A faixa de reabertura aparece <strong>depois de desbloquear o cofre</strong>. Se você a ignorou, a disposição antiga continua guardada até você escolher <strong>Reabrir</strong> ou <strong>Descartar</strong>. Conexões excluídas nesse meio-tempo são omitidas.</p>
+
+<h3 id="13-7-posso-usar-a-mesma-senha-em-varias-conexoes">13.7 Posso usar a mesma senha em várias conexões?</h3><p>Sim, e sem repetir: defina o usuário e a senha <strong>na pasta</strong> e marque <strong>Herdar da pasta</strong> nas conexões (capítulo <em>Pastas que passam valores adiante</em>).</p>
+
+<h3 id="13-8-atalhos-e-gestos-uteis">13.8 Atalhos e gestos úteis</h3><table>
+<thead>
+<tr>
+<th>Quero…</th>
+<th>Faça</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Abrir o manual</td>
+<td><strong>F1</strong> (ou o botão <strong>?</strong> da barra de ferramentas)</td>
+</tr>
+<tr>
+<td>Abrir uma conexão</td>
+<td><strong>Dois cliques</strong> no nome</td>
+</tr>
+<tr>
+<td>Abrir todas as de uma pasta</td>
+<td>Botão <strong>▶</strong> na pasta</td>
+</tr>
+<tr>
+<td>Conectar a um endereço na hora</td>
+<td>Digite <code>usuario@host:porta</code> na busca e aperte <strong>Enter</strong></td>
+</tr>
+<tr>
+<td>Reconectar uma sessão encerrada ou caída</td>
+<td><strong>Enter</strong> no terminal</td>
+</tr>
+<tr>
+<td>Dividir a tela</td>
+<td>Arraste uma <strong>aba</strong> para a borda de outro painel</td>
+</tr>
+<tr>
+<td>Mover conexões entre pastas</td>
+<td><strong>Arraste</strong> e solte na pasta</td>
+</tr>
+<tr>
+<td>Ver o que vale numa conexão que herda</td>
+<td><strong>Editar</strong> na conexão</td>
+</tr>
+</tbody></table>
+
+<h3 id="13-9-o-que-este-aplicativo-ainda-nao-faz">13.9 O que este aplicativo ainda não faz</h3><p>Hoje ele <strong>não</strong> faz transferência de arquivos (SFTP), redirecionamento de portas, nem exporta as conexões. Também não abre RDP ou VNC: é só SSH.</p>
+
+</section>
+<section><h2 id="14-ajuda-e-manual-dentro-do-aplicativo">14. Ajuda e manual dentro do aplicativo</h2><p>Este manual também está <strong>dentro do aplicativo</strong>, sempre à mão e <strong>sem precisar de internet</strong>. Ele acompanha a versão que você está usando: o que você lê aqui é o que o aplicativo faz.</p>
+
+<h3 id="14-1-o-menu-ajuda">14.1 O menu Ajuda</h3><p>Clique no botão <strong>?</strong>, no canto direito da barra de ferramentas (ou aperte <strong>F1</strong>). O menu abre o manual, as dúvidas frequentes e a tela <strong>Sobre</strong>, com a versão do aplicativo.</p>
+
+<div class="shot"><figure><img src="img/14-menu.png" alt="O menu Ajuda" loading="lazy"></figure><ol class="legend"><li>Botão <strong>Ajuda</strong> (atalho <strong>F1</strong>).</li><li>Abre o <strong>manual completo</strong>.</li><li>Vai direto às <strong>dúvidas frequentes</strong>.</li><li>Mostra a <strong>versão</strong> do aplicativo.</li></ol></div>
+<h3 id="14-2-o-manual-no-aplicativo">14.2 O manual no aplicativo</h3><p>O manual abre <strong>sobre a área de sessões</strong>, sem fechar nada: os seus terminais continuam rodando por baixo. À esquerda ficam os <strong>capítulos</strong>; à direita, o texto com as mesmas imagens e legendas deste manual. Use <strong>← →</strong> no fim da página para ir ao capítulo anterior ou ao próximo.</p>
+
+<div class="shot"><figure><img src="img/14-visualizador.png" alt="O manual no aplicativo" loading="lazy"></figure><ol class="legend"><li>Lista de <strong>capítulos</strong>: clique para ir a um deles.</li><li><strong>Busca</strong> em todo o manual.</li><li><strong>Fecha</strong> o manual (ou aperte <strong>Esc</strong>).</li><li>O texto do capítulo escolhido.</li></ol></div>
+<div class="note dica"><strong>Dica:</strong> Clique numa <strong>imagem</strong> para ampliá-la; clique de novo (ou aperte <strong>Esc</strong>) para voltar.</div>
+<h3 id="14-3-buscando-no-manual">14.3 Buscando no manual</h3><p>Digite uma palavra e a lista mostra <strong>os trechos do manual</strong> que a contêm, com um resumo de cada um. A busca ignora maiúsculas e <strong>acentos</strong> (<code>reconexao</code> acha <em>reconexão</em>) e, com várias palavras, mostra só o que contém <strong>todas</strong>. Clique num resultado para ir direto ao ponto.</p>
+
+<div class="shot"><figure><img src="img/14-busca.png" alt="Buscando no manual" loading="lazy"></figure><ol class="legend"><li>Termo digitado.</li><li>Cada resultado mostra o <strong>passo</strong> e um trecho do texto.</li></ol></div>
+<h3 id="14-4-ajuda-no-lugar-certo">14.4 Ajuda no lugar certo</h3><p>Algumas telas têm um link de ajuda que abre o manual <strong>já no capítulo certo</strong>: <strong>Como funciona?</strong> na importação e <strong>Saiba mais</strong> nos padrões de uma pasta.</p>
+
+<div class="shot"><figure><img src="img/14-contextual.png" alt="Ajuda no lugar certo" loading="lazy"></figure><ol class="legend"><li>O manual abriu direto no capítulo sobre importação.</li></ol></div>
+<h3 id="14-5-sobre-o-aplicativo">14.5 Sobre o aplicativo</h3><p>A tela <strong>Sobre</strong> mostra a <strong>versão</strong> do aplicativo e a versão para a qual este manual foi gerado. Informe a versão ao pedir suporte.</p>
+
+<div class="shot"><figure><img src="img/14-sobre.png" alt="Sobre o aplicativo" loading="lazy"></figure><ol class="legend"><li>Versão do aplicativo.</li></ol></div>
+</section></div></body></html>

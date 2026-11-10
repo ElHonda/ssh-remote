@@ -1,0 +1,39 @@
+{
+  "id": "conexao-rapida",
+  "number": 4,
+  "title": "Conexão rápida",
+  "intro": "Precisa entrar num servidor agora, sem preencher um formulário? Digite o endereço no campo de busca.",
+  "steps": [
+    {
+      "title": "Digite o endereço",
+      "text": "No campo de busca, digite `usuario@host` ou `usuario@host:porta`. O aplicativo reconhece que é um endereço e mostra uma dica. Você também pode **colar um comando** `ssh usuario@host -p 2222`.",
+      "notes": [
+        {
+          "kind": "dica",
+          "text": "Texto comum, como `web`, não é um endereço: ele só **filtra** a árvore pelo nome ou pelo host."
+        }
+      ],
+      "legend": [
+        "Digite o endereço no formato **usuario@host:porta**.",
+        "A dica avisa que **Enter** cria a conexão."
+      ],
+      "image": "img/04-digitando.png"
+    },
+    {
+      "title": "O diálogo já vem preenchido",
+      "text": "Ao apertar **Enter**, abre o diálogo de nova conexão com host, porta e usuário preenchidos e **Conectar ao salvar** marcado. Informe a senha e clique em **Salvar e conectar**.",
+      "notes": [
+        {
+          "kind": "dica",
+          "text": "A conexão rápida **fica salva** na árvore. Se não quiser guardá-la, exclua-a depois."
+        }
+      ],
+      "legend": [
+        "Host, porta e usuário vêm do que você digitou.",
+        "Porta extraída do endereço.",
+        "Salva a conexão **e** abre a sessão."
+      ],
+      "image": "img/04-dialogo.png"
+    }
+  ]
+}

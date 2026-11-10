@@ -1,0 +1,63 @@
+{
+  "id": "reconexao",
+  "number": 7,
+  "title": "Quedas e reconexão",
+  "intro": "Redes falham e servidores reiniciam. Quando uma sessão cai, o aplicativo avisa o motivo e oferece reconectar, **sem perder o histórico** da tela. Para conexões importantes, ele pode reconectar sozinho.",
+  "steps": [
+    {
+      "title": "Quando a conexão cai",
+      "text": "Se a rede cair ou o servidor reiniciar, uma **faixa** aparece sobre o terminal com o motivo. O que já estava na tela continua visível. Clique em **Reconectar** (ou aperte **Enter** no terminal) para tentar de novo.",
+      "legend": [
+        "O **motivo** da queda.",
+        "**Reconectar** agora.",
+        "Fecha a aba."
+      ],
+      "image": "img/07-faixa-queda.png"
+    },
+    {
+      "title": "Reconectado",
+      "text": "Ao reconectar, a nova sessão abre **na mesma aba**, logo abaixo do histórico, com o aviso **[reconectado]** em verde. A faixa some.",
+      "legend": [
+        "O histórico anterior permanece; a nova sessão começa depois do aviso."
+      ],
+      "image": "img/07-reconectado.png"
+    },
+    {
+      "title": "Quando o servidor ainda não voltou",
+      "text": "Se o servidor continuar fora do ar, a tentativa falha e a faixa mostra o motivo (aqui, *Connection refused*). Você pode tentar de novo quantas vezes quiser.",
+      "legend": [
+        "O erro da última tentativa."
+      ],
+      "image": "img/07-ainda-fora.png"
+    },
+    {
+      "title": "Reconexão automática",
+      "text": "Conexões com **Reconectar automaticamente se a conexão cair** tentam sozinhas, esperando cada vez mais entre as tentativas (1, 2, 4, 8, 15 e 30 segundos, no máximo 6 tentativas). A faixa mostra a **contagem regressiva**. Clique em **Agora** para não esperar, ou em **Cancelar** para parar.",
+      "notes": [
+        {
+          "kind": "dica",
+          "text": "Ative a opção por conexão no diálogo **Editar**, ou deixe a **pasta** definir para todas as conexões dela."
+        },
+        {
+          "kind": "atencao",
+          "text": "Só **quedas de rede** são repetidas sozinhas. Se você digitou `exit`, se a senha foi recusada ou se a chave do servidor mudou, o aplicativo **não** tenta de novo."
+        }
+      ],
+      "legend": [
+        "Tempo até a próxima tentativa e o número da tentativa.",
+        "Tenta **agora**, sem esperar.",
+        "**Cancela** as tentativas automáticas."
+      ],
+      "image": "img/07-automatica.png"
+    },
+    {
+      "title": "Quando você encerra a sessão",
+      "text": "Se você digita `exit` (ou o servidor encerra a sessão), a faixa mostra **Sessão encerrada** com o código de saída. Isso **não** é uma queda: o aplicativo não reconecta sozinho. Aperte **Enter** ou clique em **Reconectar** para abrir de novo.",
+      "legend": [
+        "Sessão encerrada, com o código de saída.",
+        "Abre uma nova sessão na mesma aba."
+      ],
+      "image": "img/07-encerrada.png"
+    }
+  ]
+}
