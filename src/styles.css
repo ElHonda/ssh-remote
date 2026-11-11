@@ -258,3 +258,7 @@ button.link { background: none; border: 0; padding: 0; color: var(--accent); tex
 .manual-body .note.atencao { background: rgba(245,158,11,.09); border-color: #f59e0b; }
 .lightbox { position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,.88); display: grid; place-items: center; cursor: zoom-out; }
 .lightbox img { max-width: 96vw; max-height: 94vh; border-radius: 8px; }
+
+.group-actions { display: flex; align-items: center; gap: 2px; height: 100%; padding: 0 6px; }
+.group-actions button { width: 24px; height: 24px; display: grid; place-items: center; color: var(--muted); border-radius: 5px; }
+.group-actions button:hover { background: var(--line); color: var(--fg); }

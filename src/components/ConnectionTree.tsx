@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { Tree, type NodeApi, type NodeRendererProps } from "react-arborist";
 import type { Effective, Node } from "../types";
 import { Icon } from "./Icon";
+import { endTreeDrag, startTreeDrag } from "../lib/tree-drag";
 
 type Item = { id: string; name: string; node: Node; children?: Item[] };
 
@@ -17,6 +18,7 @@ export interface RowActions {
   onOpen: (node: Node) => void;
   onTest: (node: Node) => void;
   onEdit: (node: Node) => void;
+  onDuplicate: (node: Node) => void;
   onDelete: (node: Node) => void;
 }
 
@@ -33,6 +35,8 @@ function makeRow(actions: RowActions, effective: Record<string, Effective>) {
         ref={dragHandle}
         className={"row" + (node.isSelected ? " sel" : "")}
         onDoubleClick={() => actions.onOpen(n)}
+        onDragStart={(e) => startTreeDrag(e, n.id)}
+        onDragEnd={endTreeDrag}
       >
         <span className={"caret" + (node.isOpen ? " open" : "") + (n.kind === "connection" ? " hidden" : "")}
           onClick={(e) => { e.stopPropagation(); node.toggle(); }}>
@@ -46,6 +50,7 @@ function makeRow(actions: RowActions, effective: Record<string, Effective>) {
         <span className="row-actions">
           <button title={n.kind === "folder" ? "Abrir todas" : "Conectar"} onClick={stop(actions.onOpen)}><Icon name="play" size={13} /></button>
           {n.kind === "connection" && <button title="Testar (só autentica)" onClick={stop(actions.onTest)}><Icon name="check" size={13} /></button>}
+          <button title="Duplicar" onClick={stop(actions.onDuplicate)}><Icon name="copy" size={13} /></button>
           <button title="Editar" onClick={stop(actions.onEdit)}><Icon name="edit" size={13} /></button>
           <button title="Excluir" className="danger" onClick={stop(actions.onDelete)}><Icon name="trash" size={13} /></button>
         </span>
@@ -68,8 +73,8 @@ const matches = (node: NodeApi<Item>, term: string) =>
   node.data.name.toLowerCase().includes(term.toLowerCase()) ||
   (node.data.node.kind === "connection" && node.data.node.host.toLowerCase().includes(term.toLowerCase()));
 
-export function ConnectionTree({ nodes, height, search, effective, onSelect, onMove, onOpen, onTest, onEdit, onDelete }: Props) {
-  const Row = useMemo(() => makeRow({ onOpen, onTest, onEdit, onDelete }, effective), [onOpen, onTest, onEdit, onDelete, effective]);
+export function ConnectionTree({ nodes, height, search, effective, onSelect, onMove, onOpen, onTest, onEdit, onDuplicate, onDelete }: Props) {
+  const Row = useMemo(() => makeRow({ onOpen, onTest, onEdit, onDuplicate, onDelete }, effective), [onOpen, onTest, onEdit, onDuplicate, onDelete, effective]);
   return (
     <Tree<Item>
       data={toItems(nodes)}

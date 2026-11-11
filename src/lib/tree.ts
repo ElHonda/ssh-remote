@@ -130,3 +130,65 @@ export function defaultParent(nodes: Node[], selectedId: string | null): string 
 export function foldersIn(node: Node): string[] {
   return node.kind === "folder" ? [node.id, ...node.children.flatMap(foldersIn)] : [];
 }
+
+export interface Clone {
+  node: Node;
+  /** Segredos do cofre a copiar para o clone (`from` = chave antiga, `to` = chave nova). */
+  secrets: { from: string; to: string }[];
+}
+
+/**
+ * Duplica um nó (pasta: recursivamente) com ids novos. O clone tem o nome "… (cópia)" e fica sem
+ * relação com o original: as senhas viram entradas novas no cofre (`secrets`) e jump hosts que
+ * apontam para outra conexão DENTRO da mesma cópia passam a apontar para o clone correspondente.
+ */
+export function cloneNode(node: Node, suffix = " (cópia)"): Clone {
+  const secrets: Clone["secrets"] = [];
+  const idMap = new Map<string, string>();
+
+  const copy = (n: Node, top: boolean): Node => {
+    const id = crypto.randomUUID();
+    idMap.set(n.id, id);
+    const name = top ? n.name + suffix : n.name;
+    if (n.kind === "connection") {
+      const from = n.secret_ref;
+      if (from) secrets.push({ from, to: id });
+      return { ...n, id, name, secret_ref: from ? id : n.secret_ref, inherit: n.inherit ? { ...n.inherit } : n.inherit };
+    }
+    const auth = n.defaults?.auth;
+    const from = auth?.secret_ref;
+    if (from) secrets.push({ from, to: id });
+    const defaults = n.defaults
+      ? { ...n.defaults, ...(auth ? { auth: { ...auth, secret_ref: from ? id : auth.secret_ref } } : {}) }
+      : n.defaults;
+    return { ...n, id, name, defaults, children: n.children.map((c) => copy(c, false)) };
+  };
+
+  const remap = (n: Node): Node => {
+    const j = n.kind === "connection" ? n.jump_host : n.defaults?.jump_host;
+    const mapped = j ? idMap.get(j) : undefined;
+    if (n.kind === "connection") return mapped ? { ...n, jump_host: mapped } : n;
+    return {
+      ...n,
+      defaults: mapped && n.defaults ? { ...n.defaults, jump_host: mapped } : n.defaults,
+      children: n.children.map(remap),
+    };
+  };
+
+  return { node: remap(copy(node, true)), secrets };
+}
+
+/** Insere `node` logo depois do nó `afterId` (na mesma pasta). Se `afterId` não existe, devolve `nodes` (a mesma referência). */
+export function insertAfter(nodes: Node[], afterId: string, node: Node): Node[] {
+  const i = nodes.findIndex((n) => n.id === afterId);
+  if (i >= 0) return [...nodes.slice(0, i + 1), node, ...nodes.slice(i + 1)];
+  let found = false;
+  const out = nodes.map((n) => {
+    if (found || n.kind !== "folder") return n;
+    const children = insertAfter(n.children, afterId, node);
+    if (children === n.children) return n;
+    found = true;
+    return { ...n, children };
+  });
+  return found ? out : nodes;
+}

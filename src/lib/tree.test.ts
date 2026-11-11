@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addNode, connectionsIn, defaultParent, deleteNode, foldersIn, listFolders, moveNode, parentOf, updateNode } from "./tree";
+import { addNode, cloneNode, insertAfter, connectionsIn, defaultParent, deleteNode, foldersIn, listFolders, moveNode, parentOf, updateNode } from "./tree";
 import type { Connection, Folder, Node } from "../types";
 
 const c = (id: string): Connection => ({
@@ -57,5 +57,72 @@ describe("tree", () => {
     expect(foldersIn(tree)).toEqual(["a", "b", "d", "e"]);
     expect(foldersIn(c("1"))).toEqual([]);
     expect(foldersIn(f("vazia", []))).toEqual(["vazia"]);
+  });
+});
+
+describe("cloneNode", () => {
+  it("duplica uma conexão com id novo, sufixo no nome e mesmo host", () => {
+    const orig = { ...c("a"), host: "srv", name: "Web" };
+    const { node, secrets } = cloneNode(orig);
+    expect(node.id).not.toBe("a");
+    expect(node.name).toBe("Web (cópia)");
+    expect(node.kind === "connection" && node.host).toBe("srv");
+    expect(secrets).toEqual([]);
+    expect(orig.name).toBe("Web"); // o original não muda
+  });
+
+  it("aponta o segredo para o id novo e pede a cópia no cofre", () => {
+    const { node, secrets } = cloneNode({ ...c("a"), secret_ref: "a" });
+    expect(node.kind === "connection" && node.secret_ref).toBe(node.id);
+    expect(secrets).toEqual([{ from: "a", to: node.id }]);
+  });
+
+  it("não compartilha o objeto `inherit` com o original", () => {
+    const orig = { ...c("a"), inherit: { user: true, port: false, auth: false, jump_host: false, auto_reconnect: false } };
+    const { node } = cloneNode(orig);
+    expect(node.kind === "connection" && node.inherit).toEqual(orig.inherit);
+    expect(node.kind === "connection" && node.inherit).not.toBe(orig.inherit);
+  });
+
+  it("duplica pasta recursivamente (só a raiz ganha o sufixo) e com ids todos novos", () => {
+    const tree = f("p", [c("x"), f("q", [c("y")])]);
+    const { node } = cloneNode(tree);
+    const ids = (n: Node): string[] => [n.id, ...(n.kind === "folder" ? n.children.flatMap(ids) : [])];
+    const old = new Set(ids(tree));
+    expect(ids(node).every((id) => !old.has(id))).toBe(true);
+    expect(new Set(ids(node)).size).toBe(4);
+    expect(node.name).toBe("p (cópia)");
+    expect(node.kind === "folder" && node.children.map((n) => n.name)).toEqual(["x", "q"]);
+  });
+
+  it("copia o segredo padrão da pasta para a pasta nova", () => {
+    const folder: Folder = { ...f("p", []), defaults: { auth: { method: "password", secret_ref: "p" } } };
+    const { node, secrets } = cloneNode(folder);
+    expect(node.kind === "folder" && node.defaults?.auth?.secret_ref).toBe(node.id);
+    expect(secrets).toEqual([{ from: "p", to: node.id }]);
+  });
+
+  it("jump host que aponta para dentro da cópia passa a apontar para o clone; para fora, não muda", () => {
+    const tree = f("p", [c("bastion"), { ...c("alvo"), jump_host: "bastion" }, { ...c("outro"), jump_host: "fora" }]);
+    const { node } = cloneNode(tree);
+    if (node.kind !== "folder") throw new Error();
+    const [b, alvo, outro] = node.children as Connection[];
+    expect(alvo.jump_host).toBe(b.id);
+    expect(outro.jump_host).toBe("fora");
+  });
+});
+
+describe("insertAfter", () => {
+  it("insere logo depois do irmão, na mesma pasta", () => {
+    const tree: Node[] = [c("a"), f("p", [c("x"), c("y")]), c("z")];
+    const out = insertAfter(tree, "x", c("novo"));
+    expect((out[1] as Folder).children.map((n) => n.id)).toEqual(["x", "novo", "y"]);
+    expect(out.map((n) => n.id)).toEqual(["a", "p", "z"]);
+    expect(insertAfter(tree, "a", c("n")).map((n) => n.id)).toEqual(["a", "n", "p", "z"]);
+  });
+
+  it("devolve a mesma referência quando o irmão não existe", () => {
+    const tree: Node[] = [c("a")];
+    expect(insertAfter(tree, "nada", c("n"))).toBe(tree);
   });
 });
