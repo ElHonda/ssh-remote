@@ -107,6 +107,16 @@ impl Vault {
         Ok(())
     }
 
+    /// Copia o segredo `from` para `to` (usado ao duplicar conexões). Devolve false se `from` não existe.
+    pub fn copy(&mut self, from: &str, to: &str) -> Result<bool, VaultError> {
+        let Some(secret) = self.secrets.get(from).cloned() else {
+            return Ok(false);
+        };
+        self.secrets.insert(to.to_string(), secret);
+        self.save()?;
+        Ok(true)
+    }
+
     pub fn set_many(&mut self, items: HashMap<String, String>) -> Result<(), VaultError> {
         self.secrets.extend(items);
         self.save()
@@ -132,5 +142,23 @@ mod tests {
             Err(VaultError::BadPassword)
         ));
         std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn copy_duplicates_secret_without_touching_original() {
+        let dir = std::env::temp_dir().join(format!("vault-test-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("vault.json");
+        let mut v = Vault::open(&path, "mestra").unwrap();
+        v.set_many(HashMap::from([("a".to_string(), "s3gredo".to_string())]))
+            .unwrap();
+        assert!(v.copy("a", "b").unwrap());
+        assert!(!v.copy("inexistente", "c").unwrap());
+        // Persistiu: reabrir o cofre enxerga as duas entradas.
+        let v = Vault::open(&path, "mestra").unwrap();
+        assert_eq!(v.get("a"), Some("s3gredo"));
+        assert_eq!(v.get("b"), Some("s3gredo"));
+        assert_eq!(v.get("c"), None);
+        std::fs::remove_dir_all(&dir).ok();
     }
 }
