@@ -105,7 +105,14 @@ code,kbd{font:.9em ui-monospace,Menlo,Consolas,monospace;background:#f3f4f6;bord
 <h3 id="5-4-duplicando-uma-conexao-ou-pasta">5.4 Duplicando uma conexão ou pasta</h3><p>Clique em <strong>Duplicar</strong> (o ícone de duas folhas na linha) para criar uma <strong>cópia</strong> logo abaixo do original, com o nome “… (cópia)”. É o jeito mais rápido de ter <strong>duas conexões para o mesmo host</strong> (por exemplo, com usuários diferentes): a cópia já leva a <strong>senha salva</strong> do cofre e as demais opções, e você ajusta o que for preciso em <strong>Editar</strong>. Duplicar uma <strong>pasta</strong> copia tudo o que há dentro dela.</p>
 
 <div class="shot"><figure><img src="img/05-duplicar.png" alt="Duplicando uma conexão ou pasta" loading="lazy"></figure><ol class="legend"><li>A conexão <strong>original</strong>.</li><li>A <strong>cópia</strong>, pronta para editar.</li></ol></div>
-<h3 id="5-5-excluindo">5.5 Excluindo</h3><p>Use o botão <strong>Excluir</strong> (lixeira) que aparece ao passar o mouse. O aplicativo pede confirmação; ao excluir uma <strong>pasta</strong>, tudo o que está dentro dela também é excluído (com o cofre aberto, as senhas dessas conexões são apagadas junto).</p>
+<h3 id="5-5-menu-de-contexto-da-arvore">5.5 Menu de contexto da árvore</h3><p>Clique com o <strong>botão direito</strong> numa conexão ou pasta para ver as ações mais usadas num só lugar: abrir, testar, duplicar, editar, <strong>colorir</strong> e excluir. Numa pasta há também <strong>Nova conexão aqui</strong> e <strong>Nova subpasta aqui</strong>, que já criam o item dentro dela.</p>
+
+<div class="shot"><figure><img src="img/05-menu-contexto.png" alt="Menu de contexto da árvore" loading="lazy"></figure><ol class="legend"><li>Cria a conexão <strong>já dentro</strong> desta pasta.</li><li><strong>Cor</strong> do item (veja o próximo passo).</li></ol></div>
+<h3 id="5-6-colorindo-para-achar-mais-rapido">5.6 Colorindo para achar mais rápido</h3><p>Escolha uma <strong>cor</strong> no menu de contexto (ou no campo <strong>Cor</strong> do diálogo de edição). Uma faixa colorida aparece na árvore e uma <strong>bolinha</strong> na aba da sessão. A cor de uma <strong>pasta</strong> vale para as conexões de dentro que não têm cor própria (a faixa fica mais fina); uma cor <strong>própria</strong> sempre vence. <strong>Nenhuma</strong> remove a cor.</p>
+
+<div class="shot"><figure><img src="img/05-cores.png" alt="Colorindo para achar mais rápido" loading="lazy"></figure><ol class="legend"><li>Pasta <strong>Produção</strong> em vermelho.</li><li><strong>web-02</strong> herda o vermelho da pasta (faixa mais fina).</li><li><strong>web-01</strong> tem cor própria (verde) e vence a da pasta.</li></ol></div>
+<div class="note dica"><strong>Dica:</strong> As cores são só visuais: não mudam o que a conexão faz. Servem, por exemplo, para marcar <strong>produção</strong> em vermelho e não digitar no servidor errado.</div>
+<h3 id="5-7-excluindo">5.7 Excluindo</h3><p>Use o botão <strong>Excluir</strong> (lixeira) que aparece ao passar o mouse. O aplicativo pede confirmação; ao excluir uma <strong>pasta</strong>, tudo o que está dentro dela também é excluído (com o cofre aberto, as senhas dessas conexões são apagadas junto).</p>
 
 <div class="shot"><figure><img src="img/05-excluido.png" alt="Excluindo" loading="lazy"></figure></div>
 <div class="note atencao"><strong>Atenção:</strong> Excluir não pode ser desfeito. Para só reorganizar, mova o item em vez de excluí-lo.</div>
@@ -321,6 +328,14 @@ code,kbd{font:.9em ui-monospace,Menlo,Consolas,monospace;background:#f3f4f6;bord
 <tr>
 <td>Dividir a tela</td>
 <td>Arraste uma <strong>aba</strong> (ou uma <strong>conexão</strong> da barra lateral) para a borda de um painel</td>
+</tr>
+<tr>
+<td>Ver as ações de uma conexão ou pasta</td>
+<td><strong>Botão direito</strong> no item</td>
+</tr>
+<tr>
+<td>Marcar uma conexão ou pasta com uma cor</td>
+<td><strong>Botão direito</strong> &gt; <strong>Cor</strong> (ou o campo <strong>Cor</strong> em <strong>Editar</strong>)</td>
 </tr>
 <tr>
 <td>Mais um terminal no mesmo servidor</td>

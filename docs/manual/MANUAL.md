@@ -267,7 +267,32 @@ Clique em **Duplicar** (o ícone de duas folhas na linha) para criar uma **cópi
 1. A conexão **original**.
 2. A **cópia**, pronta para editar.
 
-### 5.5 Excluindo
+### 5.5 Menu de contexto da árvore
+
+Clique com o **botão direito** numa conexão ou pasta para ver as ações mais usadas num só lugar: abrir, testar, duplicar, editar, **colorir** e excluir. Numa pasta há também **Nova conexão aqui** e **Nova subpasta aqui**, que já criam o item dentro dela.
+
+![Menu de contexto da árvore](img/05-menu-contexto.png)
+
+**Na imagem:**
+
+1. Cria a conexão **já dentro** desta pasta.
+2. **Cor** do item (veja o próximo passo).
+
+### 5.6 Colorindo para achar mais rápido
+
+Escolha uma **cor** no menu de contexto (ou no campo **Cor** do diálogo de edição). Uma faixa colorida aparece na árvore e uma **bolinha** na aba da sessão. A cor de uma **pasta** vale para as conexões de dentro que não têm cor própria (a faixa fica mais fina); uma cor **própria** sempre vence. **Nenhuma** remove a cor.
+
+![Colorindo para achar mais rápido](img/05-cores.png)
+
+**Na imagem:**
+
+1. Pasta **Produção** em vermelho.
+2. **web-02** herda o vermelho da pasta (faixa mais fina).
+3. **web-01** tem cor própria (verde) e vence a da pasta.
+
+> **Dica:** As cores são só visuais: não mudam o que a conexão faz. Servem, por exemplo, para marcar **produção** em vermelho e não digitar no servidor errado.
+
+### 5.7 Excluindo
 
 Use o botão **Excluir** (lixeira) que aparece ao passar o mouse. O aplicativo pede confirmação; ao excluir uma **pasta**, tudo o que está dentro dela também é excluído (com o cofre aberto, as senhas dessas conexões são apagadas junto).
 
@@ -713,6 +738,8 @@ Sim, e sem repetir: defina o usuário e a senha **na pasta** e marque **Herdar d
 | Conectar a um endereço na hora | Digite `usuario@host:porta` na busca e aperte **Enter** |
 | Reconectar uma sessão encerrada ou caída | **Enter** no terminal |
 | Dividir a tela | Arraste uma **aba** (ou uma **conexão** da barra lateral) para a borda de um painel |
+| Ver as ações de uma conexão ou pasta | **Botão direito** no item |
+| Marcar uma conexão ou pasta com uma cor | **Botão direito** > **Cor** (ou o campo **Cor** em **Editar**) |
 | Mais um terminal no mesmo servidor | **Duplicar sessão** no canto do painel, ou **Duplicar** na conexão |
 | Renomear, duplicar ou fechar uma aba | **Botão direito** na aba |
 | Fechar uma aba rapidamente | **Botão do meio** do mouse no título da aba |
