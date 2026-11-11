@@ -51,6 +51,40 @@
         "Segundo painel, com a sessão **web-02**, lado a lado."
       ],
       "image": "img/06-dividida.png"
+    },
+    {
+      "title": "Duplicando uma sessão",
+      "text": "Precisa de **dois terminais no mesmo servidor**? Clique em **Duplicar sessão** (o ícone de duas folhas, no canto do painel): abre uma **nova aba** para o mesmo host, com uma conexão SSH própria. Depois, arraste a aba para uma borda se quiser os dois lado a lado.",
+      "legend": [
+        "A aba **original**.",
+        "A **cópia**: outra sessão no mesmo host.",
+        "**Duplicar sessão**."
+      ],
+      "image": "img/06-duplicar-sessao.png"
+    },
+    {
+      "title": "Painéis flutuantes",
+      "text": "Clique em **Destacar como painel flutuante** (o ícone de janela sobreposta) para soltar o grupo de abas **por cima** da tela, como uma janela: arraste pelo cabeçalho para mover e pelas bordas para redimensionar. Para devolver, clique em **Encaixar na grade**. Os painéis flutuantes também são guardados e reabertos com o resto do layout.",
+      "notes": [
+        {
+          "kind": "dica",
+          "text": "Também dá para segurar **Shift** e arrastar uma aba para fazê-la flutuar."
+        }
+      ],
+      "legend": [
+        "O grupo **flutuando** sobre a tela.",
+        "**Encaixar na grade**: devolve o painel ao seu lugar."
+      ],
+      "image": "img/06-flutuante.png"
+    },
+    {
+      "title": "Arrastando uma conexão para a tela",
+      "text": "Em vez de dar dois cliques, **arraste a conexão** da barra lateral e solte na área de sessões. Solte na **borda** de um painel para dividir a tela, no **centro** para abrir como nova aba desse painel, ou numa área vazia para abrir como primeira sessão. Arrastar uma **pasta** abre todas as conexões dela.",
+      "legend": [
+        "Sessão que já estava aberta.",
+        "Conexão **solta na borda direita**: abriu num painel ao lado."
+      ],
+      "image": "img/06-arrastar-conexao.png"
     }
   ]
 }
