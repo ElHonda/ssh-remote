@@ -168,6 +168,16 @@ pub fn has_secret(state: State<'_, AppState>, id: String) -> bool {
 }
 
 #[tauri::command]
+pub fn get_settings() -> store::Settings {
+    store::load_settings()
+}
+
+#[tauri::command]
+pub fn save_settings(settings: store::Settings) -> Result<(), CmdError> {
+    store::save_settings(&settings).map_err(msg)
+}
+
+#[tauri::command]
 pub fn list_connections() -> Vec<Node> {
     store::load_connections().roots
 }

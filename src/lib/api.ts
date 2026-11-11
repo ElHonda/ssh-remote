@@ -1,5 +1,5 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
-import type { CmdError, Effective, FolderView, ImportPreview, MergeMode, Node } from "../types";
+import type { CmdError, Effective, FolderView, ImportPreview, MergeMode, Node, Settings } from "../types";
 import type { CloseInfo, SessionApi } from "./session";
 
 export const api = {
@@ -9,6 +9,8 @@ export const api = {
   /** Copia a senha do cofre de `from` para `to` (duplicar). false = não havia senha. */
   copySecret: (from: string, to: string) => invoke<boolean>("copy_secret", { from, to }),
   hasSecret: (id: string) => invoke<boolean>("has_secret", { id }),
+  getSettings: () => invoke<Settings>("get_settings"),
+  saveSettings: (settings: Settings) => invoke<void>("save_settings", { settings }),
   listConnections: () => invoke<Node[]>("list_connections"),
   saveConnections: (roots: Node[]) => invoke<void>("save_connections", { roots }),
   importPreview: (path: string, masterPassword: string | undefined, mode: MergeMode) =>

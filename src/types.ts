@@ -112,3 +112,9 @@ export interface ImportPreview {
   summary: MergeSummary;
   needs_vault: boolean;
 }
+
+/** Preferências do usuário (espelha `store::Settings` no backend). */
+export interface Settings {
+  /** Pergunta antes de fechar uma aba com sessão conectada. */
+  confirm_close_session: boolean;
+}
