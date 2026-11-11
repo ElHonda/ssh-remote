@@ -73,6 +73,38 @@ const chapter: Chapter = {
         { target: treeRow(page, "db-01 (cópia)"), at: "tr", label: "A **cópia**, pronta para editar." },
       ],
     });
+
+    // Menu de contexto da pasta e cores.
+    await treeRow(page, "Produção").click({ button: "right" });
+    await expect(page.getByRole("menu")).toBeVisible();
+    await m.step(page, {
+      title: "Menu de contexto da árvore",
+      text: `Clique com o **botão direito** numa conexão ou pasta para ver as ações mais usadas num só lugar: abrir, testar, duplicar, editar, **colorir** e excluir. Numa pasta há também **Nova conexão aqui** e **Nova subpasta aqui**, que já criam o item dentro dela.`,
+      shot: "menu-contexto",
+      callouts: [
+        { target: page.getByRole("menuitem", { name: "Nova conexão aqui" }), at: "tr", label: "Cria a conexão **já dentro** desta pasta." },
+        { target: page.getByRole("menu").locator(".ctx-colors"), at: "tr", label: "**Cor** do item (veja o próximo passo)." },
+      ],
+    });
+    await page.getByRole("menu").getByRole("radio", { name: "Vermelho" }).click();
+    await treeRow(page, "web-01").click({ button: "right" });
+    await page.getByRole("menu").getByRole("radio", { name: "Verde" }).click();
+    await treeRow(page, "db-01").click({ button: "right" });
+    await page.getByRole("menu").getByRole("radio", { name: "Azul" }).click();
+    await page.mouse.move(0, 0);
+    await expect(treeRow(page, "web-02").locator(".row.inherited")).toHaveCount(1);
+    await m.step(page, {
+      title: "Colorindo para achar mais rápido",
+      text: `Escolha uma **cor** no menu de contexto (ou no campo **Cor** do diálogo de edição). Uma faixa colorida aparece na árvore e uma **bolinha** na aba da sessão. A cor de uma **pasta** vale para as conexões de dentro que não têm cor própria (a faixa fica mais fina); uma cor **própria** sempre vence. **Nenhuma** remove a cor.`,
+      shot: "cores",
+      crop: [treeRow(page, "Produção"), treeRow(page, "Homologação")],
+      callouts: [
+        { target: treeRow(page, "Produção"), at: "tr", label: "Pasta **Produção** em vermelho." },
+        { target: treeRow(page, "web-02"), at: "tr", label: "**web-02** herda o vermelho da pasta (faixa mais fina)." },
+        { target: treeRow(page, "web-01"), at: "tr", label: "**web-01** tem cor própria (verde) e vence a da pasta." },
+      ],
+      notes: [{ kind: "dica", text: "As cores são só visuais: não mudam o que a conexão faz. Servem, por exemplo, para marcar **produção** em vermelho e não digitar no servidor errado." }],
+    });
     await page.getByPlaceholder("Buscar ou conectar (user@host:porta)").fill("");
 
     await rowAction(page, "servidor-antigo", "Excluir");

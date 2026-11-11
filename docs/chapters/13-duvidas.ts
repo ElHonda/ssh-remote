@@ -24,6 +24,8 @@ const chapter: Chapter = {
 | Conectar a um endereço na hora | Digite \`usuario@host:porta\` na busca e aperte **Enter** |
 | Reconectar uma sessão encerrada ou caída | **Enter** no terminal |
 | Dividir a tela | Arraste uma **aba** (ou uma **conexão** da barra lateral) para a borda de um painel |
+| Ver as ações de uma conexão ou pasta | **Botão direito** no item |
+| Marcar uma conexão ou pasta com uma cor | **Botão direito** > **Cor** (ou o campo **Cor** em **Editar**) |
 | Mais um terminal no mesmo servidor | **Duplicar sessão** no canto do painel, ou **Duplicar** na conexão |
 | Renomear, duplicar ou fechar uma aba | **Botão direito** na aba |
 | Fechar uma aba rapidamente | **Botão do meio** do mouse no título da aba |
