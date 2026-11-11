@@ -49,7 +49,7 @@ async function scenario(name: string, fn: (page: Page) => Promise<void>) {
     results.push(`✓ ${name}`);
   } catch (e) {
     await page.screenshot({ path: `e2e-falha-${results.length}.png` }).catch(() => undefined);
-    results.push(`✗ ${name}\n    ${(e as Error).message.split("\n").slice(0, 6).join("\n    ")}`);
+    results.push(`✗ ${name}\n    ${(e as Error).message.split("\n").slice(0, 16).join("\n    ")}`);
     process.exitCode = 1;
   } finally {
     await page.context().close();
@@ -353,6 +353,41 @@ try {
     await rowMenu(page, "web-01");
     await page.getByRole("menuitem", { name: "Duplicar" }).click();
     await expect(colored(page, "web-01 (cópia)")).toHaveClass(/colored/);
+  });
+
+  // ---- redimensionar a janela (U14) ----
+  await scenario("redimensionar a janela não cria barras de rolagem nem deixa o conteúdo vazar (U14)", async (page) => {
+    await openSession(page, "web-01");
+    await openSession(page, "web-02");
+    const probe = () => page.evaluate(() => {
+      const d = document.documentElement;
+      const sb = document.querySelector(".sidebar")!.getBoundingClientRect();
+      const tr = document.querySelector(".tree")!.getBoundingClientRect();
+      const dk = document.querySelector(".dock-body")!.getBoundingClientRect();
+      return {
+        doc: [d.scrollWidth - innerWidth, d.scrollHeight - innerHeight],
+        body: [document.body.scrollWidth - innerWidth, document.body.scrollHeight - innerHeight],
+        sidebarBottom: sb.bottom - innerHeight,
+        treeFits: tr.bottom <= innerHeight && tr.height > 0,
+        dockRight: dk.right - innerWidth,
+        dockBottom: dk.bottom - innerHeight,
+      };
+    });
+    // Grande → pequena → grande → pequena de novo (maximizar, restaurar, minimizar…).
+    for (const [w, h] of [[1920, 1080], [900, 600], [1600, 1000], [700, 500], [1280, 800], [1000, 700]]) {
+      await page.setViewportSize({ width: w, height: h });
+      await expect.poll(probe, { message: `${w}x${h}` }).toEqual({
+        doc: [0, 0], body: [0, 0], sidebarBottom: 0, treeFits: true, dockRight: 0, dockBottom: 0,
+      });
+    }
+  });
+
+  await scenario("a árvore acompanha a altura da janela (mostra mais linhas quando cresce) (U14)", async (page) => {
+    const rows = () => page.locator('[role="treeitem"]').count();
+    await page.setViewportSize({ width: 1280, height: 300 });
+    await expect.poll(rows).toBeLessThan(8); // 300px de janela não cabem as 8 linhas do laboratório
+    await page.setViewportSize({ width: 1280, height: 1000 });
+    await expect.poll(rows).toBe(8);
   });
 } finally {
   await browser.close();
