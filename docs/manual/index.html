@@ -25,7 +25,7 @@ th{background:#f9fafb}
 code,kbd{font:.9em ui-monospace,Menlo,Consolas,monospace;background:#f3f4f6;border:1px solid var(--line);border-radius:4px;padding:1px 5px}
 @media print{.page{padding:0}h2{break-before:page;border-top:0}figure,.note,.legend,.shot{break-inside:avoid}nav.toc{break-after:page}a{color:inherit}}
 </style></head><body><div class="page"><h1>Manual do usuário — SSH Remote</h1><p class="version">Versão 0.1.0</p>
-<nav class="toc"><strong>Sumário</strong><ol><li><a href="#1-conhecendo-a-tela">Conhecendo a tela</a></li><li><a href="#2-cofre-de-senhas">Cofre de senhas</a></li><li><a href="#3-criando-conexoes">Criando conexões</a></li><li><a href="#4-conexao-rapida">Conexão rápida</a></li><li><a href="#5-organizando-com-pastas">Organizando com pastas</a></li><li><a href="#6-sessoes-abas-e-paineis">Sessões, abas e painéis</a></li><li><a href="#7-quedas-e-reconexao">Quedas e reconexão</a></li><li><a href="#8-reabrindo-a-ultima-sessao">Reabrindo a última sessão</a></li><li><a href="#9-pastas-que-passam-valores-adiante">Pastas que passam valores adiante</a></li><li><a href="#10-servidores-atras-de-um-bastiao-jump-host">Servidores atrás de um bastião (jump host)</a></li><li><a href="#11-importando-do-mremoteng">Importando do mRemoteNG</a></li><li><a href="#12-testes-de-conexao-e-seguranca">Testes de conexão e segurança</a></li><li><a href="#13-duvidas-frequentes">Dúvidas frequentes</a></li><li><a href="#14-ajuda-e-manual-dentro-do-aplicativo">Ajuda e manual dentro do aplicativo</a></li></ol></nav>
+<nav class="toc"><strong>Sumário</strong><ol><li><a href="#1-conhecendo-a-tela">Conhecendo a tela</a></li><li><a href="#2-cofre-de-senhas">Cofre de senhas</a></li><li><a href="#3-criando-conexoes">Criando conexões</a></li><li><a href="#4-conexao-rapida">Conexão rápida</a></li><li><a href="#5-organizando-com-pastas">Organizando com pastas</a></li><li><a href="#6-sessoes-abas-e-paineis">Sessões, abas e painéis</a></li><li><a href="#7-quedas-e-reconexao">Quedas e reconexão</a></li><li><a href="#8-reabrindo-a-ultima-sessao">Reabrindo a última sessão</a></li><li><a href="#9-pastas-que-passam-valores-adiante">Pastas que passam valores adiante</a></li><li><a href="#10-servidores-atras-de-um-bastiao-jump-host">Servidores atrás de um bastião (jump host)</a></li><li><a href="#11-importando-do-mremoteng">Importando do mRemoteNG</a></li><li><a href="#12-testes-de-conexao-e-seguranca">Testes de conexão e segurança</a></li><li><a href="#13-duvidas-frequentes">Dúvidas frequentes</a></li><li><a href="#14-ajuda-e-manual-dentro-do-aplicativo">Ajuda e manual dentro do aplicativo</a></li><li><a href="#15-tema-cores-do-terminal-e-preferencias">Tema, cores do terminal e preferências</a></li></ol></nav>
 <section><h2 id="1-conhecendo-a-tela">1. Conhecendo a tela</h2><p>O SSH Remote reúne todas as suas conexões SSH numa árvore de pastas e abre cada uma em <strong>abas e painéis</strong> que você pode arrastar e dividir. Este capítulo mostra onde fica cada coisa.</p>
 
 <h3 id="1-1-a-janela-principal">1.1 A janela principal</h3><p>À esquerda fica a <strong>barra lateral</strong>, com as suas conexões. À direita fica a <strong>área de sessões</strong>, onde os terminais aparecem. Quando nenhuma sessão está aberta, a área mostra uma dica de como começar.</p>
@@ -112,7 +112,10 @@ code,kbd{font:.9em ui-monospace,Menlo,Consolas,monospace;background:#f3f4f6;bord
 
 <div class="shot"><figure><img src="img/05-cores.png" alt="Colorindo para achar mais rápido" loading="lazy"></figure><ol class="legend"><li>Pasta <strong>Produção</strong> em vermelho.</li><li><strong>web-02</strong> herda o vermelho da pasta (faixa mais fina).</li><li><strong>web-01</strong> tem cor própria (verde) e vence a da pasta.</li></ol></div>
 <div class="note dica"><strong>Dica:</strong> As cores são só visuais: não mudam o que a conexão faz. Servem, por exemplo, para marcar <strong>produção</strong> em vermelho e não digitar no servidor errado.</div>
-<h3 id="5-7-excluindo">5.7 Excluindo</h3><p>Use o botão <strong>Excluir</strong> (lixeira) que aparece ao passar o mouse. O aplicativo pede confirmação; ao excluir uma <strong>pasta</strong>, tudo o que está dentro dela também é excluído (com o cofre aberto, as senhas dessas conexões são apagadas junto).</p>
+<h3 id="5-7-confirmando-a-exclusao">5.7 Confirmando a exclusão</h3><p>Antes de excluir, o aplicativo mostra o nome do item e <strong>pede confirmação</strong>. O foco começa em <strong>Cancelar</strong>, então um <strong>Enter</strong> distraído não apaga nada. Ao excluir uma <strong>pasta</strong>, a janela informa quantas conexões estão dentro dela.</p>
+
+<div class="shot"><figure><img src="img/05-confirmar-exclusao.png" alt="Confirmando a exclusão" loading="lazy"></figure><ol class="legend"><li><strong>Cancelar</strong>: não exclui nada (também vale <strong>Esc</strong>).</li><li><strong>Excluir</strong>: remove o item e a senha salva dele.</li></ol></div>
+<h3 id="5-8-excluindo">5.8 Excluindo</h3><p>Use o botão <strong>Excluir</strong> (lixeira) que aparece ao passar o mouse. O aplicativo pede confirmação; ao excluir uma <strong>pasta</strong>, tudo o que está dentro dela também é excluído (com o cofre aberto, as senhas dessas conexões são apagadas junto).</p>
 
 <div class="shot"><figure><img src="img/05-excluido.png" alt="Excluindo" loading="lazy"></figure></div>
 <div class="note atencao"><strong>Atenção:</strong> Excluir não pode ser desfeito. Para só reorganizar, mova o item em vez de excluí-lo.</div>
@@ -149,7 +152,7 @@ code,kbd{font:.9em ui-monospace,Menlo,Consolas,monospace;background:#f3f4f6;bord
 <h3 id="6-9-confirmacao-ao-fechar-uma-sessao-ativa">6.9 Confirmação ao fechar uma sessão ativa</h3><p>Fechar uma aba com a sessão <strong>conectada</strong> encerra o que estiver rodando nela, então o aplicativo pergunta antes. Marque <strong>Não perguntar novamente</strong> se preferir fechar direto (como nas abas de um navegador). Abas de sessões já <strong>encerradas</strong> ou <strong>caídas</strong> fecham sem perguntar. Você também pode fechar uma aba com o <strong>botão do meio</strong> do mouse (a roda) sobre o título; vale a mesma confirmação.</p>
 
 <div class="shot"><figure><img src="img/06-confirmar-fechar.png" alt="Confirmação ao fechar uma sessão ativa" loading="lazy"></figure><ol class="legend"><li><strong>Não perguntar novamente</strong>: fecha as próximas direto.</li><li>Confirma e encerra a sessão.</li></ol></div>
-<div class="note atencao"><strong>Atenção:</strong> Depois de marcar a opção, o aviso só volta a aparecer se você apagar o arquivo de preferências (<code>settings.json</code>, na pasta de dados do aplicativo). Uma tela de ajustes para isso ainda não existe.</div>
+<div class="note dica"><strong>Dica:</strong> Marcou a opção e quer o aviso de volta? Abra <strong>Preferências</strong> e ligue <strong>Perguntar antes de fechar uma sessão ativa</strong> (veja <em>Tema, cores do terminal e preferências</em>).</div>
 </section>
 <section><h2 id="7-quedas-e-reconexao">7. Quedas e reconexão</h2><p>Redes falham e servidores reiniciam. Quando uma sessão cai, o aplicativo avisa o motivo e oferece reconectar, <strong>sem perder o histórico</strong> da tela. Para conexões importantes, ele pode reconectar sozinho.</p>
 
@@ -247,6 +250,7 @@ code,kbd{font:.9em ui-monospace,Menlo,Consolas,monospace;background:#f3f4f6;bord
 <h3 id="12-3-confiando-num-servidor-novo">12.3 Confiando num servidor novo</h3><p>Na <strong>primeira vez</strong> que você conecta a um servidor, o aplicativo mostra a <strong>impressão digital</strong> (<em>fingerprint</em>) da chave dele e pergunta se você confia. Compare com a que o administrador do servidor informou e responda <strong>Sim</strong> só se forem iguais. A partir daí, o aplicativo memoriza e confere a cada conexão.</p>
 <p>Se a chave de um servidor <strong>mudar</strong> depois, a conexão é <strong>interrompida antes de enviar qualquer senha</strong> e uma mensagem de <strong>ALERTA</strong> explica o que aconteceu.</p>
 
+<div class="shot"><figure><img src="img/12-host-novo.png" alt="Confiando num servidor novo" loading="lazy"></figure><ol class="legend"><li>A <strong>impressão digital</strong> (<em>fingerprint</em>) da chave do servidor. Compare com a que o administrador informou.</li><li>Só confie se a impressão digital conferir.</li></ol></div>
 <div class="note atencao"><strong>Atenção:</strong> Um alerta de chave alterada pode indicar que alguém está se passando pelo servidor. <strong>Não insista</strong>: confirme com o administrador se o servidor foi reinstalado antes de continuar.</div>
 <div class="note dica"><strong>Dica:</strong> Em conexões com jump host, a identidade de <strong>cada salto</strong> é conferida separadamente.</div>
 <h3 id="12-4-onde-ficam-os-seus-dados">12.4 Onde ficam os seus dados</h3><p>Tudo fica <strong>no seu computador</strong>, na pasta de configuração do aplicativo:</p>
@@ -342,6 +346,14 @@ code,kbd{font:.9em ui-monospace,Menlo,Consolas,monospace;background:#f3f4f6;bord
 <td><strong>Duplicar sessão</strong> no canto do painel, ou <strong>Duplicar</strong> na conexão</td>
 </tr>
 <tr>
+<td>Alternar entre tema claro e escuro</td>
+<td>Botão do <strong>sol/lua</strong> na barra de ferramentas (ou <strong>Preferências</strong> &gt; <strong>Tema</strong> &gt; <strong>Sistema</strong>)</td>
+</tr>
+<tr>
+<td>Mudar as cores ou a fonte do terminal</td>
+<td><strong>Preferências</strong> (a engrenagem)</td>
+</tr>
+<tr>
 <td>Renomear, duplicar ou fechar uma aba</td>
 <td><strong>Botão direito</strong> na aba</td>
 </tr>
@@ -384,4 +396,21 @@ code,kbd{font:.9em ui-monospace,Menlo,Consolas,monospace;background:#f3f4f6;bord
 <h3 id="14-5-sobre-o-aplicativo">14.5 Sobre o aplicativo</h3><p>A tela <strong>Sobre</strong> mostra a <strong>versão</strong> do aplicativo e a versão para a qual este manual foi gerado. Informe a versão ao pedir suporte.</p>
 
 <div class="shot"><figure><img src="img/14-sobre.png" alt="Sobre o aplicativo" loading="lazy"></figure><ol class="legend"><li>Versão do aplicativo.</li></ol></div>
+</section>
+<section><h2 id="15-tema-cores-do-terminal-e-preferencias">15. Tema, cores do terminal e preferências</h2><p>Deixe o aplicativo com a sua cara: <strong>tema claro ou escuro</strong>, <strong>esquema de cores do terminal</strong>, <strong>tamanho da fonte</strong> e o aviso ao fechar sessões. As mudanças valem <strong>na hora</strong>, inclusive para as sessões abertas, e ficam guardadas para a próxima vez.</p>
+
+<h3 id="15-1-alternando-entre-tema-claro-e-escuro">15.1 Alternando entre tema claro e escuro</h3><p>O botão <strong>Alternar tema</strong> (o sol ou a lua, na barra de ferramentas) troca entre o tema <strong>escuro</strong> e o <strong>claro</strong> com um clique. O terminal acompanha o tema, a menos que você escolha um esquema de cores próprio (veja adiante).</p>
+
+<div class="shot"><figure><img src="img/15-tema-claro.png" alt="Alternando entre tema claro e escuro" loading="lazy"></figure><ol class="legend"><li><strong>Alternar tema</strong>: claro ⇄ escuro.</li><li>O terminal já usa o esquema claro.</li></ol></div>
+<h3 id="15-2-a-janela-de-preferencias">15.2 A janela de Preferências</h3><p>Clique em <strong>Preferências</strong> (a engrenagem) para ajustar o aplicativo. Não há botão de salvar: cada mudança vale <strong>imediatamente</strong> e é gravada sozinha.</p>
+
+<div class="shot"><figure><img src="img/15-preferencias.png" alt="A janela de Preferências" loading="lazy"></figure><ol class="legend"><li><strong>Tema</strong>: Escuro, Claro ou <strong>Sistema</strong> (acompanha o tema do computador, inclusive quando ele muda).</li><li><strong>Esquema de cores</strong> do terminal.</li><li><strong>Tamanho da fonte</strong> do terminal (de 8 a 32).</li><li>Aviso ao fechar uma sessão conectada.</li></ol></div>
+<div class="note dica"><strong>Dica:</strong> Escolheu <strong>Não perguntar novamente</strong> ao fechar uma aba e mudou de ideia? É aqui que o aviso volta.</div>
+<h3 id="15-3-esquemas-de-cores-do-terminal">15.3 Esquemas de cores do terminal</h3><p>Há <strong>dez esquemas</strong> prontos: SSH Remote (escuro e claro), Dracula, Nord, Gruvbox, One Dark, Monokai, Solarized (escuro e claro) e GitHub (claro). A <strong>amostra</strong> mostra como ficam o texto, as cores do <code>ls</code> e a seleção. O padrão, <strong>Automático</strong>, usa o esquema do tema atual; se você escolher um esquema, ele vale em qualquer tema.</p>
+
+<div class="shot"><figure><img src="img/15-esquemas.png" alt="Esquemas de cores do terminal" loading="lazy"></figure><ol class="legend"><li>Esquema escolhido: <strong>Dracula</strong>.</li><li><strong>Amostra</strong> do esquema, com o tamanho da fonte.</li></ol></div>
+<h3 id="15-4-valendo-na-sessao-aberta">15.4 Valendo na sessão aberta</h3><p>Ao fechar as Preferências, o terminal que já estava aberto aparece com o esquema e a fonte novos, <strong>sem reconectar</strong>. Sessões abertas depois também usam a sua escolha.</p>
+
+<div class="shot"><figure><img src="img/15-aplicado.png" alt="Valendo na sessão aberta" loading="lazy"></figure><ol class="legend"><li>O terminal <strong>já está</strong> com o esquema e a fonte novos.</li><li>As conexões e suas cores continuam como estavam.</li></ol></div>
+<div class="note dica"><strong>Dica:</strong> Quer que a interface acompanhe o computador? Em <strong>Tema</strong>, escolha <strong>Sistema</strong>: ao mudar do claro para o escuro no sistema, o aplicativo muda junto.</div>
 </section></div></body></html>

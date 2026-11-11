@@ -72,6 +72,15 @@
       "image": "img/05-cores.png"
     },
     {
+      "title": "Confirmando a exclusão",
+      "text": "Antes de excluir, o aplicativo mostra o nome do item e **pede confirmação**. O foco começa em **Cancelar**, então um **Enter** distraído não apaga nada. Ao excluir uma **pasta**, a janela informa quantas conexões estão dentro dela.",
+      "legend": [
+        "**Cancelar**: não exclui nada (também vale **Esc**).",
+        "**Excluir**: remove o item e a senha salva dele."
+      ],
+      "image": "img/05-confirmar-exclusao.png"
+    },
+    {
       "title": "Excluindo",
       "text": "Use o botão **Excluir** (lixeira) que aparece ao passar o mouse. O aplicativo pede confirmação; ao excluir uma **pasta**, tudo o que está dentro dela também é excluído (com o cofre aberto, as senhas dessas conexões são apagadas junto).",
       "notes": [

@@ -18,6 +18,7 @@ Versão 0.1.0. Este manual é gerado automaticamente (`mise run docs`): não edi
 12. [Testes de conexão e segurança](#12-testes-de-conexao-e-seguranca)
 13. [Dúvidas frequentes](#13-duvidas-frequentes)
 14. [Ajuda e manual dentro do aplicativo](#14-ajuda-e-manual-dentro-do-aplicativo)
+15. [Tema, cores do terminal e preferências](#15-tema-cores-do-terminal-e-preferencias)
 
 ## 1. Conhecendo a tela
 
@@ -292,7 +293,18 @@ Escolha uma **cor** no menu de contexto (ou no campo **Cor** do diálogo de edi�
 
 > **Dica:** As cores são só visuais: não mudam o que a conexão faz. Servem, por exemplo, para marcar **produção** em vermelho e não digitar no servidor errado.
 
-### 5.7 Excluindo
+### 5.7 Confirmando a exclusão
+
+Antes de excluir, o aplicativo mostra o nome do item e **pede confirmação**. O foco começa em **Cancelar**, então um **Enter** distraído não apaga nada. Ao excluir uma **pasta**, a janela informa quantas conexões estão dentro dela.
+
+![Confirmando a exclusão](img/05-confirmar-exclusao.png)
+
+**Na imagem:**
+
+1. **Cancelar**: não exclui nada (também vale **Esc**).
+2. **Excluir**: remove o item e a senha salva dele.
+
+### 5.8 Excluindo
 
 Use o botão **Excluir** (lixeira) que aparece ao passar o mouse. O aplicativo pede confirmação; ao excluir uma **pasta**, tudo o que está dentro dela também é excluído (com o cofre aberto, as senhas dessas conexões são apagadas junto).
 
@@ -411,7 +423,7 @@ Fechar uma aba com a sessão **conectada** encerra o que estiver rodando nela, e
 1. **Não perguntar novamente**: fecha as próximas direto.
 2. Confirma e encerra a sessão.
 
-> **Atenção:** Depois de marcar a opção, o aviso só volta a aparecer se você apagar o arquivo de preferências (`settings.json`, na pasta de dados do aplicativo). Uma tela de ajustes para isso ainda não existe.
+> **Dica:** Marcou a opção e quer o aviso de volta? Abra **Preferências** e ligue **Perguntar antes de fechar uma sessão ativa** (veja *Tema, cores do terminal e preferências*).
 
 ## 7. Quedas e reconexão
 
@@ -675,6 +687,13 @@ Na **primeira vez** que você conecta a um servidor, o aplicativo mostra a **imp
 
 Se a chave de um servidor **mudar** depois, a conexão é **interrompida antes de enviar qualquer senha** e uma mensagem de **ALERTA** explica o que aconteceu.
 
+![Confiando num servidor novo](img/12-host-novo.png)
+
+**Na imagem:**
+
+1. A **impressão digital** (*fingerprint*) da chave do servidor. Compare com a que o administrador informou.
+2. Só confie se a impressão digital conferir.
+
 > **Atenção:** Um alerta de chave alterada pode indicar que alguém está se passando pelo servidor. **Não insista**: confirme com o administrador se o servidor foi reinstalado antes de continuar.
 
 > **Dica:** Em conexões com jump host, a identidade de **cada salto** é conferida separadamente.
@@ -741,6 +760,8 @@ Sim, e sem repetir: defina o usuário e a senha **na pasta** e marque **Herdar d
 | Ver as ações de uma conexão ou pasta | **Botão direito** no item |
 | Marcar uma conexão ou pasta com uma cor | **Botão direito** > **Cor** (ou o campo **Cor** em **Editar**) |
 | Mais um terminal no mesmo servidor | **Duplicar sessão** no canto do painel, ou **Duplicar** na conexão |
+| Alternar entre tema claro e escuro | Botão do **sol/lua** na barra de ferramentas (ou **Preferências** > **Tema** > **Sistema**) |
+| Mudar as cores ou a fonte do terminal | **Preferências** (a engrenagem) |
 | Renomear, duplicar ou fechar uma aba | **Botão direito** na aba |
 | Fechar uma aba rapidamente | **Botão do meio** do mouse no título da aba |
 | Soltar um painel sobre a tela | **Destacar como painel flutuante** no canto do painel |
@@ -813,3 +834,57 @@ A tela **Sobre** mostra a **versão** do aplicativo e a versão para a qual este
 **Na imagem:**
 
 1. Versão do aplicativo.
+
+## 15. Tema, cores do terminal e preferências
+
+Deixe o aplicativo com a sua cara: **tema claro ou escuro**, **esquema de cores do terminal**, **tamanho da fonte** e o aviso ao fechar sessões. As mudanças valem **na hora**, inclusive para as sessões abertas, e ficam guardadas para a próxima vez.
+
+### 15.1 Alternando entre tema claro e escuro
+
+O botão **Alternar tema** (o sol ou a lua, na barra de ferramentas) troca entre o tema **escuro** e o **claro** com um clique. O terminal acompanha o tema, a menos que você escolha um esquema de cores próprio (veja adiante).
+
+![Alternando entre tema claro e escuro](img/15-tema-claro.png)
+
+**Na imagem:**
+
+1. **Alternar tema**: claro ⇄ escuro.
+2. O terminal já usa o esquema claro.
+
+### 15.2 A janela de Preferências
+
+Clique em **Preferências** (a engrenagem) para ajustar o aplicativo. Não há botão de salvar: cada mudança vale **imediatamente** e é gravada sozinha.
+
+![A janela de Preferências](img/15-preferencias.png)
+
+**Na imagem:**
+
+1. **Tema**: Escuro, Claro ou **Sistema** (acompanha o tema do computador, inclusive quando ele muda).
+2. **Esquema de cores** do terminal.
+3. **Tamanho da fonte** do terminal (de 8 a 32).
+4. Aviso ao fechar uma sessão conectada.
+
+> **Dica:** Escolheu **Não perguntar novamente** ao fechar uma aba e mudou de ideia? É aqui que o aviso volta.
+
+### 15.3 Esquemas de cores do terminal
+
+Há **dez esquemas** prontos: SSH Remote (escuro e claro), Dracula, Nord, Gruvbox, One Dark, Monokai, Solarized (escuro e claro) e GitHub (claro). A **amostra** mostra como ficam o texto, as cores do `ls` e a seleção. O padrão, **Automático**, usa o esquema do tema atual; se você escolher um esquema, ele vale em qualquer tema.
+
+![Esquemas de cores do terminal](img/15-esquemas.png)
+
+**Na imagem:**
+
+1. Esquema escolhido: **Dracula**.
+2. **Amostra** do esquema, com o tamanho da fonte.
+
+### 15.4 Valendo na sessão aberta
+
+Ao fechar as Preferências, o terminal que já estava aberto aparece com o esquema e a fonte novos, **sem reconectar**. Sessões abertas depois também usam a sua escolha.
+
+![Valendo na sessão aberta](img/15-aplicado.png)
+
+**Na imagem:**
+
+1. O terminal **já está** com o esquema e a fonte novos.
+2. As conexões e suas cores continuam como estavam.
+
+> **Dica:** Quer que a interface acompanhe o computador? Em **Tema**, escolha **Sistema**: ao mudar do claro para o escuro no sistema, o aplicativo muda junto.

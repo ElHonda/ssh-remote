@@ -1,0 +1,58 @@
+{
+  "id": "preferencias",
+  "number": 15,
+  "title": "Tema, cores do terminal e preferências",
+  "intro": "Deixe o aplicativo com a sua cara: **tema claro ou escuro**, **esquema de cores do terminal**, **tamanho da fonte** e o aviso ao fechar sessões. As mudanças valem **na hora**, inclusive para as sessões abertas, e ficam guardadas para a próxima vez.",
+  "steps": [
+    {
+      "title": "Alternando entre tema claro e escuro",
+      "text": "O botão **Alternar tema** (o sol ou a lua, na barra de ferramentas) troca entre o tema **escuro** e o **claro** com um clique. O terminal acompanha o tema, a menos que você escolha um esquema de cores próprio (veja adiante).",
+      "legend": [
+        "**Alternar tema**: claro ⇄ escuro.",
+        "O terminal já usa o esquema claro."
+      ],
+      "image": "img/15-tema-claro.png"
+    },
+    {
+      "title": "A janela de Preferências",
+      "text": "Clique em **Preferências** (a engrenagem) para ajustar o aplicativo. Não há botão de salvar: cada mudança vale **imediatamente** e é gravada sozinha.",
+      "notes": [
+        {
+          "kind": "dica",
+          "text": "Escolheu **Não perguntar novamente** ao fechar uma aba e mudou de ideia? É aqui que o aviso volta."
+        }
+      ],
+      "legend": [
+        "**Tema**: Escuro, Claro ou **Sistema** (acompanha o tema do computador, inclusive quando ele muda).",
+        "**Esquema de cores** do terminal.",
+        "**Tamanho da fonte** do terminal (de 8 a 32).",
+        "Aviso ao fechar uma sessão conectada."
+      ],
+      "image": "img/15-preferencias.png"
+    },
+    {
+      "title": "Esquemas de cores do terminal",
+      "text": "Há **dez esquemas** prontos: SSH Remote (escuro e claro), Dracula, Nord, Gruvbox, One Dark, Monokai, Solarized (escuro e claro) e GitHub (claro). A **amostra** mostra como ficam o texto, as cores do `ls` e a seleção. O padrão, **Automático**, usa o esquema do tema atual; se você escolher um esquema, ele vale em qualquer tema.",
+      "legend": [
+        "Esquema escolhido: **Dracula**.",
+        "**Amostra** do esquema, com o tamanho da fonte."
+      ],
+      "image": "img/15-esquemas.png"
+    },
+    {
+      "title": "Valendo na sessão aberta",
+      "text": "Ao fechar as Preferências, o terminal que já estava aberto aparece com o esquema e a fonte novos, **sem reconectar**. Sessões abertas depois também usam a sua escolha.",
+      "notes": [
+        {
+          "kind": "dica",
+          "text": "Quer que a interface acompanhe o computador? Em **Tema**, escolha **Sistema**: ao mudar do claro para o escuro no sistema, o aplicativo muda junto."
+        }
+      ],
+      "legend": [
+        "O terminal **já está** com o esquema e a fonte novos.",
+        "As conexões e suas cores continuam como estavam."
+      ],
+      "image": "img/15-aplicado.png"
+    }
+  ]
+}

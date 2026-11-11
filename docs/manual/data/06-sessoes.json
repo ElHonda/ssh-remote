@@ -101,8 +101,8 @@
       "text": "Fechar uma aba com a sessão **conectada** encerra o que estiver rodando nela, então o aplicativo pergunta antes. Marque **Não perguntar novamente** se preferir fechar direto (como nas abas de um navegador). Abas de sessões já **encerradas** ou **caídas** fecham sem perguntar. Você também pode fechar uma aba com o **botão do meio** do mouse (a roda) sobre o título; vale a mesma confirmação.",
       "notes": [
         {
-          "kind": "atencao",
-          "text": "Depois de marcar a opção, o aviso só volta a aparecer se você apagar o arquivo de preferências (`settings.json`, na pasta de dados do aplicativo). Uma tela de ajustes para isso ainda não existe."
+          "kind": "dica",
+          "text": "Marcou a opção e quer o aviso de volta? Abra **Preferências** e ligue **Perguntar antes de fechar uma sessão ativa** (veja *Tema, cores do terminal e preferências*)."
         }
       ],
       "legend": [

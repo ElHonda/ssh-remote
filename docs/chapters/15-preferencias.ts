@@ -1,0 +1,73 @@
+import { expect } from "@playwright/test";
+import type { Chapter } from "../lib/manual";
+import { labSeed } from "../lib/seeds";
+import { openSession, ready, treeRow } from "../lib/actions";
+
+const chapter: Chapter = {
+  id: "preferencias",
+  title: "Tema, cores do terminal e preferências",
+  intro: `Deixe o aplicativo com a sua cara: **tema claro ou escuro**, **esquema de cores do terminal**, **tamanho da fonte** e o aviso ao fechar sessões. As mudanças valem **na hora**, inclusive para as sessões abertas, e ficam guardadas para a próxima vez.`,
+  async run(m) {
+    const page = await m.open(labSeed());
+    await ready(page);
+
+    const toggle = page.getByRole("button", { name: "Alternar tema" });
+    await page.getByRole("button", { name: "Alternar tema" }).click();
+    await expect.poll(() => page.evaluate(() => document.documentElement.dataset.theme)).toBe("light");
+    await openSession(page, "web-01");
+    await m.step(page, {
+      title: "Alternando entre tema claro e escuro",
+      text: `O botão **Alternar tema** (o sol ou a lua, na barra de ferramentas) troca entre o tema **escuro** e o **claro** com um clique. O terminal acompanha o tema, a menos que você escolha um esquema de cores próprio (veja adiante).`,
+      shot: "tema-claro",
+      callouts: [
+        { target: toggle, at: "bl", label: "**Alternar tema**: claro ⇄ escuro." },
+        { target: page.locator(".dv-tab", { hasText: "web-01" }).first(), label: "O terminal já usa o esquema claro." },
+      ],
+    });
+    await toggle.click();
+    await expect.poll(() => page.evaluate(() => document.documentElement.dataset.theme)).toBe("dark");
+
+    await page.getByRole("button", { name: "Preferências" }).click();
+    const prefs = page.getByRole("dialog", { name: "Preferências" });
+    await expect(prefs).toBeVisible();
+    await m.step(page, {
+      title: "A janela de Preferências",
+      text: `Clique em **Preferências** (a engrenagem) para ajustar o aplicativo. Não há botão de salvar: cada mudança vale **imediatamente** e é gravada sozinha.`,
+      shot: "preferencias",
+      crop: prefs,
+      callouts: [
+        { target: prefs.getByRole("radiogroup", { name: "Tema" }), at: "tl", label: "**Tema**: Escuro, Claro ou **Sistema** (acompanha o tema do computador, inclusive quando ele muda)." },
+        { target: prefs.getByLabel("Esquema de cores"), at: "tl", label: "**Esquema de cores** do terminal." },
+        { target: prefs.getByLabel("Tamanho da fonte"), at: "tl", label: "**Tamanho da fonte** do terminal (de 8 a 32)." },
+        { target: prefs.getByLabel("Perguntar antes de fechar uma sessão ativa"), at: "tl", label: "Aviso ao fechar uma sessão conectada." },
+      ],
+      notes: [{ kind: "dica", text: "Escolheu **Não perguntar novamente** ao fechar uma aba e mudou de ideia? É aqui que o aviso volta." }],
+    });
+
+    await prefs.getByLabel("Esquema de cores").selectOption("dracula");
+    await prefs.getByLabel("Tamanho da fonte").fill("15");
+    await expect.poll(() => page.locator(".terminal").first().evaluate((e) => getComputedStyle(e).backgroundColor)).toBe("rgb(40, 42, 54)");
+    await m.step(page, {
+      title: "Esquemas de cores do terminal",
+      text: `Há **dez esquemas** prontos: SSH Remote (escuro e claro), Dracula, Nord, Gruvbox, One Dark, Monokai, Solarized (escuro e claro) e GitHub (claro). A **amostra** mostra como ficam o texto, as cores do \`ls\` e a seleção. O padrão, **Automático**, usa o esquema do tema atual; se você escolher um esquema, ele vale em qualquer tema.`,
+      shot: "esquemas",
+      callouts: [
+        { target: prefs.getByLabel("Esquema de cores"), at: "tl", label: "Esquema escolhido: **Dracula**." },
+        { target: prefs.getByTestId("scheme-preview"), at: "tl", label: "**Amostra** do esquema, com o tamanho da fonte." },
+      ],
+    });
+    await page.keyboard.press("Escape");
+    await expect(prefs).toBeHidden();
+    await m.step(page, {
+      title: "Valendo na sessão aberta",
+      text: `Ao fechar as Preferências, o terminal que já estava aberto aparece com o esquema e a fonte novos, **sem reconectar**. Sessões abertas depois também usam a sua escolha.`,
+      shot: "aplicado",
+      callouts: [
+        { target: page.locator(".terminal").first(), at: "tr", label: "O terminal **já está** com o esquema e a fonte novos." },
+        { target: treeRow(page, "web-01"), at: "tr", label: "As conexões e suas cores continuam como estavam." },
+      ],
+      notes: [{ kind: "dica", text: "Quer que a interface acompanhe o computador? Em **Tema**, escolha **Sistema**: ao mudar do claro para o escuro no sistema, o aplicativo muda junto." }],
+    });
+  },
+};
+export default chapter;

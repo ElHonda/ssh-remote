@@ -10,7 +10,8 @@ const chapter: Chapter = {
   title: "Testes de conexão e segurança",
   intro: `O aplicativo foi pensado para **não enviar nada a um servidor que você não reconhece**. Este capítulo mostra como testar uma conexão sem abrir sessão e o que acontece quando a identidade de um servidor não confere.`,
   async run(m) {
-    const page = await m.open(labSeed());
+    // O laboratório confia em todos os hosts; aqui o web-02 fica de fora para mostrar o primeiro contato.
+    const page = await m.open(labSeed({ trusted: ["10.20.0.11:22", "10.20.0.21:22", "10.30.0.5:22", "203.0.113.10:22"] }));
     await ready(page);
 
     await rowAction(page, "web-01", "Testar (só autentica)");
@@ -43,7 +44,7 @@ const chapter: Chapter = {
       shot: "host-novo",
       crop: trust,
       callouts: [
-        { target: trust.locator(".confirm-detail code"), at: "tl", label: "A **impressão digital** (*fingerprint*) da chave do servidor. Compare com a que o administrador informou." },
+        { target: trust.locator(".confirm-detail code"), at: "tr", label: "A **impressão digital** (*fingerprint*) da chave do servidor. Compare com a que o administrador informou." },
         { target: trust.getByRole("button", { name: "Confiar e continuar" }), at: "tl", label: "Só confie se a impressão digital conferir." },
       ],
       text: `Na **primeira vez** que você conecta a um servidor, o aplicativo mostra a **impressão digital** (*fingerprint*) da chave dele e pergunta se você confia. Compare com a que o administrador do servidor informou e responda **Sim** só se forem iguais. A partir daí, o aplicativo memoriza e confere a cada conexão.

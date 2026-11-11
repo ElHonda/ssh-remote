@@ -33,7 +33,11 @@
           "text": "Em conexões com jump host, a identidade de **cada salto** é conferida separadamente."
         }
       ],
-      "legend": []
+      "legend": [
+        "A **impressão digital** (*fingerprint*) da chave do servidor. Compare com a que o administrador informou.",
+        "Só confie se a impressão digital conferir."
+      ],
+      "image": "img/12-host-novo.png"
     },
     {
       "title": "Onde ficam os seus dados",
