@@ -18,7 +18,8 @@ const browser = await chromium.launch();
 type N = { id: string; name: string; kind: string; children?: N[]; secret_ref?: string | null; color?: string | null };
 const disk = (page: Page) =>
   page.evaluate(() => JSON.parse(sessionStorage.getItem("__mock_state__") ?? "{}") as {
-    roots: N[]; secrets: Record<string, string>; settings?: { confirm_close_session: boolean };
+    roots: N[]; secrets: Record<string, string>;
+    settings?: { confirm_close_session: boolean; theme?: string; terminal_scheme?: string; terminal_font_size?: number };
   });
 const find = (ns: N[], f: (n: N) => boolean): N | undefined => {
   for (const n of ns) { if (f(n)) return n; const r = n.children && find(n.children, f); if (r) return r; }
@@ -455,6 +456,116 @@ try {
     await expect(dialog(page).getByRole("heading", { name: "Host desconhecido" })).toBeVisible();
     await dialog(page).getByRole("button", { name: "Confiar e continuar" }).click();
     await expect(page.locator(".xterm-rows").last()).toContainText(":~$");
+  });
+
+  // ---- temas, esquemas do terminal e Preferências (U4, U5, U13) ----
+  const themeOf = (page: Page) => page.evaluate(() => document.documentElement.dataset.theme);
+  const bgOf = (page: Page, sel: string) => page.locator(sel).first().evaluate((e) => getComputedStyle(e).backgroundColor);
+  const prefs = (page: Page) => page.getByRole("dialog", { name: "Preferências" });
+  const openPrefs = async (page: Page) => { await page.getByRole("button", { name: "Preferências" }).click(); await expect(prefs(page)).toBeVisible(); };
+
+  await scenario("o botão de tema alterna escuro e claro, e a escolha sobrevive a reiniciar (U13)", async (page) => {
+    expect(await themeOf(page)).toBe("dark");
+    expect(await bgOf(page, ".sidebar")).toBe("rgb(15, 22, 38)"); // --surface escuro
+    await page.getByRole("button", { name: "Alternar tema" }).click();
+    await expect.poll(() => themeOf(page)).toBe("light");
+    expect(await bgOf(page, ".sidebar")).toBe("rgb(255, 255, 255)"); // --surface claro
+    await expect.poll(async () => (await disk(page)).settings?.theme).toBe("light");
+    await page.reload();
+    await ready(page);
+    expect(await themeOf(page)).toBe("light");
+    await page.getByRole("button", { name: "Alternar tema" }).click();
+    await expect.poll(() => themeOf(page)).toBe("dark");
+  });
+
+  await scenario("Preferências: Escuro, Claro e Sistema (que acompanha o sistema ao vivo) (U13)", async (page) => {
+    await openPrefs(page);
+    await prefs(page).getByRole("radio", { name: "Claro" }).click();
+    await expect.poll(() => themeOf(page)).toBe("light");
+    await prefs(page).getByRole("radio", { name: "Sistema" }).click();
+    await page.emulateMedia({ colorScheme: "dark" });
+    await expect.poll(() => themeOf(page)).toBe("dark");
+    await page.emulateMedia({ colorScheme: "light" });
+    await expect.poll(() => themeOf(page)).toBe("light"); // mudou o sistema, mudou o app
+    await prefs(page).getByRole("radio", { name: "Escuro" }).click();
+    await expect.poll(() => themeOf(page)).toBe("dark");
+    await page.emulateMedia({ colorScheme: "light" });
+    await page.waitForTimeout(200);
+    expect(await themeOf(page)).toBe("dark"); // escolha explícita ignora o sistema
+    await page.keyboard.press("Escape");
+    await expect(prefs(page)).toBeHidden();
+  });
+
+  await scenario("o esquema do terminal vale ao vivo para a sessão aberta e na amostra (U5)", async (page) => {
+    await openSession(page, "web-01");
+    expect(await bgOf(page, ".terminal")).toBe("rgb(10, 15, 28)"); // SSH Remote escuro (padrão)
+    await openPrefs(page);
+    await prefs(page).getByLabel("Esquema de cores").selectOption("dracula");
+    expect(await bgOf(page, '[data-testid="scheme-preview"]')).toBe("rgb(40, 42, 54)");
+    await expect.poll(() => bgOf(page, ".terminal")).toBe("rgb(40, 42, 54)");
+    await expect.poll(async () => (await disk(page)).settings?.terminal_scheme).toBe("dracula");
+    await prefs(page).getByLabel("Esquema de cores").selectOption("auto");
+    await expect.poll(() => bgOf(page, ".terminal")).toBe("rgb(10, 15, 28)");
+  });
+
+  await scenario("'Automático' acompanha o tema, e um esquema escolhido vence o tema (U5)", async (page) => {
+    await page.getByRole("button", { name: "Alternar tema" }).click(); // claro
+    await openSession(page, "web-01");
+    expect(await bgOf(page, ".terminal")).toBe("rgb(251, 252, 254)"); // SSH Remote claro
+    await openPrefs(page);
+    await prefs(page).getByLabel("Esquema de cores").selectOption("nord");
+    await expect.poll(() => bgOf(page, ".terminal")).toBe("rgb(46, 52, 64)");
+    expect(await themeOf(page)).toBe("light"); // a interface continua clara
+  });
+
+  await scenario("tamanho da fonte do terminal: vale ao vivo, fica nos limites e persiste (U5)", async (page) => {
+    await openSession(page, "web-01");
+    const size = () => page.locator(".xterm-rows").last().evaluate((e) => getComputedStyle(e).fontSize);
+    expect(await size()).toBe("13px");
+    await openPrefs(page);
+    const field = prefs(page).getByLabel("Tamanho da fonte");
+    await field.fill("18");
+    await expect.poll(size).toBe("18px");
+    await field.fill("99"); // fora do limite: ignorado
+    await page.waitForTimeout(200);
+    expect(await size()).toBe("18px");
+    await expect.poll(async () => (await disk(page)).settings?.terminal_font_size).toBe(18);
+    await page.keyboard.press("Escape");
+    // A sessão nova já nasce com o tamanho escolhido.
+    await openSession(page, "web-02");
+    await expect.poll(size).toBe("18px");
+  });
+
+  await scenario("Preferências reativa o aviso de fechar sessão (U9)", async (page) => {
+    await openSession(page, "web-01");
+    await openPrefs(page);
+    await prefs(page).getByLabel("Perguntar antes de fechar uma sessão ativa").uncheck();
+    await expect.poll(async () => (await disk(page)).settings?.confirm_close_session).toBe(false);
+    await page.keyboard.press("Escape");
+    await tabs(page, "web-01").first().getByRole("button", { name: /^Fechar/ }).click();
+    await expect(tabs(page, "web-01")).toHaveCount(0); // sem aviso
+
+    await openSession(page, "web-01");
+    await openPrefs(page);
+    await prefs(page).getByLabel("Perguntar antes de fechar uma sessão ativa").check();
+    await page.keyboard.press("Escape");
+    await tabs(page, "web-01").first().getByRole("button", { name: /^Fechar/ }).click();
+    await expect(page.getByRole("alertdialog").getByRole("heading", { name: "Fechar a sessão?" })).toBeVisible();
+  });
+
+  await scenario("abas, menus e caixas continuam legíveis no tema claro (U13)", async (page) => {
+    await page.getByRole("button", { name: "Alternar tema" }).click();
+    await openSession(page, "web-01");
+    const colors = await page.evaluate(() => {
+      const tab = getComputedStyle(document.querySelector(".dv-tab.dv-active-tab")!);
+      const name = getComputedStyle(document.querySelector(".row .name")!);
+      return { tab: tab.color, tabBg: tab.backgroundColor, tree: name.color };
+    });
+    expect(colors.tab).not.toBe(colors.tabBg);
+    expect(colors.tree).toBe("rgb(26, 34, 51)"); // --fg claro
+    await treeRow(page, "web-01").click({ button: "right" });
+    expect(await bgOf(page, ".ctx-menu")).toBe("rgb(255, 255, 255)");
+    await page.keyboard.press("Escape");
   });
 } finally {
   await browser.close();
