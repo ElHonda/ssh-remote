@@ -117,8 +117,16 @@ export interface ImportPreview {
   needs_vault: boolean;
 }
 
+export type ThemePref = "dark" | "light" | "system";
+
 /** Preferências do usuário (espelha `store::Settings` no backend). */
 export interface Settings {
   /** Pergunta antes de fechar uma aba com sessão conectada. */
   confirm_close_session: boolean;
+  /** Tema da interface; "system" segue o do sistema operacional. */
+  theme: ThemePref;
+  /** Id do esquema de cores do terminal, ou "auto" (o padrão do tema atual). */
+  terminal_scheme: string;
+  /** Tamanho da fonte do terminal, em pontos. */
+  terminal_font_size: number;
 }

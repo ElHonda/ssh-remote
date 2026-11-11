@@ -13,9 +13,10 @@ import importar from "./11-importar";
 import seguranca from "./12-seguranca";
 import duvidas from "./13-duvidas";
 import ajuda from "./14-ajuda";
+import preferencias from "./15-preferencias";
 
 /** Ordem do manual. Para incluir um capítulo novo, crie o arquivo e acrescente-o aqui. */
 export const chapters: Chapter[] = [
   visaoGeral, cofre, criarConexoes, conexaoRapida, pastas, sessoes, reconexao,
-  reabrir, heranca, jumpHost, importar, seguranca, duvidas, ajuda,
+  reabrir, heranca, jumpHost, importar, seguranca, duvidas, ajuda, preferencias,
 ];
