@@ -14,6 +14,12 @@ import { ConnectionsContext } from "./lib/connections-context";
 import { DockActionsContext, type DockActions } from "./lib/dock-actions-context";
 import { treeDragId } from "./lib/tree-drag";
 import { GroupActions } from "./components/GroupActions";
+import { SessionTab } from "./components/SessionTab";
+import { ContextMenu, type MenuItem } from "./components/ContextMenu";
+import { ConfirmCloseDialog } from "./components/ConfirmCloseDialog";
+import { RenameTabDialog } from "./components/RenameTabDialog";
+import { normalizeCustomTitle, shouldConfirmClose, tabTitle } from "./lib/tabs";
+import { sessionPhase } from "./lib/session-registry";
 import { findConnection, findNode } from "./lib/tree";
 import { ConnectionTree } from "./components/ConnectionTree";
 import { TerminalPane } from "./components/TerminalPane";
@@ -29,7 +35,7 @@ import { AboutDialog } from "./components/AboutDialog";
 import { HelpContext, type HelpTarget } from "./lib/help-context";
 import { manual } from "./help/manualData";
 import { plural } from "./lib/format";
-import type { Connection, Effective, ImportPreview, MergeMode, Node } from "./types";
+import type { Connection, Effective, ImportPreview, MergeMode, Node, Settings } from "./types";
 
 function Watermark(_: IWatermarkPanelProps) {
   return (
@@ -78,6 +84,8 @@ type Modal =
   | { kind: "importPreview"; path: string; master: string | undefined; preview: ImportPreview; mode: MergeMode; busy: boolean }
   | { kind: "passphrase"; path: string; resolve: (v: string | null) => void }
   | { kind: "about" }
+  | { kind: "confirmClose"; panelId: string }
+  | { kind: "renameTab"; panelId: string }
   | { kind: "edit"; target: DialogTarget };
 
 export default function App() {
@@ -97,6 +105,10 @@ export default function App() {
     openAbout: () => setModal({ kind: "about" }),
   }), []);
   const dock = useRef<DockviewApi | null>(null);
+  const [settings, setSettings] = useState<Settings>({ confirm_close_session: true });
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
+  const [tabMenu, setTabMenu] = useState<{ panelId: string; x: number; y: number } | null>(null);
   const autosave = useRef(
     new Autosave<unknown>({ save: (l) => api.saveWorkspace(l), onError: (e) => console.error("autosave do layout falhou", e) }),
   );
@@ -127,6 +139,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    void api.getSettings().then(setSettings).catch(() => undefined); // sem arquivo: ficam os padrões
     void api.listConnections().then(setNodes);
     void refreshEffective();
     void ensureVault();
@@ -198,12 +211,51 @@ export default function App() {
     }
   }, [ensureVault, openConnection]);
 
+  const closeTab = useCallback((panelId: string) => {
+    const panel = dock.current?.getPanel(panelId);
+    if (!panel) return;
+    if (shouldConfirmClose(sessionPhase(panelId), settingsRef.current)) setModal({ kind: "confirmClose", panelId });
+    else panel.api.close();
+  }, []);
+
   const dockActions = useMemo<DockActions>(() => ({
     duplicateSession: (connId, groupId) => {
       const c = lookup(connId);
       if (c) void openNode(c, { referenceGroup: groupId, direction: "within" });
     },
-  }), [lookup, openNode]);
+    closeTab,
+    openTabMenu: (panelId, x, y) => setTabMenu({ panelId, x, y }),
+  }), [lookup, openNode, closeTab]);
+
+  const tabMenuItems = (panelId: string): MenuItem[] => {
+    const panel = dock.current?.getPanel(panelId);
+    const connId = (panel?.params as { connId?: string } | undefined)?.connId;
+    return [
+      { label: "Renomear", onSelect: () => setModal({ kind: "renameTab", panelId }) },
+      { label: "Duplicar", disabled: !panel || !connId, onSelect: () => { if (panel && connId) dockActions.duplicateSession(connId, panel.group.id); } },
+      { label: "Fechar", danger: true, onSelect: () => closeTab(panelId) },
+    ];
+  };
+
+  const renameTab = (panelId: string, input: string) => {
+    const panel = dock.current?.getPanel(panelId);
+    setModal(null);
+    if (!panel) return;
+    const params = panel.params as { connId?: string; host?: string } | undefined;
+    const custom = normalizeCustomTitle(input);
+    panel.api.updateParameters({ customTitle: custom });
+    panel.api.setTitle(tabTitle(lookup(params?.connId ?? "")?.name ?? params?.host ?? panel.title ?? "", custom));
+  };
+
+  const confirmClose = (panelId: string, neverAskAgain: boolean) => {
+    setModal(null);
+    if (neverAskAgain) {
+      const next = { ...settingsRef.current, confirm_close_session: false };
+      setSettings(next);
+      void api.saveSettings(next).catch(() => setStatus("Não foi possível salvar a preferência", "error"));
+    }
+    dock.current?.getPanel(panelId)?.api.close();
+  };
 
   const onDockDrop = (e: DockviewDidDropEvent) => {
     const id = treeDragId(e.nativeEvent);
@@ -410,7 +462,7 @@ export default function App() {
     for (const p of d.panels) {
       const c = lookup((p.params as { connId?: string } | undefined)?.connId ?? "");
       if (!c) continue;
-      p.api.setTitle(c.name);
+      p.api.setTitle(tabTitle(c.name, (p.params as { customTitle?: string | null } | undefined)?.customTitle));
       p.api.updateParameters({ connId: c.id, host: c.host, port: c.port });
     }
     setRestore(null);
@@ -446,6 +498,17 @@ export default function App() {
       autosave.current.enable();
     }
   };
+
+  // O menu nativo do WebView (Recarregar, Inspecionar…) não serve ao app. Fica nos campos de texto e no
+  // terminal (copiar/colar) e, em desenvolvimento, em tudo (para inspecionar).
+  useEffect(() => {
+    if (import.meta.env.DEV) return;
+    const onMenu = (e: MouseEvent) => {
+      if (!(e.target as Element | null)?.closest?.("input, textarea, select, [contenteditable=true], .xterm")) e.preventDefault();
+    };
+    window.addEventListener("contextmenu", onMenu);
+    return () => window.removeEventListener("contextmenu", onMenu);
+  }, []);
 
   // F1 abre/fecha o manual. Em fase de captura, para chegar antes do terminal (o xterm trata F1 como tecla).
   useEffect(() => {
@@ -577,6 +640,7 @@ export default function App() {
                 components={components}
                 watermarkComponent={Watermark}
                 rightHeaderActionsComponent={GroupActions}
+                defaultTabComponent={SessionTab}
                 onDidDrop={onDockDrop}
                 onReady={(e: DockviewReadyEvent) => void onDockReady(e)}
               />
@@ -586,6 +650,26 @@ export default function App() {
         {help && <HelpViewer manual={manual} appVersion={__APP_VERSION__} initial={help} onClose={() => setHelp(null)} />}
       </main>
 
+      {tabMenu && <ContextMenu x={tabMenu.x} y={tabMenu.y} items={tabMenuItems(tabMenu.panelId)} onClose={() => setTabMenu(null)} />}
+      {modal?.kind === "confirmClose" && (
+        <ConfirmCloseDialog
+          title={dock.current?.getPanel(modal.panelId)?.title ?? ""}
+          onConfirm={(never) => confirmClose(modal.panelId, never)}
+          onCancel={() => setModal(null)}
+        />
+      )}
+      {modal?.kind === "renameTab" && (() => {
+        const panel = dock.current?.getPanel(modal.panelId);
+        const params = panel?.params as { connId?: string; host?: string } | undefined;
+        return (
+          <RenameTabDialog
+            current={panel?.title ?? ""}
+            connectionName={lookup(params?.connId ?? "")?.name ?? params?.host ?? ""}
+            onSubmit={(v) => renameTab(modal.panelId, v)}
+            onCancel={() => setModal(null)}
+          />
+        );
+      })()}
       {modal?.kind === "about" && <AboutDialog appVersion={__APP_VERSION__} manual={manual} onClose={() => setModal(null)} />}
       {modal?.kind === "unlock" && (
         <PasswordModal

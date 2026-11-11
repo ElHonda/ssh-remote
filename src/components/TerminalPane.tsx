@@ -8,6 +8,8 @@ import { ask } from "@tauri-apps/plugin-dialog";
 import { sessionApi } from "../lib/api";
 import { SessionController, type SessionState } from "../lib/session";
 import { useConnectionLookup } from "../lib/connections-context";
+import { useDockActions } from "../lib/dock-actions-context";
+import { registerSession } from "../lib/session-registry";
 import { PasswordModal } from "./PasswordModal";
 import { SessionBar } from "./SessionBar";
 
@@ -22,9 +24,13 @@ export function TerminalPane({ params, api: panel }: IDockviewPanelProps<Termina
   const controller = useRef<SessionController | null>(null);
   const [state, setState] = useState<SessionState>({ phase: "connecting", attempt: 0 });
   const [passphraseAsk, setPassphraseAsk] = useState<{ path: string; resolve: (v: string | null) => void } | null>(null);
+  const { closeTab } = useDockActions();
   const lookup = useConnectionLookup();
   const lookupRef = useRef(lookup);
   lookupRef.current = lookup;
+
+  // A aba consulta a fase da sessão para decidir se pede confirmação ao fechar.
+  useEffect(() => registerSession(panel.id, () => controller.current?.phase ?? "connecting"), [panel.id]);
 
   useEffect(() => {
     const el = ref.current!;
@@ -76,7 +82,7 @@ export function TerminalPane({ params, api: panel }: IDockviewPanelProps<Termina
         state={state}
         onReconnect={() => controller.current?.reconnect()}
         onCancelRetry={() => controller.current?.cancelRetry()}
-        onClosePanel={() => panel.close()}
+        onClosePanel={() => closeTab(panel.id)}
       />
       {passphraseAsk && (
         <PasswordModal
