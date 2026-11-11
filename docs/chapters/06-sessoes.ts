@@ -152,7 +152,7 @@ const chapter: Chapter = {
         { target: page4.getByLabel("Não perguntar novamente"), at: "tl", label: "**Não perguntar novamente**: fecha as próximas direto." },
         { target: page4.getByRole("button", { name: "Fechar sessão" }), at: "tl", label: "Confirma e encerra a sessão." },
       ],
-      notes: [{ kind: "atencao", text: "Depois de marcar a opção, o aviso só volta a aparecer se você apagar o arquivo de preferências (`settings.json`, na pasta de dados do aplicativo). Uma tela de ajustes para isso ainda não existe." }],
+      notes: [{ kind: "dica", text: "Marcou a opção e quer o aviso de volta? Abra **Preferências** e ligue **Perguntar antes de fechar uma sessão ativa** (veja *Tema, cores do terminal e preferências*)." }],
     });
   },
 };

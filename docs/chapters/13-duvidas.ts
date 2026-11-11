@@ -27,6 +27,8 @@ const chapter: Chapter = {
 | Ver as ações de uma conexão ou pasta | **Botão direito** no item |
 | Marcar uma conexão ou pasta com uma cor | **Botão direito** > **Cor** (ou o campo **Cor** em **Editar**) |
 | Mais um terminal no mesmo servidor | **Duplicar sessão** no canto do painel, ou **Duplicar** na conexão |
+| Alternar entre tema claro e escuro | Botão do **sol/lua** na barra de ferramentas (ou **Preferências** > **Tema** > **Sistema**) |
+| Mudar as cores ou a fonte do terminal | **Preferências** (a engrenagem) |
 | Renomear, duplicar ou fechar uma aba | **Botão direito** na aba |
 | Fechar uma aba rapidamente | **Botão do meio** do mouse no título da aba |
 | Soltar um painel sobre a tela | **Destacar como painel flutuante** no canto do painel |
