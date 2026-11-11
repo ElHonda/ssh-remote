@@ -16,3 +16,4 @@ mise.local.toml
 Thumbs.db
 *.bak
 *.mutbak
+/e2e-falha-*.png
