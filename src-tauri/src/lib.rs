@@ -18,6 +18,8 @@ pub fn run() {
             commands::set_secret,
             commands::has_secret,
             commands::copy_secret,
+            commands::get_settings,
+            commands::save_settings,
             commands::list_connections,
             commands::save_connections,
             commands::import_preview,

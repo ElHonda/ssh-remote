@@ -228,6 +228,8 @@
       if (eff.auth.value.method === "password" && !mem.unlocked) throw typed("vault_locked");
       if (b.authFail) throw typed("auth_failed");
     },
+    get_settings: () => ({ confirm_close_session: true, ...(clone(disk.settings) ?? {}) }),
+    save_settings: ({ settings }) => { disk.settings = clone(settings); save(); },
     save_workspace: ({ layout }) => { disk.workspace = clone(layout); save(); },
     load_workspace: () => clone(disk.workspace) ?? null,
     session_open: openSession,
