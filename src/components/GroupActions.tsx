@@ -1,0 +1,40 @@
+import { useEffect, useState } from "react";
+import type { IDockviewHeaderActionsProps } from "dockview";
+import { Icon } from "./Icon";
+import { useDockActions } from "../lib/dock-actions-context";
+
+/** Botões no canto do cabeçalho de cada grupo de abas: duplicar a sessão e flutuar/encaixar o grupo. */
+export function GroupActions({ api, containerApi, group, activePanel }: IDockviewHeaderActionsProps) {
+  const { duplicateSession } = useDockActions();
+  const [floating, setFloating] = useState(api.location.type === "floating");
+  useEffect(() => {
+    setFloating(api.location.type === "floating");
+    const d = api.onDidLocationChange((e) => setFloating(e.location.type === "floating"));
+    return () => d.dispose();
+  }, [api]);
+
+  const connId = (activePanel?.params as { connId?: string } | undefined)?.connId;
+
+  const toggleFloat = () => {
+    if (floating) {
+      // Volta para a grade: ao lado do primeiro grupo encaixado (ou sozinho, se não houver nenhum).
+      const target = containerApi.groups.find((g) => g.api.location.type === "grid" && g.id !== group.id);
+      group.api.moveTo(target ? { group: target, position: "right" } : {});
+    } else {
+      containerApi.addFloatingGroup(group, { width: 640, height: 400 });
+    }
+  };
+
+  return (
+    <div className="group-actions">
+      {connId && (
+        <button type="button" title="Duplicar sessão (nova aba no mesmo host)" onClick={() => duplicateSession(connId, group.id)}>
+          <Icon name="copy" size={14} />
+        </button>
+      )}
+      <button type="button" title={floating ? "Encaixar na grade" : "Destacar como painel flutuante"} onClick={toggleFloat}>
+        <Icon name={floating ? "dock" : "float"} size={14} />
+      </button>
+    </div>
+  );
+}

@@ -1,14 +1,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { DockviewReact, type DockviewApi, type DockviewReadyEvent, type IWatermarkPanelProps } from "dockview";
+import {
+  DockviewReact, type DockviewApi, type DockviewDidDropEvent, type DockviewDndOverlayEvent, type DockviewReadyEvent,
+  type IWatermarkPanelProps,
+} from "dockview";
 import "dockview/dist/styles/dockview.css";
 import { ask, open as openFile } from "@tauri-apps/plugin-dialog";
 import { api, asCmdError } from "./lib/api";
-import { addNode, connectionsIn, defaultParent, deleteNode, foldersIn, listFolders, moveNode, parentOf, updateNode } from "./lib/tree";
+import { addNode, cloneNode, connectionsIn, defaultParent, deleteNode, foldersIn, insertAfter, listFolders, moveNode, parentOf, updateNode } from "./lib/tree";
 import { looksLikeQuickConnect, parseQuickConnect } from "./lib/quick";
 import { Autosave } from "./lib/autosave";
 import { orphanPanels, sessionCount } from "./lib/layout";
 import { ConnectionsContext } from "./lib/connections-context";
-import { findConnection } from "./lib/tree";
+import { DockActionsContext, type DockActions } from "./lib/dock-actions-context";
+import { treeDragId } from "./lib/tree-drag";
+import { GroupActions } from "./components/GroupActions";
+import { findConnection, findNode } from "./lib/tree";
 import { ConnectionTree } from "./components/ConnectionTree";
 import { TerminalPane } from "./components/TerminalPane";
 import { PasswordModal } from "./components/PasswordModal";
@@ -31,12 +37,29 @@ function Watermark(_: IWatermarkPanelProps) {
       <Icon name="terminal" size={40} />
       <h2>Nenhuma sessão aberta</h2>
       <p>Dê dois cliques numa conexão (ou numa pasta, para abrir todas) na barra lateral.</p>
-      <p className="tip">Arraste as abas para dividir a tela ou separar em painéis.</p>
+      <p className="tip">Arraste uma conexão da barra lateral para cá, ou as abas para dividir a tela ou destacá-las.</p>
     </div>
   );
 }
 
 const components = { terminal: TerminalPane };
+
+/** Onde um novo painel entra: ao lado/abaixo de um painel, ou relativo a um grupo (`within` = nova aba nele). */
+export type PanelPosition =
+  | { referencePanel: string; direction: "right" | "below" }
+  | { referenceGroup: string; direction: "left" | "right" | "above" | "below" | "within" };
+
+/** Arrastar uma conexão (ou pasta) da árvore sobre a área de painéis mostra onde ela entra. */
+const acceptTreeDrag = (e: DockviewDndOverlayEvent) => {
+  if (treeDragId(e.nativeEvent)) e.accept();
+};
+
+const DROP_DIRECTION = { left: "left", right: "right", top: "above", bottom: "below", center: "within" } as const;
+
+/** Posição de entrada para um drop do dockview (null = área vazia: entra como o primeiro painel). */
+export function positionFromDrop(e: Pick<DockviewDidDropEvent, "group" | "position">): PanelPosition | undefined {
+  return e.group ? { referenceGroup: e.group.id, direction: DROP_DIRECTION[e.position] } : undefined;
+}
 
 const listChildren = (nodes: Node[], folderId: string): number | undefined => {
   for (const n of nodes) {
@@ -130,7 +153,7 @@ export default function App() {
   };
 
   const openConnection = useCallback(
-    (c: Connection, position?: { referencePanel: string; direction: "right" | "below" }): string | undefined => {
+    (c: Connection, position?: PanelPosition): string | undefined => {
       const d = dock.current;
       if (!d) return;
       if (c.protocol === "ssh1") { setStatus(`${c.name}: SSH-1 não é suportado`, "error"); return; }
@@ -145,7 +168,7 @@ export default function App() {
     [],
   );
 
-  const openNode = useCallback(async (n: Node) => {
+  const openNode = useCallback(async (n: Node, at?: PanelPosition) => {
     const conns = connectionsIn(n);
     if (conns.some(needsVault) && !(await ensureVault())) {
       setStatus("Cofre bloqueado: conexões com senha não abrem", "error");
@@ -153,6 +176,7 @@ export default function App() {
     }
     // Várias conexões (pasta) entram numa grade ~quadrada em vez de uma fileira de colunas estreitas.
     // A 1ª linha é criada da esquerda p/ a direita; as demais dividem a própria coluna para baixo.
+    if (at && n.kind === "connection") { openConnection(n, at); return; }
     const cols = Math.ceil(Math.sqrt(conns.length));
     const rows = Math.ceil(conns.length / cols);
     const ids: (string | undefined)[] = [];
@@ -173,6 +197,20 @@ export default function App() {
       });
     }
   }, [ensureVault, openConnection]);
+
+  const dockActions = useMemo<DockActions>(() => ({
+    duplicateSession: (connId, groupId) => {
+      const c = lookup(connId);
+      if (c) void openNode(c, { referenceGroup: groupId, direction: "within" });
+    },
+  }), [lookup, openNode]);
+
+  const onDockDrop = (e: DockviewDidDropEvent) => {
+    const id = treeDragId(e.nativeEvent);
+    if (!id) return;
+    const n = findNode(nodesRef.current, id);
+    if (n) void openNode(n, positionFromDrop(e));
+  };
 
   const testNode = useCallback(async (n: Node) => {
     if (n.kind !== "connection") return;
@@ -234,6 +272,24 @@ export default function App() {
     await Promise.allSettled(ids.map((id) => api.setSecret(id, null)));
     setStatus(`"${n.name}" excluído`);
   }, [nodes, persist]);
+
+  /** Duplica a conexão (ou a pasta inteira) logo depois do original, copiando as senhas no cofre. */
+  const duplicateNode = useCallback(async (n: Node) => {
+    const { node, secrets } = cloneNode(n);
+    if (secrets.length > 0 && !(await ensureVault())) {
+      setStatus(`"${n.name}" não duplicado: desbloqueie o cofre para copiar a senha`, "error");
+      return;
+    }
+    const after = insertAfter(nodes, n.id, node);
+    persist(after === nodes ? [...nodes, node] : after);
+    const copied = await Promise.allSettled(secrets.map((s) => api.copySecret(s.from, s.to)));
+    const failed = copied.filter((r) => r.status === "rejected").length;
+    setStatus(
+      failed ? `"${node.name}" criado, mas ${plural(failed, "senha não foi copiada", "senhas não foram copiadas")}` : `"${node.name}" criado`,
+      failed ? "error" : "ok",
+    );
+    setSelectedId(node.id);
+  }, [nodes, persist, ensureVault]);
 
   const startNew = (kind: "connection" | "folder", prefill?: Partial<Connection>, connectAfter = false) => {
     const parentId = defaultParent(nodes, selectedId);
@@ -378,6 +434,7 @@ export default function App() {
 
   const onDockReady = async (e: DockviewReadyEvent) => {
     dock.current = e.api;
+    e.api.onUnhandledDragOverEvent(acceptTreeDrag);
     e.api.onDidLayoutChange(() => autosave.current.request(() => e.api.toJSON()));
     const saved = await api.loadWorkspace();
     const n = sessionCount(saved);
@@ -490,6 +547,7 @@ export default function App() {
               onOpen={(n) => void openNode(n)}
               onTest={(n) => void testNode(n)}
               onEdit={(n) => void editNode(n)}
+              onDuplicate={(n) => void duplicateNode(n)}
               onDelete={(n) => void deleteNodeAsk(n)}
             />
           )}
@@ -513,12 +571,16 @@ export default function App() {
         )}
         <div className="dock-body">
           <ConnectionsContext.Provider value={lookup}>
-            <DockviewReact
-              className="dockview-theme-dark dockview-theme-sshr"
-              components={components}
-              watermarkComponent={Watermark}
-              onReady={(e: DockviewReadyEvent) => void onDockReady(e)}
-            />
+            <DockActionsContext.Provider value={dockActions}>
+              <DockviewReact
+                className="dockview-theme-dark dockview-theme-sshr"
+                components={components}
+                watermarkComponent={Watermark}
+                rightHeaderActionsComponent={GroupActions}
+                onDidDrop={onDockDrop}
+                onReady={(e: DockviewReadyEvent) => void onDockReady(e)}
+              />
+            </DockActionsContext.Provider>
           </ConnectionsContext.Provider>
         </div>
         {help && <HelpViewer manual={manual} appVersion={__APP_VERSION__} initial={help} onClose={() => setHelp(null)} />}
