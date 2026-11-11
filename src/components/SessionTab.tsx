@@ -7,8 +7,9 @@ import { useDockActions } from "../lib/dock-actions-context";
  * Aba de sessão: título + ×. Botão do meio fecha, botão direito abre o menu (renomear, duplicar,
  * fechar) e o fechamento passa pela confirmação das sessões ativas.
  */
-export function SessionTab({ api }: IDockviewPanelHeaderProps) {
-  const { closeTab, openTabMenu } = useDockActions();
+export function SessionTab({ api, params }: IDockviewPanelHeaderProps) {
+  const { closeTab, openTabMenu, colorOf } = useDockActions();
+  const color = colorOf((params as { connId?: string } | undefined)?.connId ?? "");
   const [title, setTitle] = useState(api.title ?? "");
   useEffect(() => {
     setTitle(api.title ?? "");
@@ -30,6 +31,7 @@ export function SessionTab({ api }: IDockviewPanelHeaderProps) {
         openTabMenu(api.id, e.clientX, e.clientY);
       }}
     >
+      {color && <span className="tab-dot" aria-hidden="true" style={{ ["--tab-color" as string]: color }} />}
       <span className="dv-default-tab-content" title={title}>{title}</span>
       <div
         className="dv-default-tab-action" role="button" aria-label={`Fechar ${title}`} title="Fechar"

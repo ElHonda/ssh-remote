@@ -3,6 +3,7 @@ import { Tree, type NodeApi, type NodeRendererProps } from "react-arborist";
 import type { Effective, Node } from "../types";
 import { Icon } from "./Icon";
 import { endTreeDrag, startTreeDrag } from "../lib/tree-drag";
+import type { NodeColor } from "../lib/colors";
 
 type Item = { id: string; name: string; node: Node; children?: Item[] };
 
@@ -20,20 +21,24 @@ export interface RowActions {
   onEdit: (node: Node) => void;
   onDuplicate: (node: Node) => void;
   onDelete: (node: Node) => void;
+  /** Botão direito na linha (x, y = posição do ponteiro). */
+  onMenu: (node: Node, x: number, y: number) => void;
 }
 
-function makeRow(actions: RowActions, effective: Record<string, Effective>) {
+function makeRow(actions: RowActions, effective: Record<string, Effective>, colors: Record<string, NodeColor>) {
   return function Row({ node, style, dragHandle }: NodeRendererProps<Item>) {
     const n = node.data.node;
     const stop = (fn: (n: Node) => void) => (e: React.MouseEvent) => {
       e.stopPropagation();
       fn(n);
     };
+    const color = colors[n.id];
     return (
       <div
-        style={style}
+        style={color ? { ...style, ["--node-color" as string]: color.hex } : style}
         ref={dragHandle}
-        className={"row" + (node.isSelected ? " sel" : "")}
+        className={"row" + (node.isSelected ? " sel" : "") + (color ? " colored" : "") + (color?.inherited ? " inherited" : "")}
+        onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); actions.onMenu(n, e.clientX, e.clientY); }}
         onDoubleClick={() => actions.onOpen(n)}
         onDragStart={(e) => startTreeDrag(e, n.id)}
         onDragEnd={endTreeDrag}
@@ -65,6 +70,8 @@ interface Props extends RowActions {
   search: string;
   /** Valores efetivos (com herança) para o tooltip; vazio até o backend responder. */
   effective: Record<string, Effective>;
+  /** Cor exibida por nó (própria ou herdada da pasta). */
+  colors: Record<string, NodeColor>;
   onSelect: (id: string | null) => void;
   onMove: (id: string, parentId: string | null, index: number) => void;
 }
@@ -73,8 +80,8 @@ const matches = (node: NodeApi<Item>, term: string) =>
   node.data.name.toLowerCase().includes(term.toLowerCase()) ||
   (node.data.node.kind === "connection" && node.data.node.host.toLowerCase().includes(term.toLowerCase()));
 
-export function ConnectionTree({ nodes, height, search, effective, onSelect, onMove, onOpen, onTest, onEdit, onDuplicate, onDelete }: Props) {
-  const Row = useMemo(() => makeRow({ onOpen, onTest, onEdit, onDuplicate, onDelete }, effective), [onOpen, onTest, onEdit, onDuplicate, onDelete, effective]);
+export function ConnectionTree({ nodes, height, search, effective, colors, onSelect, onMove, onOpen, onTest, onEdit, onDuplicate, onDelete, onMenu }: Props) {
+  const Row = useMemo(() => makeRow({ onOpen, onTest, onEdit, onDuplicate, onDelete, onMenu }, effective, colors), [onOpen, onTest, onEdit, onDuplicate, onDelete, onMenu, effective, colors]);
   return (
     <Tree<Item>
       data={toItems(nodes)}

@@ -20,6 +20,7 @@ import { ConfirmCloseDialog } from "./components/ConfirmCloseDialog";
 import { RenameTabDialog } from "./components/RenameTabDialog";
 import { normalizeCustomTitle, shouldConfirmClose, tabTitle } from "./lib/tabs";
 import { sessionPhase } from "./lib/session-registry";
+import { displayColors } from "./lib/colors";
 import { findConnection, findNode } from "./lib/tree";
 import { ConnectionTree } from "./components/ConnectionTree";
 import { TerminalPane } from "./components/TerminalPane";
@@ -109,11 +110,13 @@ export default function App() {
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
   const [tabMenu, setTabMenu] = useState<{ panelId: string; x: number; y: number } | null>(null);
+  const [nodeMenu, setNodeMenu] = useState<{ nodeId: string; x: number; y: number } | null>(null);
   const autosave = useRef(
     new Autosave<unknown>({ save: (l) => api.saveWorkspace(l), onError: (e) => console.error("autosave do layout falhou", e) }),
   );
   const nodesRef = useRef<Node[]>([]);
   nodesRef.current = nodes;
+  const colors = useMemo(() => displayColors(nodes), [nodes]);
   const [effective, setEffective] = useState<Record<string, Effective>>({});
   const effectiveRef = useRef<Record<string, Effective>>({});
   effectiveRef.current = effective;
@@ -225,7 +228,8 @@ export default function App() {
     },
     closeTab,
     openTabMenu: (panelId, x, y) => setTabMenu({ panelId, x, y }),
-  }), [lookup, openNode, closeTab]);
+    colorOf: (connId) => colors[connId]?.hex,
+  }), [lookup, openNode, closeTab, colors]);
 
   const tabMenuItems = (panelId: string): MenuItem[] => {
     const panel = dock.current?.getPanel(panelId);
@@ -234,6 +238,33 @@ export default function App() {
       { label: "Renomear", onSelect: () => setModal({ kind: "renameTab", panelId }) },
       { label: "Duplicar", disabled: !panel || !connId, onSelect: () => { if (panel && connId) dockActions.duplicateSession(connId, panel.group.id); } },
       { label: "Fechar", danger: true, onSelect: () => closeTab(panelId) },
+    ];
+  };
+
+  const setColor = (n: Node, color: string | null) => persist(updateNode(nodes, { ...n, color }));
+
+  /** Menu de contexto de uma conexão ou pasta da árvore. */
+  const nodeMenuItems = (n: Node): MenuItem[] => {
+    const colorRow: MenuItem = { kind: "colors", value: n.color, onPick: (id) => setColor(n, id) };
+    const del: MenuItem = { label: "Excluir", danger: true, onSelect: () => void deleteNodeAsk(n) };
+    if (n.kind === "folder") {
+      return [
+        { label: "Abrir todas", disabled: connectionsIn(n).length === 0, onSelect: () => void openNode(n) },
+        { label: "Nova conexão aqui", onSelect: () => startNew("connection", undefined, false, n.id) },
+        { label: "Nova subpasta aqui", onSelect: () => startNew("folder", undefined, false, n.id) },
+        { label: "Duplicar", onSelect: () => void duplicateNode(n) },
+        { label: "Editar", onSelect: () => void editNode(n) },
+        colorRow,
+        del,
+      ];
+    }
+    return [
+      { label: "Conectar", onSelect: () => void openNode(n) },
+      { label: "Testar (só autentica)", onSelect: () => void testNode(n) },
+      { label: "Duplicar", onSelect: () => void duplicateNode(n) },
+      { label: "Editar", onSelect: () => void editNode(n) },
+      colorRow,
+      del,
     ];
   };
 
@@ -343,8 +374,8 @@ export default function App() {
     setSelectedId(node.id);
   }, [nodes, persist, ensureVault]);
 
-  const startNew = (kind: "connection" | "folder", prefill?: Partial<Connection>, connectAfter = false) => {
-    const parentId = defaultParent(nodes, selectedId);
+  const startNew = (kind: "connection" | "folder", prefill?: Partial<Connection>, connectAfter = false, inFolder?: string) => {
+    const parentId = inFolder ?? defaultParent(nodes, selectedId);
     const folders = listFolders(nodes);
     setModal({
       kind: "edit",
@@ -612,6 +643,8 @@ export default function App() {
               onEdit={(n) => void editNode(n)}
               onDuplicate={(n) => void duplicateNode(n)}
               onDelete={(n) => void deleteNodeAsk(n)}
+              colors={colors}
+              onMenu={(n, x, y) => setNodeMenu({ nodeId: n.id, x, y })}
             />
           )}
         </div>
@@ -650,6 +683,10 @@ export default function App() {
         {help && <HelpViewer manual={manual} appVersion={__APP_VERSION__} initial={help} onClose={() => setHelp(null)} />}
       </main>
 
+      {nodeMenu && (() => {
+        const n = findNode(nodes, nodeMenu.nodeId);
+        return n ? <ContextMenu x={nodeMenu.x} y={nodeMenu.y} items={nodeMenuItems(n)} onClose={() => setNodeMenu(null)} /> : null;
+      })()}
       {tabMenu && <ContextMenu x={tabMenu.x} y={tabMenu.y} items={tabMenuItems(tabMenu.panelId)} onClose={() => setTabMenu(null)} />}
       {modal?.kind === "confirmClose" && (
         <ConfirmCloseDialog

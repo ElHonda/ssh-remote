@@ -1,11 +1,23 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { ColorSwatches } from "./ColorSwatches";
 
-export interface MenuItem {
+export interface MenuAction {
   label: string;
   onSelect: () => void;
   danger?: boolean;
   disabled?: boolean;
 }
+
+/** Linha com a paleta de cores; escolher uma cor fecha o menu. */
+export interface MenuColors {
+  kind: "colors";
+  value: string | null | undefined;
+  onPick: (id: string | null) => void;
+}
+
+export type MenuItem = MenuAction | MenuColors;
+
+const isColors = (i: MenuItem): i is MenuColors => "kind" in i && i.kind === "colors";
 
 interface Props {
   x: number;
@@ -53,15 +65,22 @@ export function ContextMenu({ x, y, items, onClose }: Props) {
 
   return (
     <div ref={ref} className="ctx-menu" role="menu" style={pos} onContextMenu={(e) => e.preventDefault()}>
-      {items.map((it) => (
-        <button
-          key={it.label} role="menuitem" type="button" disabled={it.disabled}
-          className={it.danger ? "danger" : ""}
-          onClick={() => { onClose(); it.onSelect(); }}
-        >
-          {it.label}
-        </button>
-      ))}
+      {items.map((it, i) =>
+        isColors(it) ? (
+          <div key={`colors-${i}`} className="ctx-colors">
+            <span>Cor</span>
+            <ColorSwatches value={it.value} onPick={(id) => { onClose(); it.onPick(id); }} />
+          </div>
+        ) : (
+          <button
+            key={it.label} role="menuitem" type="button" disabled={it.disabled}
+            className={it.danger ? "danger" : ""}
+            onClick={() => { onClose(); it.onSelect(); }}
+          >
+            {it.label}
+          </button>
+        ),
+      )}
     </div>
   );
 }

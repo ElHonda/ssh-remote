@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { ColorSwatches } from "./ColorSwatches";
 import { open as openFile } from "@tauri-apps/plugin-dialog";
 import { NO_INHERIT, type AuthMethod, type Connection, type Folder, type FolderView, type Inherit } from "../types";
 import type { FolderOption } from "../lib/tree";
@@ -88,6 +89,7 @@ function FolderForm({ target, onSave, onCancel, connections }: Props & { target:
   const [name, setName] = useState(target.value.name);
   const [parentId, setParentId] = useState(target.parentId);
   const [f, setF] = useState<DefaultsForm>(() => formFromDefaults(target.value.defaults));
+  const [color, setColor] = useState<string | null>(target.value.color ?? null);
   const [error, setError] = useState<string | null>(null);
   const help = useHelp();
   const set = <K extends keyof DefaultsForm>(k: K, v: DefaultsForm[K]) => setF((p) => ({ ...p, [k]: v }));
@@ -97,7 +99,7 @@ function FolderForm({ target, onSave, onCancel, connections }: Props & { target:
     const err = validateDefaultsForm(f);
     if (err) return setError(err);
     onSave({
-      node: { ...target.value, name: name.trim(), defaults: defaultsFromForm(f, target.value.id, target.hasSecret) },
+      node: { ...target.value, name: name.trim(), color, defaults: defaultsFromForm(f, target.value.id, target.hasSecret) },
       password: folderPasswordAction(f),
       parentId,
       connectAfter: false,
@@ -110,6 +112,10 @@ function FolderForm({ target, onSave, onCancel, connections }: Props & { target:
         <h3>{target.isNew ? "Nova pasta" : "Editar pasta"}</h3>
         <label>Nome<input autoFocus value={name} onChange={(e) => setName(e.target.value)} /></label>
         <FolderSelect value={parentId} folders={target.folders} onChange={setParentId} />
+        <div className="fld-color">
+          <span className="lbl">Cor (as conexões de dentro sem cor própria a herdam)</span>
+          <ColorSwatches value={color} onPick={setColor} />
+        </div>
 
         <div className="defaults-box">
           <h4>Padrões da pasta</h4>
@@ -237,6 +243,10 @@ function ConnectionForm({ target, onSave, onCancel, connections }: Props & { tar
           </label>
         </div>
         <label>Host<input value={c.host} onChange={(e) => set("host", e.target.value)} placeholder="10.0.0.1" /></label>
+        <div className="fld-color">
+          <span className="lbl">Cor (sem cor própria, usa a da pasta)</span>
+          <ColorSwatches value={c.color} onPick={(id) => set("color", id)} />
+        </div>
 
         <div className="grid-eq">
           <div className="fld">
