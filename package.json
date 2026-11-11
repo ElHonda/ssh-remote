@@ -8,6 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "test": "vitest run",
     "docs": "bash scripts/docs.sh",
+    "test:e2e": "vite build && tsx e2e/dock-tree.ts",
     "tauri": "tauri",
     "icons": "tsx scripts/make-icons.ts",
     "version:set": "tsx scripts/set-version.ts"

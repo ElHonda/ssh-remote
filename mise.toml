@@ -56,6 +56,14 @@ description = "Testes do frontend (vitest)"
 depends = ["install"]
 run = "npm test"
 
+[tasks."test:e2e"]
+description = "E2E no navegador (arrastar/soltar, painéis flutuantes, duplicar) com o backend simulado; faz o build antes"
+depends = ["install"]
+run = [
+  "npx vite build",
+  "npx tsx e2e/dock-tree.ts",
+]
+
 [tasks."test:ssh"]
 description = "Integração SSH contra um sshd local descartável (nunca contra hosts reais)"
 depends = ["doctor"]

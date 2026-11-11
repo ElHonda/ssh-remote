@@ -1,0 +1,146 @@
+/**
+ * E2E no navegador (Chromium + backend simulado do manual) para o que depende de arrastar e soltar:
+ * mover na árvore, soltar uma conexão na área de painéis, painéis flutuantes e duplicação.
+ * Uso: `mise run test:e2e` (faz o build antes). Não toca em nenhum host real.
+ */
+import { resolve } from "node:path";
+import { readFileSync } from "node:fs";
+import { chromium, type Page } from "playwright";
+import { expect } from "@playwright/test";
+import { serveDist } from "../docs/lib/server";
+import { LAB_ROOTS, LAB_SECRETS, VAULT_PASSWORD } from "../docs/lib/seeds";
+import { ready, treeRow, openSession } from "../docs/lib/actions";
+
+const MOCK_JS = readFileSync(resolve(import.meta.dirname, "..", "docs", "mock", "tauri-mock.js"), "utf8");
+const server = await serveDist(resolve(import.meta.dirname, "..", "dist"));
+const browser = await chromium.launch();
+
+type N = { id: string; name: string; kind: string; children?: N[]; secret_ref?: string | null };
+const disk = (page: Page) =>
+  page.evaluate(() => JSON.parse(sessionStorage.getItem("__mock_state__") ?? "{}") as { roots: N[]; secrets: Record<string, string> });
+const find = (ns: N[], f: (n: N) => boolean): N | undefined => {
+  for (const n of ns) { if (f(n)) return n; const r = n.children && find(n.children, f); if (r) return r; }
+};
+
+async function open(): Promise<Page> {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: "pt-BR" });
+  const page = await ctx.newPage();
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  (page as Page & { __errors: string[] }).__errors = errors;
+  await page.addInitScript(`window.__MOCK_SEED__ = ${JSON.stringify({ roots: LAB_ROOTS, secrets: LAB_SECRETS, vaultExists: true, vaultPassword: VAULT_PASSWORD })};`);
+  await page.addInitScript({ content: MOCK_JS });
+  await page.goto(server.url);
+  await page.waitForSelector(".sidebar");
+  await ready(page);
+  return page;
+}
+
+const tabs = (page: Page, name: string) => page.locator(".dv-tab", { hasText: name });
+const results: string[] = [];
+async function scenario(name: string, fn: (page: Page) => Promise<void>) {
+  const page = await open();
+  try {
+    await fn(page);
+    const errs = (page as Page & { __errors: string[] }).__errors;
+    expect(errs, "erros de JavaScript").toEqual([]);
+    results.push(`✓ ${name}`);
+  } catch (e) {
+    await page.screenshot({ path: `e2e-falha-${results.length}.png` }).catch(() => undefined);
+    results.push(`✗ ${name}\n    ${(e as Error).message.split("\n").slice(0, 6).join("\n    ")}`);
+    process.exitCode = 1;
+  } finally {
+    await page.context().close();
+  }
+}
+
+try {
+  await scenario("arrastar uma conexão da raiz para dentro de uma pasta (U6)", async (page) => {
+    await treeRow(page, "bastiao").dragTo(treeRow(page, "Homologação"));
+    await expect.poll(async () => {
+      const { roots } = await disk(page);
+      const hml = find(roots, (n) => n.id === "hml");
+      return hml?.children?.some((c) => c.id === "bastiao");
+    }, { message: "bastiao deveria estar dentro de Homologação" }).toBe(true);
+    expect((await disk(page)).roots.some((n) => n.id === "bastiao")).toBe(false);
+  });
+
+  await scenario("soltar uma conexão da árvore na área vazia abre a sessão (U3)", async (page) => {
+    await treeRow(page, "web-01").dragTo(page.locator(".dock-body"));
+    await expect(tabs(page, "web-01")).toHaveCount(1);
+    await expect(page.locator(".xterm-rows").last()).toContainText(":~$");
+  });
+
+  await scenario("soltar na borda direita de um painel divide a tela (U3)", async (page) => {
+    await openSession(page, "web-01");
+    const box = (await page.locator(".dv-groupview").first().boundingBox())!;
+    await treeRow(page, "web-02").dragTo(page.locator(".dv-groupview").first(), { targetPosition: { x: box.width - 20, y: box.height / 2 } });
+    await expect(tabs(page, "web-02")).toHaveCount(1);
+    await expect(page.locator(".dv-groupview")).toHaveCount(2);
+  });
+
+  await scenario("soltar no centro de um painel vira nova aba do mesmo grupo (U3)", async (page) => {
+    await openSession(page, "web-01");
+    const box = (await page.locator(".dv-groupview").first().boundingBox())!;
+    await treeRow(page, "web-02").dragTo(page.locator(".dv-groupview").first(), { targetPosition: { x: box.width / 2, y: box.height / 2 } });
+    await expect(tabs(page, "web-02")).toHaveCount(1);
+    await expect(page.locator(".dv-groupview")).toHaveCount(1);
+  });
+
+  await scenario("duplicar a sessão abre outra aba do mesmo host (U2)", async (page) => {
+    await openSession(page, "web-01");
+    await page.getByTitle("Duplicar sessão (nova aba no mesmo host)").click();
+    await expect(tabs(page, "web-01")).toHaveCount(2);
+    await expect(page.locator(".dv-groupview")).toHaveCount(1);
+  });
+
+  await scenario("destacar como painel flutuante e encaixar de volta (U1)", async (page) => {
+    await openSession(page, "web-01");
+    await page.getByTitle("Destacar como painel flutuante").click();
+    await expect(page.locator(".dv-resize-container")).toHaveCount(1);
+    await expect(page.getByTitle("Encaixar na grade")).toBeVisible();
+    await page.getByTitle("Encaixar na grade").click();
+    await expect(page.locator(".dv-resize-container")).toHaveCount(0);
+    await expect(tabs(page, "web-01")).toHaveCount(1);
+  });
+
+  await scenario("o painel flutuante volta flutuando depois de reiniciar o app (U1)", async (page) => {
+    await openSession(page, "web-01");
+    await page.getByTitle("Destacar como painel flutuante").click();
+    await expect(page.locator(".dv-resize-container")).toHaveCount(1);
+    await page.waitForTimeout(1500); // o autosave do layout tem debounce
+    await page.reload();
+    await ready(page);
+    await page.getByRole("button", { name: "Reabrir" }).click();
+    await expect(tabs(page, "web-01")).toHaveCount(1);
+    await expect(page.locator(".dv-resize-container")).toHaveCount(1);
+  });
+
+  await scenario("duplicar uma conexão copia também a senha do cofre (U2)", async (page) => {
+    await treeRow(page, "db-01").hover();
+    await treeRow(page, "db-01").getByTitle("Duplicar").click();
+    await expect(treeRow(page, "db-01 (cópia)")).toBeVisible();
+    const { roots, secrets } = await disk(page);
+    const clone = find(roots, (n) => n.name === "db-01 (cópia)")!;
+    expect(clone.id).not.toBe("db-01");
+    expect(clone.secret_ref).toBe(clone.id);
+    expect(secrets[clone.id]).toBe(secrets["db-01"]);
+    // A cópia conecta sozinha (usa a senha copiada) e coexiste com o original.
+    await openSession(page, "db-01 (cópia)");
+    await openSession(page, "db-01");
+    await expect(page.locator(".dv-tab", { hasText: /^db-01/ })).toHaveCount(2);
+  });
+
+  await scenario("duplicar uma pasta copia as conexões de dentro", async (page) => {
+    await treeRow(page, "Produção").hover();
+    await treeRow(page, "Produção").getByTitle("Duplicar").click();
+    await expect(treeRow(page, "Produção (cópia)")).toBeVisible();
+    const { roots } = await disk(page);
+    const clone = find(roots, (n) => n.name === "Produção (cópia)")!;
+    expect(clone.children?.map((c) => c.name)).toEqual(["web-01", "web-02", "db-01"]);
+  });
+} finally {
+  await browser.close();
+  await server.close();
+}
+console.log(results.join("\n"));
