@@ -193,6 +193,13 @@
       if (password) disk.secrets[id] = password; else delete disk.secrets[id];
       save();
     },
+    copy_secret: ({ from, to }) => {
+      if (!mem.unlocked) throw typed("vault_locked");
+      if (!(from in disk.secrets)) return false;
+      disk.secrets[to] = disk.secrets[from];
+      save();
+      return true;
+    },
     has_secret: ({ id }) => mem.unlocked && id in disk.secrets,
     list_connections: () => clone(disk.roots),
     save_connections: ({ roots }) => { disk.roots = clone(roots); save(); },

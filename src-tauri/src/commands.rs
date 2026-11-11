@@ -149,6 +149,14 @@ pub fn set_secret(
     }
 }
 
+/// Copia a senha guardada sob `from` para `to` (duplicar conexão/pasta). `false` = não havia senha.
+#[tauri::command]
+pub fn copy_secret(state: State<'_, AppState>, from: String, to: String) -> Result<bool, CmdError> {
+    let mut guard = state.vault.lock().unwrap();
+    let vault = guard.as_mut().ok_or(CmdError::VaultLocked)?;
+    vault.copy(&from, &to).map_err(msg)
+}
+
 #[tauri::command]
 pub fn has_secret(state: State<'_, AppState>, id: String) -> bool {
     state

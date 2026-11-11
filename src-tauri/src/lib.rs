@@ -17,6 +17,7 @@ pub fn run() {
             commands::vault_unlock,
             commands::set_secret,
             commands::has_secret,
+            commands::copy_secret,
             commands::list_connections,
             commands::save_connections,
             commands::import_preview,
