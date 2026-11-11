@@ -15,7 +15,7 @@ const MOCK_JS = readFileSync(resolve(import.meta.dirname, "..", "docs", "mock", 
 const server = await serveDist(resolve(import.meta.dirname, "..", "dist"));
 const browser = await chromium.launch();
 
-type N = { id: string; name: string; kind: string; children?: N[]; secret_ref?: string | null };
+type N = { id: string; name: string; kind: string; children?: N[]; secret_ref?: string | null; color?: string | null };
 const disk = (page: Page) =>
   page.evaluate(() => JSON.parse(sessionStorage.getItem("__mock_state__") ?? "{}") as {
     roots: N[]; secrets: Record<string, string>; settings?: { confirm_close_session: boolean };
@@ -255,6 +255,104 @@ try {
     expect(await prevented(['[role="treeitem"]', ".dv-tab", ".status"])).toEqual([true, true, true]);
     // No terminal e nos campos de texto o menu nativo continua (copiar/colar).
     expect(await prevented([".xterm", ".search input"])).toEqual([false, false]);
+  });
+
+  // ---- cores e menus da árvore (U7, U8) ----
+  const rowMenu = async (page: Page, name: string) => {
+    await treeRow(page, name).click({ button: "right" });
+    await expect(page.getByRole("menu")).toBeVisible();
+  };
+  const pickColor = (page: Page, label: string) => page.getByRole("menu").getByRole("radio", { name: label }).click();
+  const colored = (page: Page, name: string) => treeRow(page, name).locator(".row").first();
+
+  await scenario("botão direito numa conexão: menu com as ações e a paleta (U7)", async (page) => {
+    await rowMenu(page, "web-01");
+    await expect(page.getByRole("menuitem")).toHaveText(["Conectar", "Testar (só autentica)", "Duplicar", "Editar", "Excluir"]);
+    await expect(page.getByRole("menu").getByRole("radio")).toHaveCount(11); // Nenhuma + 10 cores
+    await page.getByRole("menuitem", { name: "Conectar" }).click();
+    await expect(tabs(page, "web-01")).toHaveCount(1);
+    await page.keyboard.press("Escape");
+  });
+
+  await scenario("menu da conexão: duplicar, e Esc fecha o menu (U7)", async (page) => {
+    await rowMenu(page, "hml-app");
+    await page.getByRole("menuitem", { name: "Duplicar" }).click();
+    await expect(treeRow(page, "hml-app (cópia)")).toBeVisible();
+    // A exclusão pede confirmação num diálogo nativo do Tauri; aqui basta o item existir e o menu fechar com Esc.
+    await rowMenu(page, "hml-app (cópia)");
+    await expect(page.getByRole("menuitem", { name: "Excluir" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("menu")).toBeHidden();
+  });
+
+  await scenario("menu da pasta: nova conexão e subpasta já dentro dela, abrir todas (U7)", async (page) => {
+    await rowMenu(page, "Homologação");
+    await expect(page.getByRole("menuitem")).toHaveText(["Abrir todas", "Nova conexão aqui", "Nova subpasta aqui", "Duplicar", "Editar", "Excluir"]);
+    await page.getByRole("menuitem", { name: "Nova conexão aqui" }).click();
+    const dlg = page.locator(".modal").first();
+    await expect(dlg.getByRole("heading", { name: "Nova conexão" })).toBeVisible();
+    const sel = dlg.locator("label", { hasText: "Pasta" }).locator("select").first();
+    expect(await sel.evaluate((e) => (e as HTMLSelectElement).selectedOptions[0].textContent)).toContain("Homologação");
+    await dlg.getByRole("button", { name: "Cancelar" }).click();
+
+    await rowMenu(page, "Produção");
+    await page.getByRole("menuitem", { name: "Abrir todas" }).click();
+    await expect(page.locator(".dv-tab")).toHaveCount(3);
+  });
+
+  await scenario("colorir pelo menu: a conexão ganha a cor, a aba mostra a bolinha, e Nenhuma tira (U8)", async (page) => {
+    await rowMenu(page, "web-01");
+    await pickColor(page, "Verde");
+    await expect(page.getByRole("menu")).toBeHidden();
+    await expect(colored(page, "web-01")).toHaveClass(/colored/);
+    await expect(colored(page, "web-01")).not.toHaveClass(/inherited/);
+    await expect.poll(async () => find((await disk(page)).roots, (n) => n.id === "web-01")?.color).toBe("green");
+    await openSession(page, "web-01");
+    await expect(tabs(page, "web-01").first().locator(".tab-dot")).toHaveCount(1);
+    const dot = await tabs(page, "web-01").first().locator(".tab-dot").evaluate((e) => getComputedStyle(e).backgroundColor);
+    expect(dot).toBe("rgb(74, 222, 128)"); // #4ade80
+    await rowMenu(page, "web-01");
+    await pickColor(page, "Nenhuma");
+    await expect(colored(page, "web-01")).not.toHaveClass(/colored/);
+    await expect(tabs(page, "web-01").first().locator(".tab-dot")).toHaveCount(0);
+  });
+
+  await scenario("a cor da pasta vale para as conexões de dentro; a própria cor vence (U8)", async (page) => {
+    await rowMenu(page, "Produção");
+    await pickColor(page, "Vermelho");
+    await expect(colored(page, "web-02")).toHaveClass(/inherited/);
+    await expect(colored(page, "db-01")).toHaveClass(/inherited/);
+    await expect(colored(page, "hml-app")).not.toHaveClass(/colored/); // outra pasta, sem cor
+    await rowMenu(page, "db-01");
+    await pickColor(page, "Azul");
+    await expect(colored(page, "db-01")).toHaveClass(/colored/);
+    await expect(colored(page, "db-01")).not.toHaveClass(/inherited/);
+    await expect(colored(page, "web-02")).toHaveClass(/inherited/);
+    // A aba de uma conexão herdando mostra a cor da pasta.
+    await openSession(page, "web-02");
+    const dot = await tabs(page, "web-02").first().locator(".tab-dot").evaluate((e) => getComputedStyle(e).backgroundColor);
+    expect(dot).toBe("rgb(248, 113, 113)"); // #f87171
+  });
+
+  await scenario("colorir pelo diálogo de edição e a cor sobrevive a reiniciar (U8)", async (page) => {
+    await treeRow(page, "bastiao").hover();
+    await treeRow(page, "bastiao").getByTitle("Editar").click();
+    const dlg = page.locator(".modal").first();
+    await dlg.getByRole("radio", { name: "Roxo" }).click();
+    await dlg.getByRole("button", { name: "Salvar" }).click();
+    await expect(colored(page, "bastiao")).toHaveClass(/colored/);
+    await page.reload();
+    await ready(page);
+    await expect(colored(page, "bastiao")).toHaveClass(/colored/);
+    expect(find((await disk(page)).roots, (n) => n.id === "bastiao")?.color).toBe("purple");
+  });
+
+  await scenario("duplicar uma conexão colorida mantém a cor (U8)", async (page) => {
+    await rowMenu(page, "web-01");
+    await pickColor(page, "Laranja");
+    await rowMenu(page, "web-01");
+    await page.getByRole("menuitem", { name: "Duplicar" }).click();
+    await expect(colored(page, "web-01 (cópia)")).toHaveClass(/colored/);
   });
 } finally {
   await browser.close();
