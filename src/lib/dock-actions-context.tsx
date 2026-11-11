@@ -1,10 +1,15 @@
 import { createContext, useContext } from "react";
 
-/** Ações da área de painéis que o cabeçalho de cada grupo (dockview) precisa chamar no App. */
+/** Ações da área de painéis que o cabeçalho e as abas (dockview) precisam chamar no App. */
 export interface DockActions {
   /** Abre outra sessão da mesma conexão como nova aba do grupo `groupId`. */
   duplicateSession: (connId: string, groupId: string) => void;
+  /** Fecha a aba, pedindo confirmação se a sessão estiver ativa e o aviso ligado. */
+  closeTab: (panelId: string) => void;
+  /** Menu de contexto da aba (renomear, duplicar, fechar) na posição do ponteiro. */
+  openTabMenu: (panelId: string, x: number, y: number) => void;
 }
 
-export const DockActionsContext = createContext<DockActions>({ duplicateSession: () => undefined });
+const noop = () => undefined;
+export const DockActionsContext = createContext<DockActions>({ duplicateSession: noop, closeTab: noop, openTabMenu: noop });
 export const useDockActions = () => useContext(DockActionsContext);
