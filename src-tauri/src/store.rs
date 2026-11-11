@@ -80,18 +80,32 @@ pub fn load_workspace() -> Option<serde_json::Value> {
 pub struct Settings {
     /// Pergunta antes de fechar uma aba com sessão conectada.
     pub confirm_close_session: bool,
+    /// "dark", "light" ou "system" (segue o sistema). Valores desconhecidos são tratados pelo frontend.
+    pub theme: String,
+    /// Id do esquema de cores do terminal, ou "auto" (o padrão do tema atual).
+    pub terminal_scheme: String,
+    /// Tamanho da fonte do terminal, em pontos (limitado a 8–32 ao ler).
+    pub terminal_font_size: u8,
 }
+
+pub const MIN_FONT_SIZE: u8 = 8;
+pub const MAX_FONT_SIZE: u8 = 32;
 
 impl Default for Settings {
     fn default() -> Self {
         Self {
             confirm_close_session: true,
+            theme: "dark".into(),
+            terminal_scheme: "auto".into(),
+            terminal_font_size: 13,
         }
     }
 }
 
 fn parse_settings(bytes: &[u8]) -> Settings {
-    serde_json::from_slice(bytes).unwrap_or_default()
+    let mut s: Settings = serde_json::from_slice(bytes).unwrap_or_default();
+    s.terminal_font_size = s.terminal_font_size.clamp(MIN_FONT_SIZE, MAX_FONT_SIZE);
+    s
 }
 
 pub fn load_settings() -> Settings {
@@ -101,9 +115,11 @@ pub fn load_settings() -> Settings {
 }
 
 pub fn save_settings(settings: &Settings) -> std::io::Result<()> {
+    let mut clean = settings.clone();
+    clean.terminal_font_size = clean.terminal_font_size.clamp(MIN_FONT_SIZE, MAX_FONT_SIZE);
     write_atomic(
         &data_dir().join("settings.json"),
-        &serde_json::to_vec_pretty(settings).unwrap(),
+        &serde_json::to_vec_pretty(&clean).unwrap(),
     )
 }
 
@@ -131,5 +147,46 @@ mod settings_tests {
         assert!(!off.confirm_close_session);
         let again = parse_settings(&serde_json::to_vec(&off).unwrap());
         assert_eq!(again, off);
+    }
+
+    #[test]
+    fn appearance_defaults_keep_the_current_look() {
+        let d = Settings::default();
+        assert_eq!(
+            (
+                d.theme.as_str(),
+                d.terminal_scheme.as_str(),
+                d.terminal_font_size
+            ),
+            ("dark", "auto", 13)
+        );
+    }
+
+    #[test]
+    fn old_files_get_the_new_fields_from_defaults() {
+        let s = parse_settings(br#"{"confirm_close_session":false}"#);
+        assert!(!s.confirm_close_session);
+        assert_eq!((s.theme.as_str(), s.terminal_font_size), ("dark", 13));
+    }
+
+    #[test]
+    fn font_size_is_clamped_when_read() {
+        assert_eq!(
+            parse_settings(br#"{"terminal_font_size":2}"#).terminal_font_size,
+            MIN_FONT_SIZE
+        );
+        assert_eq!(
+            parse_settings(br#"{"terminal_font_size":200}"#).terminal_font_size,
+            MAX_FONT_SIZE
+        );
+        assert_eq!(
+            parse_settings(br#"{"terminal_font_size":16}"#).terminal_font_size,
+            16
+        );
+        // Fora do alcance de u8: o arquivo inteiro é ignorado em vez de quebrar o app.
+        assert_eq!(
+            parse_settings(br#"{"terminal_font_size":99999}"#),
+            Settings::default()
+        );
     }
 }
