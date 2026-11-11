@@ -71,6 +71,57 @@ const chapter: Chapter = {
       ],
       notes: [{ kind: "dica", text: "A disposição das abas é guardada sozinha. Na próxima vez, o aplicativo oferece **reabrir a última sessão** (veja o capítulo *Reabrindo a última sessão*)." }],
     });
+
+    // Duplicar a sessão: nova aba para o mesmo host, no mesmo painel.
+    const dup = page.getByTitle("Duplicar sessão (nova aba no mesmo host)").first();
+    await dup.click();
+    await expect(page.locator(".dv-tab", { hasText: "web-01" })).toHaveCount(2);
+    await expect(page.locator(".xterm-rows").last()).toContainText(":~$");
+    await m.step(page, {
+      title: "Duplicando uma sessão",
+      text: `Precisa de **dois terminais no mesmo servidor**? Clique em **Duplicar sessão** (o ícone de duas folhas, no canto do painel): abre uma **nova aba** para o mesmo host, com uma conexão SSH própria. Depois, arraste a aba para uma borda se quiser os dois lado a lado.`,
+      shot: "duplicar-sessao",
+      crop: page.locator(".dv-tabs-and-actions-container").first(),
+      callouts: [
+        { target: page.locator(".dv-tab", { hasText: "web-01" }).first(), label: "A aba **original**." },
+        { target: page.locator(".dv-tab", { hasText: "web-01" }).nth(1), label: "A **cópia**: outra sessão no mesmo host." },
+        { target: dup, at: "bl", label: "**Duplicar sessão**." },
+      ],
+    });
+
+    // Painel flutuante.
+    await page.getByTitle("Destacar como painel flutuante").first().click();
+    await expect(page.locator(".dv-resize-container")).toHaveCount(1);
+    await m.step(page, {
+      title: "Painéis flutuantes",
+      text: `Clique em **Destacar como painel flutuante** (o ícone de janela sobreposta) para soltar o grupo de abas **por cima** da tela, como uma janela: arraste pelo cabeçalho para mover e pelas bordas para redimensionar. Para devolver, clique em **Encaixar na grade**. Os painéis flutuantes também são guardados e reabertos com o resto do layout.`,
+      shot: "flutuante",
+      callouts: [
+        { target: page.locator(".dv-resize-container").first(), at: "tr", label: "O grupo **flutuando** sobre a tela." },
+        { target: page.getByTitle("Encaixar na grade").first(), at: "bl", label: "**Encaixar na grade**: devolve o painel ao seu lugar." },
+      ],
+      notes: [{ kind: "dica", text: "Também dá para segurar **Shift** e arrastar uma aba para fazê-la flutuar." }],
+    });
+
+    // Arrastar uma conexão da árvore para a área de sessões.
+    const page3 = await m.open(labSeed());
+    await ready(page3);
+    await openSession(page3, "web-01");
+    const area3 = page3.locator(".dv-groupview").first();
+    const box3 = (await area3.boundingBox())!;
+    await treeRow(page3, "db-01").dragTo(area3, { targetPosition: { x: box3.width - 40, y: box3.height / 2 } });
+    await expect(page3.locator(".dv-groupview")).toHaveCount(2);
+    await expect(page3.locator(".dv-tab", { hasText: "db-01" })).toHaveCount(1);
+    await expect(page3.locator(".xterm-rows").last()).toContainText(":~$");
+    await m.step(page3, {
+      title: "Arrastando uma conexão para a tela",
+      text: `Em vez de dar dois cliques, **arraste a conexão** da barra lateral e solte na área de sessões. Solte na **borda** de um painel para dividir a tela, no **centro** para abrir como nova aba desse painel, ou numa área vazia para abrir como primeira sessão. Arrastar uma **pasta** abre todas as conexões dela.`,
+      shot: "arrastar-conexao",
+      callouts: [
+        { target: page3.locator(".dv-tab", { hasText: "web-01" }).first(), label: "Sessão que já estava aberta." },
+        { target: page3.locator(".dv-tab", { hasText: "db-01" }).first(), label: "Conexão **solta na borda direita**: abriu num painel ao lado." },
+      ],
+    });
   },
 };
 export default chapter;

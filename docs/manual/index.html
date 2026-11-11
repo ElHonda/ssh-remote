@@ -102,7 +102,10 @@ code,kbd{font:.9em ui-monospace,Menlo,Consolas,monospace;background:#f3f4f6;bord
 <h3 id="5-3-filtrando-pela-busca">5.3 Filtrando pela busca</h3><p>Digite parte do <strong>nome</strong> ou do <strong>host</strong> no campo de busca: a árvore mostra só o que combina. Apague o texto (ou clique no <strong>×</strong>) para ver tudo de novo.</p>
 
 <div class="shot"><figure><img src="img/05-busca.png" alt="Filtrando pela busca" loading="lazy"></figure><ol class="legend"><li>Texto digitado na busca.</li><li>Só as conexões que combinam aparecem.</li></ol></div>
-<h3 id="5-4-excluindo">5.4 Excluindo</h3><p>Use o botão <strong>Excluir</strong> (lixeira) que aparece ao passar o mouse. O aplicativo pede confirmação; ao excluir uma <strong>pasta</strong>, tudo o que está dentro dela também é excluído (com o cofre aberto, as senhas dessas conexões são apagadas junto).</p>
+<h3 id="5-4-duplicando-uma-conexao-ou-pasta">5.4 Duplicando uma conexão ou pasta</h3><p>Clique em <strong>Duplicar</strong> (o ícone de duas folhas na linha) para criar uma <strong>cópia</strong> logo abaixo do original, com o nome “… (cópia)”. É o jeito mais rápido de ter <strong>duas conexões para o mesmo host</strong> (por exemplo, com usuários diferentes): a cópia já leva a <strong>senha salva</strong> do cofre e as demais opções, e você ajusta o que for preciso em <strong>Editar</strong>. Duplicar uma <strong>pasta</strong> copia tudo o que há dentro dela.</p>
+
+<div class="shot"><figure><img src="img/05-duplicar.png" alt="Duplicando uma conexão ou pasta" loading="lazy"></figure><ol class="legend"><li>A conexão <strong>original</strong>.</li><li>A <strong>cópia</strong>, pronta para editar.</li></ol></div>
+<h3 id="5-5-excluindo">5.5 Excluindo</h3><p>Use o botão <strong>Excluir</strong> (lixeira) que aparece ao passar o mouse. O aplicativo pede confirmação; ao excluir uma <strong>pasta</strong>, tudo o que está dentro dela também é excluído (com o cofre aberto, as senhas dessas conexões são apagadas junto).</p>
 
 <div class="shot"><figure><img src="img/05-excluido.png" alt="Excluindo" loading="lazy"></figure></div>
 <div class="note atencao"><strong>Atenção:</strong> Excluir não pode ser desfeito. Para só reorganizar, mova o item em vez de excluí-lo.</div>
@@ -123,6 +126,16 @@ code,kbd{font:.9em ui-monospace,Menlo,Consolas,monospace;background:#f3f4f6;bord
 
 <div class="shot"><figure><img src="img/06-dividida.png" alt="Dividindo a tela" loading="lazy"></figure><ol class="legend"><li>Primeiro painel, com a sessão <strong>web-01</strong>.</li><li>Segundo painel, com a sessão <strong>web-02</strong>, lado a lado.</li></ol></div>
 <div class="note dica"><strong>Dica:</strong> A disposição das abas é guardada sozinha. Na próxima vez, o aplicativo oferece <strong>reabrir a última sessão</strong> (veja o capítulo <em>Reabrindo a última sessão</em>).</div>
+<h3 id="6-5-duplicando-uma-sessao">6.5 Duplicando uma sessão</h3><p>Precisa de <strong>dois terminais no mesmo servidor</strong>? Clique em <strong>Duplicar sessão</strong> (o ícone de duas folhas, no canto do painel): abre uma <strong>nova aba</strong> para o mesmo host, com uma conexão SSH própria. Depois, arraste a aba para uma borda se quiser os dois lado a lado.</p>
+
+<div class="shot"><figure><img src="img/06-duplicar-sessao.png" alt="Duplicando uma sessão" loading="lazy"></figure><ol class="legend"><li>A aba <strong>original</strong>.</li><li>A <strong>cópia</strong>: outra sessão no mesmo host.</li><li><strong>Duplicar sessão</strong>.</li></ol></div>
+<h3 id="6-6-paineis-flutuantes">6.6 Painéis flutuantes</h3><p>Clique em <strong>Destacar como painel flutuante</strong> (o ícone de janela sobreposta) para soltar o grupo de abas <strong>por cima</strong> da tela, como uma janela: arraste pelo cabeçalho para mover e pelas bordas para redimensionar. Para devolver, clique em <strong>Encaixar na grade</strong>. Os painéis flutuantes também são guardados e reabertos com o resto do layout.</p>
+
+<div class="shot"><figure><img src="img/06-flutuante.png" alt="Painéis flutuantes" loading="lazy"></figure><ol class="legend"><li>O grupo <strong>flutuando</strong> sobre a tela.</li><li><strong>Encaixar na grade</strong>: devolve o painel ao seu lugar.</li></ol></div>
+<div class="note dica"><strong>Dica:</strong> Também dá para segurar <strong>Shift</strong> e arrastar uma aba para fazê-la flutuar.</div>
+<h3 id="6-7-arrastando-uma-conexao-para-a-tela">6.7 Arrastando uma conexão para a tela</h3><p>Em vez de dar dois cliques, <strong>arraste a conexão</strong> da barra lateral e solte na área de sessões. Solte na <strong>borda</strong> de um painel para dividir a tela, no <strong>centro</strong> para abrir como nova aba desse painel, ou numa área vazia para abrir como primeira sessão. Arrastar uma <strong>pasta</strong> abre todas as conexões dela.</p>
+
+<div class="shot"><figure><img src="img/06-arrastar-conexao.png" alt="Arrastando uma conexão para a tela" loading="lazy"></figure><ol class="legend"><li>Sessão que já estava aberta.</li><li>Conexão <strong>solta na borda direita</strong>: abriu num painel ao lado.</li></ol></div>
 </section>
 <section><h2 id="7-quedas-e-reconexao">7. Quedas e reconexão</h2><p>Redes falham e servidores reiniciam. Quando uma sessão cai, o aplicativo avisa o motivo e oferece reconectar, <strong>sem perder o histórico</strong> da tela. Para conexões importantes, ele pode reconectar sozinho.</p>
 
@@ -300,7 +313,15 @@ code,kbd{font:.9em ui-monospace,Menlo,Consolas,monospace;background:#f3f4f6;bord
 </tr>
 <tr>
 <td>Dividir a tela</td>
-<td>Arraste uma <strong>aba</strong> para a borda de outro painel</td>
+<td>Arraste uma <strong>aba</strong> (ou uma <strong>conexão</strong> da barra lateral) para a borda de um painel</td>
+</tr>
+<tr>
+<td>Mais um terminal no mesmo servidor</td>
+<td><strong>Duplicar sessão</strong> no canto do painel, ou <strong>Duplicar</strong> na conexão</td>
+</tr>
+<tr>
+<td>Soltar um painel sobre a tela</td>
+<td><strong>Destacar como painel flutuante</strong> no canto do painel</td>
 </tr>
 <tr>
 <td>Mover conexões entre pastas</td>

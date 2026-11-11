@@ -58,6 +58,21 @@ const chapter: Chapter = {
         { target: treeRow(page, "web-01"), at: "tr", label: "Só as conexões que combinam aparecem." },
       ],
     });
+
+    // Duplicar: cópia ao lado do original, com a mesma senha do cofre.
+    await page.getByPlaceholder("Buscar ou conectar (user@host:porta)").fill("");
+    await rowAction(page, "db-01", "Duplicar");
+    await expect(treeRow(page, "db-01 (cópia)")).toBeVisible();
+    await m.step(page, {
+      title: "Duplicando uma conexão ou pasta",
+      text: `Clique em **Duplicar** (o ícone de duas folhas na linha) para criar uma **cópia** logo abaixo do original, com o nome “… (cópia)”. É o jeito mais rápido de ter **duas conexões para o mesmo host** (por exemplo, com usuários diferentes): a cópia já leva a **senha salva** do cofre e as demais opções, e você ajusta o que for preciso em **Editar**. Duplicar uma **pasta** copia tudo o que há dentro dela.`,
+      shot: "duplicar",
+      crop: [treeRow(page, "db-01"), treeRow(page, "db-01 (cópia)")],
+      callouts: [
+        { target: treeRow(page, "db-01"), at: "tr", label: "A conexão **original**." },
+        { target: treeRow(page, "db-01 (cópia)"), at: "tr", label: "A **cópia**, pronta para editar." },
+      ],
+    });
     await page.getByPlaceholder("Buscar ou conectar (user@host:porta)").fill("");
 
     await rowAction(page, "servidor-antigo", "Excluir");

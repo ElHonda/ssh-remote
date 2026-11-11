@@ -256,7 +256,18 @@ Digite parte do **nome** ou do **host** no campo de busca: a árvore mostra só 
 1. Texto digitado na busca.
 2. Só as conexões que combinam aparecem.
 
-### 5.4 Excluindo
+### 5.4 Duplicando uma conexão ou pasta
+
+Clique em **Duplicar** (o ícone de duas folhas na linha) para criar uma **cópia** logo abaixo do original, com o nome “… (cópia)”. É o jeito mais rápido de ter **duas conexões para o mesmo host** (por exemplo, com usuários diferentes): a cópia já leva a **senha salva** do cofre e as demais opções, e você ajusta o que for preciso em **Editar**. Duplicar uma **pasta** copia tudo o que há dentro dela.
+
+![Duplicando uma conexão ou pasta](img/05-duplicar.png)
+
+**Na imagem:**
+
+1. A conexão **original**.
+2. A **cópia**, pronta para editar.
+
+### 5.5 Excluindo
 
 Use o botão **Excluir** (lixeira) que aparece ao passar o mouse. O aplicativo pede confirmação; ao excluir uma **pasta**, tudo o que está dentro dela também é excluído (com o cofre aberto, as senhas dessas conexões são apagadas junto).
 
@@ -315,6 +326,42 @@ Arraste uma **aba** até a borda de um painel para **dividir** a tela: os dois t
 2. Segundo painel, com a sessão **web-02**, lado a lado.
 
 > **Dica:** A disposição das abas é guardada sozinha. Na próxima vez, o aplicativo oferece **reabrir a última sessão** (veja o capítulo *Reabrindo a última sessão*).
+
+### 6.5 Duplicando uma sessão
+
+Precisa de **dois terminais no mesmo servidor**? Clique em **Duplicar sessão** (o ícone de duas folhas, no canto do painel): abre uma **nova aba** para o mesmo host, com uma conexão SSH própria. Depois, arraste a aba para uma borda se quiser os dois lado a lado.
+
+![Duplicando uma sessão](img/06-duplicar-sessao.png)
+
+**Na imagem:**
+
+1. A aba **original**.
+2. A **cópia**: outra sessão no mesmo host.
+3. **Duplicar sessão**.
+
+### 6.6 Painéis flutuantes
+
+Clique em **Destacar como painel flutuante** (o ícone de janela sobreposta) para soltar o grupo de abas **por cima** da tela, como uma janela: arraste pelo cabeçalho para mover e pelas bordas para redimensionar. Para devolver, clique em **Encaixar na grade**. Os painéis flutuantes também são guardados e reabertos com o resto do layout.
+
+![Painéis flutuantes](img/06-flutuante.png)
+
+**Na imagem:**
+
+1. O grupo **flutuando** sobre a tela.
+2. **Encaixar na grade**: devolve o painel ao seu lugar.
+
+> **Dica:** Também dá para segurar **Shift** e arrastar uma aba para fazê-la flutuar.
+
+### 6.7 Arrastando uma conexão para a tela
+
+Em vez de dar dois cliques, **arraste a conexão** da barra lateral e solte na área de sessões. Solte na **borda** de um painel para dividir a tela, no **centro** para abrir como nova aba desse painel, ou numa área vazia para abrir como primeira sessão. Arrastar uma **pasta** abre todas as conexões dela.
+
+![Arrastando uma conexão para a tela](img/06-arrastar-conexao.png)
+
+**Na imagem:**
+
+1. Sessão que já estava aberta.
+2. Conexão **solta na borda direita**: abriu num painel ao lado.
 
 ## 7. Quedas e reconexão
 
@@ -640,7 +687,9 @@ Sim, e sem repetir: defina o usuário e a senha **na pasta** e marque **Herdar d
 | Abrir todas as de uma pasta | Botão **▶** na pasta |
 | Conectar a um endereço na hora | Digite `usuario@host:porta` na busca e aperte **Enter** |
 | Reconectar uma sessão encerrada ou caída | **Enter** no terminal |
-| Dividir a tela | Arraste uma **aba** para a borda de outro painel |
+| Dividir a tela | Arraste uma **aba** (ou uma **conexão** da barra lateral) para a borda de um painel |
+| Mais um terminal no mesmo servidor | **Duplicar sessão** no canto do painel, ou **Duplicar** na conexão |
+| Soltar um painel sobre a tela | **Destacar como painel flutuante** no canto do painel |
 | Mover conexões entre pastas | **Arraste** e solte na pasta |
 | Ver o que vale numa conexão que herda | **Editar** na conexão |
 
