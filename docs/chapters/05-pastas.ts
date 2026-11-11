@@ -108,6 +108,19 @@ const chapter: Chapter = {
     await page.getByPlaceholder("Buscar ou conectar (user@host:porta)").fill("");
 
     await rowAction(page, "servidor-antigo", "Excluir");
+    const confirmDlg = page.getByRole("alertdialog");
+    await expect(confirmDlg.getByRole("heading", { name: "Excluir conexão?" })).toBeVisible();
+    await m.step(page, {
+      title: "Confirmando a exclusão",
+      text: `Antes de excluir, o aplicativo mostra o nome do item e **pede confirmação**. O foco começa em **Cancelar**, então um **Enter** distraído não apaga nada. Ao excluir uma **pasta**, a janela informa quantas conexões estão dentro dela.`,
+      shot: "confirmar-exclusao",
+      crop: confirmDlg,
+      callouts: [
+        { target: confirmDlg.getByRole("button", { name: "Cancelar" }), at: "tl", label: "**Cancelar**: não exclui nada (também vale **Esc**)." },
+        { target: confirmDlg.getByRole("button", { name: "Excluir" }), at: "tl", label: "**Excluir**: remove o item e a senha salva dele." },
+      ],
+    });
+    await confirmDlg.getByRole("button", { name: "Excluir" }).click();
     await expect(treeRow(page, "servidor-antigo")).toBeHidden();
     await expect(statusBar(page)).toContainText("excluído");
     await m.step(page, {

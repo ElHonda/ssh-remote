@@ -4,7 +4,7 @@ import { FitAddon } from "@xterm/addon-fit";
 import { WebLinksAddon } from "@xterm/addon-web-links";
 import "@xterm/xterm/css/xterm.css";
 import type { IDockviewPanelProps } from "dockview";
-import { ask } from "@tauri-apps/plugin-dialog";
+import { useConfirm } from "../lib/confirm-context";
 import { sessionApi } from "../lib/api";
 import { SessionController, type SessionState } from "../lib/session";
 import { useConnectionLookup } from "../lib/connections-context";
@@ -25,6 +25,9 @@ export function TerminalPane({ params, api: panel }: IDockviewPanelProps<Termina
   const [state, setState] = useState<SessionState>({ phase: "connecting", attempt: 0 });
   const [passphraseAsk, setPassphraseAsk] = useState<{ path: string; resolve: (v: string | null) => void } | null>(null);
   const { closeTab } = useDockActions();
+  const confirm = useConfirm();
+  const confirmRef = useRef(confirm);
+  confirmRef.current = confirm;
   const lookup = useConnectionLookup();
   const lookupRef = useRef(lookup);
   lookupRef.current = lookup;
@@ -50,8 +53,14 @@ export function TerminalPane({ params, api: panel }: IDockviewPanelProps<Termina
       {
         write: (d) => term.write(d),
         size: () => ({ cols: term.cols, rows: term.rows }),
-        confirmTrust: (host, port, fp) =>
-          ask(`Primeira conexão com ${host}:${port}\nFingerprint: ${fp}\n\nConfiar neste host?`, { title: "Host desconhecido", kind: "warning" }),
+        confirmTrust: async (host, port, fp) =>
+          (await confirmRef.current({
+            tone: "warning",
+            title: "Host desconhecido",
+            message: <>Primeira conexão com <b>{host}:{port}</b>. Confira a impressão digital da chave com o administrador antes de confiar.</>,
+            detail: fp,
+            confirmLabel: "Confiar e continuar",
+          })).ok,
         askPassphrase: (path) => new Promise<string | null>((resolve) => setPassphraseAsk({ path, resolve })),
         onState: setState,
       },

@@ -4,7 +4,8 @@ import {
   type IWatermarkPanelProps,
 } from "dockview";
 import "dockview/dist/styles/dockview.css";
-import { ask, open as openFile } from "@tauri-apps/plugin-dialog";
+import { open as openFile } from "@tauri-apps/plugin-dialog";
+import { useConfirm } from "./lib/confirm-context";
 import { api, asCmdError } from "./lib/api";
 import { addNode, cloneNode, connectionsIn, defaultParent, deleteNode, foldersIn, insertAfter, listFolders, moveNode, parentOf, updateNode } from "./lib/tree";
 import { looksLikeQuickConnect, parseQuickConnect } from "./lib/quick";
@@ -16,7 +17,6 @@ import { treeDragId } from "./lib/tree-drag";
 import { GroupActions } from "./components/GroupActions";
 import { SessionTab } from "./components/SessionTab";
 import { ContextMenu, type MenuItem } from "./components/ContextMenu";
-import { ConfirmCloseDialog } from "./components/ConfirmCloseDialog";
 import { RenameTabDialog } from "./components/RenameTabDialog";
 import { normalizeCustomTitle, shouldConfirmClose, tabTitle } from "./lib/tabs";
 import { sessionPhase } from "./lib/session-registry";
@@ -85,7 +85,6 @@ type Modal =
   | { kind: "importPreview"; path: string; master: string | undefined; preview: ImportPreview; mode: MergeMode; busy: boolean }
   | { kind: "passphrase"; path: string; resolve: (v: string | null) => void }
   | { kind: "about" }
-  | { kind: "confirmClose"; panelId: string }
   | { kind: "renameTab"; panelId: string }
   | { kind: "edit"; target: DialogTarget };
 
@@ -106,6 +105,7 @@ export default function App() {
     openAbout: () => setModal({ kind: "about" }),
   }), []);
   const dock = useRef<DockviewApi | null>(null);
+  const confirm = useConfirm();
   const [settings, setSettings] = useState<Settings>({ confirm_close_session: true });
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
@@ -214,12 +214,26 @@ export default function App() {
     }
   }, [ensureVault, openConnection]);
 
-  const closeTab = useCallback((panelId: string) => {
+  const closeTab = useCallback(async (panelId: string) => {
     const panel = dock.current?.getPanel(panelId);
     if (!panel) return;
-    if (shouldConfirmClose(sessionPhase(panelId), settingsRef.current)) setModal({ kind: "confirmClose", panelId });
-    else panel.api.close();
-  }, []);
+    if (shouldConfirmClose(sessionPhase(panelId), settingsRef.current)) {
+      const { ok, checked } = await confirm({
+        tone: "danger",
+        title: "Fechar a sessão?",
+        message: <>A conexão com <b>{panel.title}</b> está ativa. Fechar a aba encerra a sessão e o que estiver rodando nela.</>,
+        confirmLabel: "Fechar sessão",
+        checkbox: "Não perguntar novamente",
+      });
+      if (!ok) return;
+      if (checked) {
+        const next = { ...settingsRef.current, confirm_close_session: false };
+        setSettings(next);
+        void api.saveSettings(next).catch(() => setStatus("Não foi possível salvar a preferência", "error"));
+      }
+    }
+    dock.current?.getPanel(panelId)?.api.close();
+  }, [confirm]);
 
   const dockActions = useMemo<DockActions>(() => ({
     duplicateSession: (connId, groupId) => {
@@ -278,15 +292,6 @@ export default function App() {
     panel.api.setTitle(tabTitle(lookup(params?.connId ?? "")?.name ?? params?.host ?? panel.title ?? "", custom));
   };
 
-  const confirmClose = (panelId: string, neverAskAgain: boolean) => {
-    setModal(null);
-    if (neverAskAgain) {
-      const next = { ...settingsRef.current, confirm_close_session: false };
-      setSettings(next);
-      void api.saveSettings(next).catch(() => setStatus("Não foi possível salvar a preferência", "error"));
-    }
-    dock.current?.getPanel(panelId)?.api.close();
-  };
 
   const onDockDrop = (e: DockviewDidDropEvent) => {
     const id = treeDragId(e.nativeEvent);
@@ -309,7 +314,13 @@ export default function App() {
       } catch (raw) {
         const e = asCmdError(raw);
         if (e.kind === "host_key_unknown") {
-          const ok = await ask(`Primeira conexão com ${e.host}:${e.port}\nFingerprint: ${e.fingerprint}\n\nConfiar neste host?`, { title: "Host desconhecido", kind: "warning" });
+          const { ok } = await confirm({
+            tone: "warning",
+            title: "Host desconhecido",
+            message: <>Primeira conexão com <b>{e.host}:{e.port}</b>. Confira a impressão digital da chave com o administrador antes de confiar.</>,
+            detail: e.fingerprint,
+            confirmLabel: "Confiar e continuar",
+          });
           if (!ok) { setStatus(`${n.name}: host não confiado`, "error"); return; }
           await api.trustHost(e.host, e.port, e.fingerprint);
         } else if (e.kind === "passphrase_required") {
@@ -332,7 +343,7 @@ export default function App() {
         }
       }
     }
-  }, [ensureVault]);
+  }, [ensureVault, confirm]);
 
   const editNode = useCallback(async (n: Node) => {
     const parentId = parentOf(nodes, n.id) ?? null;
@@ -347,14 +358,22 @@ export default function App() {
   }, [nodes]);
 
   const deleteNodeAsk = useCallback(async (n: Node) => {
-    const extra = n.kind === "folder" ? " e tudo dentro dela" : "";
-    if (!(await ask(`Excluir "${n.name}"${extra}?`, { title: "Excluir", kind: "warning" }))) return;
+    const inside = n.kind === "folder" ? connectionsIn(n).length : 0;
+    const { ok } = await confirm({
+      tone: "danger",
+      title: n.kind === "folder" ? "Excluir pasta?" : "Excluir conexão?",
+      message: n.kind === "folder"
+        ? <>A pasta <b>{n.name}</b> e {inside === 0 ? "o que houver dentro dela" : inside === 1 ? "a conexão que está dentro dela" : `as ${inside} conexões que estão dentro dela`} serão excluídas, junto com as senhas salvas. Isso não pode ser desfeito.</>
+        : <>A conexão <b>{n.name}</b> será excluída, junto com a senha salva. Isso não pode ser desfeito.</>,
+      confirmLabel: "Excluir",
+    });
+    if (!ok) return;
     // Senhas de conexões E de pastas (a senha padrão de uma pasta fica sob o id da pasta).
     const ids = [...connectionsIn(n).map((c) => c.id), ...foldersIn(n)];
     persist(deleteNode(nodes, n.id));
     await Promise.allSettled(ids.map((id) => api.setSecret(id, null)));
     setStatus(`"${n.name}" excluído`);
-  }, [nodes, persist]);
+  }, [nodes, persist, confirm]);
 
   /** Duplica a conexão (ou a pasta inteira) logo depois do original, copiando as senhas no cofre. */
   const duplicateNode = useCallback(async (n: Node) => {
@@ -688,13 +707,6 @@ export default function App() {
         return n ? <ContextMenu x={nodeMenu.x} y={nodeMenu.y} items={nodeMenuItems(n)} onClose={() => setNodeMenu(null)} /> : null;
       })()}
       {tabMenu && <ContextMenu x={tabMenu.x} y={tabMenu.y} items={tabMenuItems(tabMenu.panelId)} onClose={() => setTabMenu(null)} />}
-      {modal?.kind === "confirmClose" && (
-        <ConfirmCloseDialog
-          title={dock.current?.getPanel(modal.panelId)?.title ?? ""}
-          onConfirm={(never) => confirmClose(modal.panelId, never)}
-          onCancel={() => setModal(null)}
-        />
-      )}
       {modal?.kind === "renameTab" && (() => {
         const panel = dock.current?.getPanel(modal.panelId);
         const params = panel?.params as { connId?: string; host?: string } | undefined;
