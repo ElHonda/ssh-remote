@@ -32,6 +32,8 @@ export interface Folder {
   name: string;
   children: Node[];
   defaults?: FolderDefaults;
+  /** Cor de destaque (id da paleta). As conexões de dentro sem cor própria a herdam, só na aparência. */
+  color?: string | null;
 }
 
 export interface Connection {
@@ -50,6 +52,8 @@ export interface Connection {
   jump_host?: string | null;
   auto_reconnect?: boolean;
   inherit?: Inherit;
+  /** Cor de destaque na árvore e nas abas (id da paleta). */
+  color?: string | null;
 }
 
 export type Node = Folder | Connection;
