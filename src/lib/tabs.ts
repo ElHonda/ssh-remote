@@ -2,7 +2,7 @@ import type { SessionState } from "./session";
 import type { Settings } from "../types";
 
 /** Só uma sessão conectada tem algo a perder: abas encerradas, caídas ou com falha fecham direto. */
-export function shouldConfirmClose(phase: SessionState["phase"] | undefined, settings: Settings): boolean {
+export function shouldConfirmClose(phase: SessionState["phase"] | undefined, settings: Pick<Settings, "confirm_close_session">): boolean {
   return settings.confirm_close_session && phase === "connected";
 }
 

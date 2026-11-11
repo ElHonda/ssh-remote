@@ -1,0 +1,84 @@
+import { describe, expect, it } from "vitest";
+import { DEFAULT_SETTINGS, MAX_FONT_SIZE, MIN_FONT_SIZE, normalizeSettings } from "./settings";
+import { DEFAULT_SCHEME, SCHEMES, contrast, resolveScheme } from "./terminal-schemes";
+import { resolveTheme, toggledTheme } from "./theme";
+
+const HEX = /^#[0-9a-f]{6}$/i;
+
+describe("esquemas do terminal", () => {
+  it("ids únicos, 16 cores ANSI + 4 de interface, todas em #rrggbb", () => {
+    expect(new Set(SCHEMES.map((s) => s.id)).size).toBe(SCHEMES.length);
+    for (const s of SCHEMES) {
+      const values = Object.values(s.colors);
+      expect(values, s.id).toHaveLength(20);
+      for (const v of values) expect(v, `${s.id}: ${v}`).toMatch(HEX);
+    }
+  });
+
+  it("texto legível: contraste do texto com o fundo >= 4 em todos os esquemas", () => {
+    for (const s of SCHEMES) expect(contrast(s.colors.foreground, s.colors.background), s.id).toBeGreaterThanOrEqual(4);
+  });
+
+  it("cores de destaque (vermelho, verde, amarelo, azul) legíveis sobre o fundo (>= 2.5)", () => {
+    for (const s of SCHEMES) {
+      for (const k of ["red", "green", "yellow", "blue", "brightRed", "brightGreen", "brightYellow", "brightBlue"] as const) {
+        expect(contrast(s.colors[k], s.colors.background), `${s.id}.${k}`).toBeGreaterThanOrEqual(2.5);
+      }
+    }
+  });
+
+  it("a seleção se distingue do fundo e o texto continua legível sobre ela", () => {
+    for (const s of SCHEMES) {
+      expect(s.colors.selectionBackground.toLowerCase(), s.id).not.toBe(s.colors.background.toLowerCase());
+      expect(contrast(s.colors.foreground, s.colors.selectionBackground), s.id).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  it("claros combinam com tema claro: o fundo dos esquemas 'light' é mais claro que o dos 'dark'", () => {
+    const lum = (h: string) => contrast(h, "#000000");
+    for (const l of SCHEMES.filter((s) => s.kind === "light")) for (const d of SCHEMES.filter((s) => s.kind === "dark")) {
+      expect(lum(l.colors.background), `${l.id} vs ${d.id}`).toBeGreaterThan(lum(d.colors.background));
+    }
+  });
+
+  it("'auto' e ids desconhecidos usam o padrão do tema; um id válido vence o tema", () => {
+    expect(resolveScheme("auto", "dark").id).toBe(DEFAULT_SCHEME.dark);
+    expect(resolveScheme("auto", "light").id).toBe(DEFAULT_SCHEME.light);
+    expect(resolveScheme("nao-existe", "light").id).toBe(DEFAULT_SCHEME.light);
+    expect(resolveScheme("dracula", "light").id).toBe("dracula");
+    for (const id of Object.values(DEFAULT_SCHEME)) expect(SCHEMES.some((s) => s.id === id)).toBe(true);
+  });
+});
+
+describe("normalizeSettings", () => {
+  it("lixo ou vazio vira os padrões", () => {
+    expect(normalizeSettings(null)).toEqual(DEFAULT_SETTINGS);
+    expect(normalizeSettings("x")).toEqual(DEFAULT_SETTINGS);
+    expect(normalizeSettings({})).toEqual(DEFAULT_SETTINGS);
+  });
+  it("aceita valores válidos e rejeita os inválidos campo a campo", () => {
+    const s = normalizeSettings({ theme: "light", terminal_scheme: "nord", terminal_font_size: 16, confirm_close_session: false });
+    expect(s).toEqual({ theme: "light", terminal_scheme: "nord", terminal_font_size: 16, confirm_close_session: false });
+    const bad = normalizeSettings({ theme: "roxo", terminal_scheme: "inexistente", terminal_font_size: "grande", confirm_close_session: "sim" });
+    expect(bad).toEqual(DEFAULT_SETTINGS);
+  });
+  it("limita o tamanho da fonte e arredonda", () => {
+    expect(normalizeSettings({ terminal_font_size: 1 }).terminal_font_size).toBe(MIN_FONT_SIZE);
+    expect(normalizeSettings({ terminal_font_size: 999 }).terminal_font_size).toBe(MAX_FONT_SIZE);
+    expect(normalizeSettings({ terminal_font_size: 13.6 }).terminal_font_size).toBe(14);
+    expect(normalizeSettings({ terminal_font_size: Number.NaN }).terminal_font_size).toBe(DEFAULT_SETTINGS.terminal_font_size);
+  });
+});
+
+describe("tema", () => {
+  it("'system' segue o sistema; os explícitos ignoram o sistema", () => {
+    expect(resolveTheme("system", true)).toBe("dark");
+    expect(resolveTheme("system", false)).toBe("light");
+    expect(resolveTheme("dark", false)).toBe("dark");
+    expect(resolveTheme("light", true)).toBe("light");
+  });
+  it("alternar parte do que está na tela e vira escolha explícita", () => {
+    expect(toggledTheme("dark")).toBe("light");
+    expect(toggledTheme("light")).toBe("dark");
+  });
+});

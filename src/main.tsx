@@ -2,7 +2,11 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
 import { ConfirmProvider } from "./lib/confirm-context";
+import { applyTheme, readCachedTheme } from "./lib/theme";
 import "./styles.css";
+
+// Antes do primeiro desenho: usa o último tema conhecido (o backend confirma em seguida), sem piscar.
+applyTheme(readCachedTheme() ?? "dark");
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>

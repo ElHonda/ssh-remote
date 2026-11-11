@@ -36,6 +36,10 @@ import { AboutDialog } from "./components/AboutDialog";
 import { HelpContext, type HelpTarget } from "./lib/help-context";
 import { manual } from "./help/manualData";
 import { plural } from "./lib/format";
+import { PreferencesDialog } from "./components/PreferencesDialog";
+import { SettingsContext, type SettingsApi } from "./lib/settings-context";
+import { DEFAULT_SETTINGS, normalizeSettings } from "./lib/settings";
+import { applyTheme, cacheTheme, resolveTheme, toggledTheme } from "./lib/theme";
 import type { Connection, Effective, ImportPreview, MergeMode, Node, Settings } from "./types";
 
 function Watermark(_: IWatermarkPanelProps) {
@@ -85,6 +89,7 @@ type Modal =
   | { kind: "importPreview"; path: string; master: string | undefined; preview: ImportPreview; mode: MergeMode; busy: boolean }
   | { kind: "passphrase"; path: string; resolve: (v: string | null) => void }
   | { kind: "about" }
+  | { kind: "prefs" }
   | { kind: "renameTab"; panelId: string }
   | { kind: "edit"; target: DialogTarget };
 
@@ -106,9 +111,31 @@ export default function App() {
   }), []);
   const dock = useRef<DockviewApi | null>(null);
   const confirm = useConfirm();
-  const [settings, setSettings] = useState<Settings>({ confirm_close_session: true });
+  const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
+  const [systemDark, setSystemDark] = useState(() => window.matchMedia?.("(prefers-color-scheme: dark)").matches ?? true);
+  const theme = resolveTheme(settings.theme, systemDark);
+
+  // Segue o tema do sistema enquanto a preferência for "system".
+  useEffect(() => {
+    const mq = window.matchMedia?.("(prefers-color-scheme: dark)");
+    if (!mq) return;
+    const on = (e: MediaQueryListEvent) => setSystemDark(e.matches);
+    setSystemDark(mq.matches);
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, []);
+  useEffect(() => { applyTheme(theme); cacheTheme(theme); }, [theme]);
+
+  /** Aplica na hora e grava no disco (o que o disco recusar não desfaz a tela: avisa na barra de status). */
+  const updateSettings = useCallback((patch: Partial<Settings>) => {
+    const next = normalizeSettings({ ...settingsRef.current, ...patch });
+    settingsRef.current = next;
+    setSettings(next);
+    void api.saveSettings(next).catch(() => setStatusRaw({ text: "Não foi possível salvar as preferências", tone: "error" }));
+  }, []);
+  const settingsApi = useMemo<SettingsApi>(() => ({ settings, theme, update: updateSettings }), [settings, theme, updateSettings]);
   const [tabMenu, setTabMenu] = useState<{ panelId: string; x: number; y: number } | null>(null);
   const [nodeMenu, setNodeMenu] = useState<{ nodeId: string; x: number; y: number } | null>(null);
   const autosave = useRef(
@@ -142,7 +169,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    void api.getSettings().then(setSettings).catch(() => undefined); // sem arquivo: ficam os padrões
+    void api.getSettings().then((s) => setSettings(normalizeSettings(s))).catch(() => undefined); // sem arquivo: ficam os padrões
     void api.listConnections().then(setNodes);
     void refreshEffective();
     void ensureVault();
@@ -226,14 +253,10 @@ export default function App() {
         checkbox: "Não perguntar novamente",
       });
       if (!ok) return;
-      if (checked) {
-        const next = { ...settingsRef.current, confirm_close_session: false };
-        setSettings(next);
-        void api.saveSettings(next).catch(() => setStatus("Não foi possível salvar a preferência", "error"));
-      }
+      if (checked) updateSettings({ confirm_close_session: false });
     }
     dock.current?.getPanel(panelId)?.api.close();
-  }, [confirm]);
+  }, [confirm, updateSettings]);
 
   const dockActions = useMemo<DockActions>(() => ({
     duplicateSession: (connId, groupId) => {
@@ -596,6 +619,7 @@ export default function App() {
 
   return (
     <HelpContext.Provider value={helpApi}>
+    <SettingsContext.Provider value={settingsApi}>
     <div className="app">
       <aside className="sidebar">
         <header className="brand">
@@ -618,6 +642,13 @@ export default function App() {
             const p = await openFile({ filters: [{ name: "mRemoteNG", extensions: ["xml"] }] });
             if (typeof p === "string") setModal({ kind: "import", path: p, error: null });
           }}><Icon name="upload" /></button>
+          <button
+            title={theme === "dark" ? "Mudar para o tema claro" : "Mudar para o tema escuro"}
+            aria-label="Alternar tema" onClick={() => updateSettings({ theme: toggledTheme(theme) })}
+          >
+            <Icon name={theme === "dark" ? "sun" : "moon"} />
+          </button>
+          <button title="Preferências" aria-label="Preferências" onClick={() => setModal({ kind: "prefs" })}><Icon name="settings" /></button>
           <HelpMenu />
         </div>
 
@@ -688,7 +719,7 @@ export default function App() {
           <ConnectionsContext.Provider value={lookup}>
             <DockActionsContext.Provider value={dockActions}>
               <DockviewReact
-                className="dockview-theme-dark dockview-theme-sshr"
+                className={`dockview-theme-${theme} dockview-theme-sshr`}
                 components={components}
                 watermarkComponent={Watermark}
                 rightHeaderActionsComponent={GroupActions}
@@ -719,6 +750,7 @@ export default function App() {
           />
         );
       })()}
+      {modal?.kind === "prefs" && <PreferencesDialog onClose={() => setModal(null)} />}
       {modal?.kind === "about" && <AboutDialog appVersion={__APP_VERSION__} manual={manual} onClose={() => setModal(null)} />}
       {modal?.kind === "unlock" && (
         <PasswordModal
@@ -769,6 +801,7 @@ export default function App() {
         />
       )}
     </div>
+    </SettingsContext.Provider>
     </HelpContext.Provider>
   );
 }
