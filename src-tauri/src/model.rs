@@ -23,6 +23,9 @@ pub struct Folder {
     /// Valores que as conexões abaixo herdam (quando marcam "herdar" no campo).
     #[serde(default)]
     pub defaults: FolderDefaults,
+    /// Cor de destaque (as conexões de dentro sem cor própria a herdam, só na aparência).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -112,6 +115,9 @@ pub struct Connection {
     pub auto_reconnect: bool,
     #[serde(default)]
     pub inherit: Inherit,
+    /// Cor de destaque na árvore e nas abas (id da paleta do frontend, ex.: "blue"). Só visual.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
 }
 
 #[derive(Debug, Default, Serialize)]
@@ -123,4 +129,25 @@ pub struct ImportReport {
     pub passwords_failed: usize,
     /// Pastas que ficaram com padrões herdáveis (usuário, porta ou senha).
     pub folder_defaults: usize,
+}
+
+#[cfg(test)]
+mod color_tests {
+    use super::*;
+
+    #[test]
+    fn old_files_without_color_still_load_and_none_is_not_written() {
+        let f: Folder = serde_json::from_str(r#"{"id":"f","name":"p","children":[]}"#).unwrap();
+        assert_eq!(f.color, None);
+        assert!(!serde_json::to_string(&f).unwrap().contains("color"));
+    }
+
+    #[test]
+    fn color_roundtrips_on_folders_and_connections() {
+        let f: Folder =
+            serde_json::from_str(r#"{"id":"f","name":"p","children":[],"color":"red"}"#).unwrap();
+        assert_eq!(f.color.as_deref(), Some("red"));
+        let again: Folder = serde_json::from_str(&serde_json::to_string(&f).unwrap()).unwrap();
+        assert_eq!(again, f);
+    }
 }
