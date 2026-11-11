@@ -311,6 +311,7 @@ pub(crate) mod testkit {
             jump_host: None,
             auto_reconnect: false,
             inherit: Inherit::default(),
+            color: None,
         }
     }
 
@@ -320,6 +321,7 @@ pub(crate) mod testkit {
             name: format!("dir-{id}"),
             children,
             defaults,
+            color: None,
         })
     }
 

@@ -85,6 +85,7 @@ pub fn import(xml: &str, master_password: Option<&str>) -> Result<Import, Import
         name: String::new(),
         children: vec![],
         defaults: FolderDefaults::default(),
+        color: None,
     }];
 
     loop {
@@ -158,6 +159,7 @@ pub fn import(xml: &str, master_password: Option<&str>) -> Result<Import, Import
                         name,
                         children: vec![],
                         defaults,
+                        color: None,
                     };
                     if is_empty {
                         stack
@@ -219,6 +221,7 @@ pub fn import(xml: &str, master_password: Option<&str>) -> Result<Import, Import
                             auth: flag(&a, "InheritPassword"),
                             ..Default::default()
                         },
+                        color: None,
                     }));
             }
             _ => {}

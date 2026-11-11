@@ -63,6 +63,7 @@ fn wrong_conn(id: &str, host: &str, port: u16) -> Connection {
         jump_host: None,
         auto_reconnect: false,
         inherit: Inherit::default(),
+        color: None,
     }
 }
 
@@ -72,6 +73,7 @@ fn folder(id: &str, defaults: FolderDefaults, children: Vec<Node>) -> Node {
         name: id.into(),
         children,
         defaults,
+        color: None,
     })
 }
 

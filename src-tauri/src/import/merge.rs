@@ -204,6 +204,7 @@ fn fresh_folder(ctx: &mut Ctx, src: &Folder, new_id: &str) -> Folder {
         name: src.name.clone(),
         children: vec![],
         defaults,
+        color: src.color.clone(),
     }
 }
 
@@ -484,6 +485,23 @@ mod tests {
     }
 
     #[test]
+    fn update_keeps_the_color_the_user_picked() {
+        let mut local = conn("a");
+        local.color = Some("green".into());
+        let mut file = conn("a");
+        file.name = "renomeado-no-arquivo".into();
+        let p = plan(
+            &[node(local)],
+            &[node(file)],
+            &no_secrets(),
+            MergeMode::AddAndUpdate,
+        );
+        let merged = conn_in(&p.roots, "a");
+        assert_eq!(merged.name, "renomeado-no-arquivo");
+        assert_eq!(merged.color.as_deref(), Some("green"));
+    }
+
+    #[test]
     fn update_overwrites_file_fields_and_keeps_local_only_fields() {
         let mut local = conn("a");
         local.name = "velho".into();
@@ -714,6 +732,7 @@ mod tests {
         let local = Folder {
             id: "f".into(),
             name: "local".into(),
+            color: None,
             children: vec![],
             defaults: FolderDefaults {
                 user: Some("u-local".into()),
@@ -731,6 +750,7 @@ mod tests {
         let file = Folder {
             id: "f".into(),
             name: "do-arquivo".into(),
+            color: None,
             children: vec![],
             defaults: FolderDefaults {
                 port: Some(2222),
@@ -766,6 +786,7 @@ mod tests {
         let file = Folder {
             id: "F".into(),
             name: "pasta".into(),
+            color: None,
             children: vec![],
             defaults: FolderDefaults {
                 auth: Some(password_auth("F")),
