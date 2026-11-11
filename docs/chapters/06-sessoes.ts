@@ -122,6 +122,38 @@ const chapter: Chapter = {
         { target: page3.locator(".dv-tab", { hasText: "db-01" }).first(), label: "Conexão **solta na borda direita**: abriu num painel ao lado." },
       ],
     });
+
+    // Menu da aba e fechamento com confirmação.
+    const page4 = await m.open(labSeed());
+    await ready(page4);
+    await openSession(page4, "web-01");
+    const tab4 = page4.locator(".dv-tab", { hasText: "web-01" }).first();
+    await tab4.click({ button: "right" });
+    await expect(page4.getByRole("menuitem")).toHaveText(["Renomear", "Duplicar", "Fechar"]);
+    await m.step(page4, {
+      title: "Menu da aba: renomear, duplicar e fechar",
+      text: `Clique com o **botão direito** numa aba para abrir o menu. **Renomear** dá um nome seu à aba (por exemplo, “logs do deploy”); deixe em branco para voltar ao nome da conexão. O nome escolhido é guardado junto com o layout. **Duplicar** abre outra sessão no mesmo host e **Fechar** encerra a aba.`,
+      shot: "menu-da-aba",
+      callouts: [
+        { target: page4.getByRole("menuitem", { name: "Renomear" }), at: "tr", label: "**Renomear** a aba." },
+        { target: page4.getByRole("menuitem", { name: "Duplicar" }), at: "tr", label: "**Duplicar**: outra sessão no mesmo host." },
+        { target: page4.getByRole("menuitem", { name: "Fechar" }), at: "tr", label: "**Fechar** a aba." },
+      ],
+    });
+
+    await page4.getByRole("menuitem", { name: "Fechar" }).click();
+    await expect(page4.getByRole("heading", { name: "Fechar a sessão?" })).toBeVisible();
+    await m.step(page4, {
+      title: "Confirmação ao fechar uma sessão ativa",
+      text: `Fechar uma aba com a sessão **conectada** encerra o que estiver rodando nela, então o aplicativo pergunta antes. Marque **Não perguntar novamente** se preferir fechar direto (como nas abas de um navegador). Abas de sessões já **encerradas** ou **caídas** fecham sem perguntar. Você também pode fechar uma aba com o **botão do meio** do mouse (a roda) sobre o título; vale a mesma confirmação.`,
+      shot: "confirmar-fechar",
+      crop: page4.locator(".modal"),
+      callouts: [
+        { target: page4.getByLabel("Não perguntar novamente"), at: "tl", label: "**Não perguntar novamente**: fecha as próximas direto." },
+        { target: page4.getByRole("button", { name: "Fechar sessão" }), at: "tl", label: "Confirma e encerra a sessão." },
+      ],
+      notes: [{ kind: "atencao", text: "Depois de marcar a opção, o aviso só volta a aparecer se você apagar o arquivo de preferências (`settings.json`, na pasta de dados do aplicativo). Uma tela de ajustes para isso ainda não existe." }],
+    });
   },
 };
 export default chapter;
