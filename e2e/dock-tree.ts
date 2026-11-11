@@ -389,6 +389,73 @@ try {
     await page.setViewportSize({ width: 1280, height: 1000 });
     await expect.poll(rows).toBe(8);
   });
+
+  // ---- confirmações do app (U12) ----
+  const dialog = (page: Page) => page.getByRole("alertdialog");
+  const statusText = (page: Page) => page.locator(".status .text");
+
+  await scenario("excluir uma conexão: foco em Cancelar, Esc cancela e confirmar exclui junto com a senha (U12)", async (page) => {
+    await treeRow(page, "bastiao").hover();
+    await treeRow(page, "bastiao").getByTitle("Excluir").click();
+    await expect(dialog(page).getByRole("heading", { name: "Excluir conexão?" })).toBeVisible();
+    await expect(dialog(page)).toContainText("bastiao");
+    await expect(dialog(page).getByRole("button", { name: "Cancelar" })).toBeFocused(); // Enter distraído não apaga
+    await page.keyboard.press("Escape");
+    await expect(dialog(page)).toBeHidden();
+    await expect(treeRow(page, "bastiao")).toBeVisible();
+
+    await treeRow(page, "bastiao").getByTitle("Excluir").click();
+    await dialog(page).getByRole("button", { name: "Excluir" }).click();
+    await expect(treeRow(page, "bastiao")).toBeHidden();
+    await expect(statusText(page)).toContainText("excluído");
+    expect((await disk(page)).secrets["bastiao"]).toBeUndefined();
+  });
+
+  await scenario("excluir uma pasta informa quantas conexões estão dentro (U12)", async (page) => {
+    await rowMenu(page, "Produção");
+    await page.getByRole("menuitem", { name: "Excluir" }).click();
+    await expect(dialog(page).getByRole("heading", { name: "Excluir pasta?" })).toBeVisible();
+    await expect(dialog(page)).toContainText("as 3 conexões que estão dentro dela");
+    await dialog(page).getByRole("button", { name: "Cancelar" }).click();
+    await expect(treeRow(page, "web-01")).toBeVisible();
+  });
+
+  await scenario("clicar fora da caixa cancela e Enter no botão focado também (U12)", async (page) => {
+    await treeRow(page, "bastiao").hover();
+    await treeRow(page, "bastiao").getByTitle("Excluir").click();
+    await page.locator(".modal-backdrop").click({ position: { x: 5, y: 5 } });
+    await expect(dialog(page)).toBeHidden();
+    await expect(treeRow(page, "bastiao")).toBeVisible();
+    await treeRow(page, "bastiao").hover();
+    await treeRow(page, "bastiao").getByTitle("Excluir").click();
+    await page.keyboard.press("Enter"); // foco em Cancelar: cancela
+    await expect(dialog(page)).toBeHidden();
+    await expect(treeRow(page, "bastiao")).toBeVisible();
+  });
+
+  await scenario("host desconhecido: mostra o fingerprint, recusar não confia e confiar segue o teste (U12)", async (page) => {
+    await page.evaluate(() => (window as unknown as { __mock: { behavior(id: string, b: object): void } }).__mock.behavior("web-02", { unknownHost: true }));
+    await treeRow(page, "web-02").hover();
+    await treeRow(page, "web-02").getByTitle("Testar (só autentica)").click();
+    await expect(dialog(page).getByRole("heading", { name: "Host desconhecido" })).toBeVisible();
+    await expect(dialog(page).locator(".confirm-detail code")).toContainText("SHA256:");
+    await expect(dialog(page).getByRole("button", { name: "Cancelar" })).toBeFocused(); // nunca confia por padrão
+    await dialog(page).getByRole("button", { name: "Cancelar" }).click();
+    await expect(statusText(page)).toContainText("host não confiado");
+
+    await treeRow(page, "web-02").hover();
+    await treeRow(page, "web-02").getByTitle("Testar (só autentica)").click();
+    await dialog(page).getByRole("button", { name: "Confiar e continuar" }).click();
+    await expect(statusText(page)).toContainText("web-02: autenticação OK");
+  });
+
+  await scenario("host desconhecido ao abrir uma sessão também usa a caixa do app (U12)", async (page) => {
+    await page.evaluate(() => (window as unknown as { __mock: { behavior(id: string, b: object): void } }).__mock.behavior("web-02", { unknownHost: true }));
+    await treeRow(page, "web-02").dblclick();
+    await expect(dialog(page).getByRole("heading", { name: "Host desconhecido" })).toBeVisible();
+    await dialog(page).getByRole("button", { name: "Confiar e continuar" }).click();
+    await expect(page.locator(".xterm-rows").last()).toContainText(":~$");
+  });
 } finally {
   await browser.close();
   await server.close();

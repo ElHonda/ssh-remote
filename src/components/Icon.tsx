@@ -23,6 +23,8 @@ const paths = {
   copy: <><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15V6a2 2 0 0 1 2-2h9" /></>,
   float: <><rect x="3" y="6" width="13" height="11" rx="2" /><path d="M8 6V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-1" /></>,
   dock: <><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 10h18M9 10v10" /></>,
+  alert: <><path d="M12 3l10 18H2z" /><path d="M12 10v5M12 18.2h.01" /></>,
+  shield: <><path d="M12 3l8 3v6c0 4.5-3.2 7.8-8 9-4.8-1.2-8-4.5-8-9V6z" /><path d="M12 8v5M12 15.8h.01" /></>,
 } as const;
 
 export type IconName = keyof typeof paths;

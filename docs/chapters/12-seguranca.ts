@@ -34,8 +34,18 @@ const chapter: Chapter = {
       callouts: [{ target: page.locator(".status .text"), at: "tr", label: "Autenticação recusada." }],
     });
 
+    await page.evaluate(() => (window as unknown as MockWindow).__mock.behavior("web-02", { unknownHost: true }));
+    await rowAction(page, "web-02", "Testar (só autentica)");
+    const trust = page.getByRole("alertdialog");
+    await expect(trust.getByRole("heading", { name: "Host desconhecido" })).toBeVisible();
     await m.step(page, {
       title: "Confiando num servidor novo",
+      shot: "host-novo",
+      crop: trust,
+      callouts: [
+        { target: trust.locator(".confirm-detail code"), at: "tl", label: "A **impressão digital** (*fingerprint*) da chave do servidor. Compare com a que o administrador informou." },
+        { target: trust.getByRole("button", { name: "Confiar e continuar" }), at: "tl", label: "Só confie se a impressão digital conferir." },
+      ],
       text: `Na **primeira vez** que você conecta a um servidor, o aplicativo mostra a **impressão digital** (*fingerprint*) da chave dele e pergunta se você confia. Compare com a que o administrador do servidor informou e responda **Sim** só se forem iguais. A partir daí, o aplicativo memoriza e confere a cada conexão.
 
 Se a chave de um servidor **mudar** depois, a conexão é **interrompida antes de enviar qualquer senha** e uma mensagem de **ALERTA** explica o que aconteceu.`,
@@ -44,6 +54,8 @@ Se a chave de um servidor **mudar** depois, a conexão é **interrompida antes d
         { kind: "dica", text: "Em conexões com jump host, a identidade de **cada salto** é conferida separadamente." },
       ],
     });
+    await trust.getByRole("button", { name: "Confiar e continuar" }).click();
+    await expect(statusBar(page)).toContainText("web-02: autenticação OK");
 
     await m.step(page, {
       title: "Onde ficam os seus dados",
