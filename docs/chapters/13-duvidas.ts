@@ -25,6 +25,8 @@ const chapter: Chapter = {
 | Reconectar uma sessão encerrada ou caída | **Enter** no terminal |
 | Dividir a tela | Arraste uma **aba** (ou uma **conexão** da barra lateral) para a borda de um painel |
 | Mais um terminal no mesmo servidor | **Duplicar sessão** no canto do painel, ou **Duplicar** na conexão |
+| Renomear, duplicar ou fechar uma aba | **Botão direito** na aba |
+| Fechar uma aba rapidamente | **Botão do meio** do mouse no título da aba |
 | Soltar um painel sobre a tela | **Destacar como painel flutuante** no canto do painel |
 | Mover conexões entre pastas | **Arraste** e solte na pasta |
 | Ver o que vale numa conexão que herda | **Editar** na conexão |`);

@@ -136,6 +136,13 @@ code,kbd{font:.9em ui-monospace,Menlo,Consolas,monospace;background:#f3f4f6;bord
 <h3 id="6-7-arrastando-uma-conexao-para-a-tela">6.7 Arrastando uma conexão para a tela</h3><p>Em vez de dar dois cliques, <strong>arraste a conexão</strong> da barra lateral e solte na área de sessões. Solte na <strong>borda</strong> de um painel para dividir a tela, no <strong>centro</strong> para abrir como nova aba desse painel, ou numa área vazia para abrir como primeira sessão. Arrastar uma <strong>pasta</strong> abre todas as conexões dela.</p>
 
 <div class="shot"><figure><img src="img/06-arrastar-conexao.png" alt="Arrastando uma conexão para a tela" loading="lazy"></figure><ol class="legend"><li>Sessão que já estava aberta.</li><li>Conexão <strong>solta na borda direita</strong>: abriu num painel ao lado.</li></ol></div>
+<h3 id="6-8-menu-da-aba-renomear-duplicar-e-fechar">6.8 Menu da aba: renomear, duplicar e fechar</h3><p>Clique com o <strong>botão direito</strong> numa aba para abrir o menu. <strong>Renomear</strong> dá um nome seu à aba (por exemplo, “logs do deploy”); deixe em branco para voltar ao nome da conexão. O nome escolhido é guardado junto com o layout. <strong>Duplicar</strong> abre outra sessão no mesmo host e <strong>Fechar</strong> encerra a aba.</p>
+
+<div class="shot"><figure><img src="img/06-menu-da-aba.png" alt="Menu da aba: renomear, duplicar e fechar" loading="lazy"></figure><ol class="legend"><li><strong>Renomear</strong> a aba.</li><li><strong>Duplicar</strong>: outra sessão no mesmo host.</li><li><strong>Fechar</strong> a aba.</li></ol></div>
+<h3 id="6-9-confirmacao-ao-fechar-uma-sessao-ativa">6.9 Confirmação ao fechar uma sessão ativa</h3><p>Fechar uma aba com a sessão <strong>conectada</strong> encerra o que estiver rodando nela, então o aplicativo pergunta antes. Marque <strong>Não perguntar novamente</strong> se preferir fechar direto (como nas abas de um navegador). Abas de sessões já <strong>encerradas</strong> ou <strong>caídas</strong> fecham sem perguntar. Você também pode fechar uma aba com o <strong>botão do meio</strong> do mouse (a roda) sobre o título; vale a mesma confirmação.</p>
+
+<div class="shot"><figure><img src="img/06-confirmar-fechar.png" alt="Confirmação ao fechar uma sessão ativa" loading="lazy"></figure><ol class="legend"><li><strong>Não perguntar novamente</strong>: fecha as próximas direto.</li><li>Confirma e encerra a sessão.</li></ol></div>
+<div class="note atencao"><strong>Atenção:</strong> Depois de marcar a opção, o aviso só volta a aparecer se você apagar o arquivo de preferências (<code>settings.json</code>, na pasta de dados do aplicativo). Uma tela de ajustes para isso ainda não existe.</div>
 </section>
 <section><h2 id="7-quedas-e-reconexao">7. Quedas e reconexão</h2><p>Redes falham e servidores reiniciam. Quando uma sessão cai, o aplicativo avisa o motivo e oferece reconectar, <strong>sem perder o histórico</strong> da tela. Para conexões importantes, ele pode reconectar sozinho.</p>
 
@@ -318,6 +325,14 @@ code,kbd{font:.9em ui-monospace,Menlo,Consolas,monospace;background:#f3f4f6;bord
 <tr>
 <td>Mais um terminal no mesmo servidor</td>
 <td><strong>Duplicar sessão</strong> no canto do painel, ou <strong>Duplicar</strong> na conexão</td>
+</tr>
+<tr>
+<td>Renomear, duplicar ou fechar uma aba</td>
+<td><strong>Botão direito</strong> na aba</td>
+</tr>
+<tr>
+<td>Fechar uma aba rapidamente</td>
+<td><strong>Botão do meio</strong> do mouse no título da aba</td>
 </tr>
 <tr>
 <td>Soltar um painel sobre a tela</td>

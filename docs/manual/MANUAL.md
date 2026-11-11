@@ -363,6 +363,31 @@ Em vez de dar dois cliques, **arraste a conexão** da barra lateral e solte na �
 1. Sessão que já estava aberta.
 2. Conexão **solta na borda direita**: abriu num painel ao lado.
 
+### 6.8 Menu da aba: renomear, duplicar e fechar
+
+Clique com o **botão direito** numa aba para abrir o menu. **Renomear** dá um nome seu à aba (por exemplo, “logs do deploy”); deixe em branco para voltar ao nome da conexão. O nome escolhido é guardado junto com o layout. **Duplicar** abre outra sessão no mesmo host e **Fechar** encerra a aba.
+
+![Menu da aba: renomear, duplicar e fechar](img/06-menu-da-aba.png)
+
+**Na imagem:**
+
+1. **Renomear** a aba.
+2. **Duplicar**: outra sessão no mesmo host.
+3. **Fechar** a aba.
+
+### 6.9 Confirmação ao fechar uma sessão ativa
+
+Fechar uma aba com a sessão **conectada** encerra o que estiver rodando nela, então o aplicativo pergunta antes. Marque **Não perguntar novamente** se preferir fechar direto (como nas abas de um navegador). Abas de sessões já **encerradas** ou **caídas** fecham sem perguntar. Você também pode fechar uma aba com o **botão do meio** do mouse (a roda) sobre o título; vale a mesma confirmação.
+
+![Confirmação ao fechar uma sessão ativa](img/06-confirmar-fechar.png)
+
+**Na imagem:**
+
+1. **Não perguntar novamente**: fecha as próximas direto.
+2. Confirma e encerra a sessão.
+
+> **Atenção:** Depois de marcar a opção, o aviso só volta a aparecer se você apagar o arquivo de preferências (`settings.json`, na pasta de dados do aplicativo). Uma tela de ajustes para isso ainda não existe.
+
 ## 7. Quedas e reconexão
 
 Redes falham e servidores reiniciam. Quando uma sessão cai, o aplicativo avisa o motivo e oferece reconectar, **sem perder o histórico** da tela. Para conexões importantes, ele pode reconectar sozinho.
@@ -689,6 +714,8 @@ Sim, e sem repetir: defina o usuário e a senha **na pasta** e marque **Herdar d
 | Reconectar uma sessão encerrada ou caída | **Enter** no terminal |
 | Dividir a tela | Arraste uma **aba** (ou uma **conexão** da barra lateral) para a borda de um painel |
 | Mais um terminal no mesmo servidor | **Duplicar sessão** no canto do painel, ou **Duplicar** na conexão |
+| Renomear, duplicar ou fechar uma aba | **Botão direito** na aba |
+| Fechar uma aba rapidamente | **Botão do meio** do mouse no título da aba |
 | Soltar um painel sobre a tela | **Destacar como painel flutuante** no canto do painel |
 | Mover conexões entre pastas | **Arraste** e solte na pasta |
 | Ver o que vale numa conexão que herda | **Editar** na conexão |
