@@ -9,7 +9,7 @@ import { chromium, type Page } from "playwright";
 import { expect } from "@playwright/test";
 import { serveDist } from "../docs/lib/server";
 import { LAB_ROOTS, LAB_SECRETS, VAULT_PASSWORD } from "../docs/lib/seeds";
-import { ready, treeRow, openSession } from "../docs/lib/actions";
+import { ready, treeRow, openSession, typeCommand } from "../docs/lib/actions";
 
 const MOCK_JS = readFileSync(resolve(import.meta.dirname, "..", "docs", "mock", "tauri-mock.js"), "utf8");
 const server = await serveDist(resolve(import.meta.dirname, "..", "dist"));
@@ -17,7 +17,9 @@ const browser = await chromium.launch();
 
 type N = { id: string; name: string; kind: string; children?: N[]; secret_ref?: string | null };
 const disk = (page: Page) =>
-  page.evaluate(() => JSON.parse(sessionStorage.getItem("__mock_state__") ?? "{}") as { roots: N[]; secrets: Record<string, string> });
+  page.evaluate(() => JSON.parse(sessionStorage.getItem("__mock_state__") ?? "{}") as {
+    roots: N[]; secrets: Record<string, string>; settings?: { confirm_close_session: boolean };
+  });
 const find = (ns: N[], f: (n: N) => boolean): N | undefined => {
   for (const n of ns) { if (f(n)) return n; const r = n.children && find(n.children, f); if (r) return r; }
 };
@@ -138,6 +140,121 @@ try {
     const { roots } = await disk(page);
     const clone = find(roots, (n) => n.name === "Produção (cópia)")!;
     expect(clone.children?.map((c) => c.name)).toEqual(["web-01", "web-02", "db-01"]);
+  });
+
+  // ---- abas: confirmar ao fechar, botão do meio, menu de contexto (U9, U10, U11) ----
+  const confirm = (page: Page) => page.getByRole("heading", { name: "Fechar a sessão?" });
+  const closeBtn = (page: Page, name: string) => tabs(page, name).first().getByRole("button", { name: /^Fechar/ });
+
+  await scenario("fechar uma sessão ativa pede confirmação; cancelar mantém a aba (U9)", async (page) => {
+    await openSession(page, "web-01");
+    await closeBtn(page, "web-01").click();
+    await expect(confirm(page)).toBeVisible();
+    await page.getByRole("button", { name: "Cancelar" }).click();
+    await expect(confirm(page)).toBeHidden();
+    await expect(tabs(page, "web-01")).toHaveCount(1);
+    await closeBtn(page, "web-01").click();
+    await page.getByRole("button", { name: "Fechar sessão" }).click();
+    await expect(tabs(page, "web-01")).toHaveCount(0);
+  });
+
+  await scenario("\"não perguntar novamente\" vale para as próximas abas e sobrevive a reiniciar (U9)", async (page) => {
+    await openSession(page, "web-01");
+    await closeBtn(page, "web-01").click();
+    await page.getByLabel("Não perguntar novamente").check();
+    await page.getByRole("button", { name: "Fechar sessão" }).click();
+    await expect(tabs(page, "web-01")).toHaveCount(0);
+    await expect.poll(async () => (await disk(page)).settings?.confirm_close_session).toBe(false);
+    await openSession(page, "web-02");
+    await closeBtn(page, "web-02").click();
+    await expect(confirm(page)).toBeHidden();
+    await expect(tabs(page, "web-02")).toHaveCount(0);
+    // Reiniciar o app: a preferência continua valendo.
+    await page.reload();
+    await ready(page);
+    await openSession(page, "web-01");
+    await closeBtn(page, "web-01").click();
+    await expect(confirm(page)).toBeHidden();
+    await expect(tabs(page, "web-01")).toHaveCount(0);
+  });
+
+  await scenario("uma sessão já encerrada fecha sem perguntar (U9)", async (page) => {
+    await openSession(page, "web-01");
+    await typeCommand(page, "exit");
+    await expect(page.locator(".session-bar")).toContainText("Sessão encerrada");
+    await closeBtn(page, "web-01").click();
+    await expect(confirm(page)).toBeHidden();
+    await expect(tabs(page, "web-01")).toHaveCount(0);
+  });
+
+  await scenario("o botão do meio fecha a aba, com a mesma confirmação (U10)", async (page) => {
+    await openSession(page, "web-01");
+    await tabs(page, "web-01").first().click({ button: "middle" });
+    await expect(confirm(page)).toBeVisible();
+    await page.getByRole("button", { name: "Cancelar" }).click();
+    await expect(tabs(page, "web-01")).toHaveCount(1);
+    await tabs(page, "web-01").first().click({ button: "middle" });
+    await page.getByLabel("Não perguntar novamente").check();
+    await page.getByRole("button", { name: "Fechar sessão" }).click();
+    await expect(tabs(page, "web-01")).toHaveCount(0);
+    // Sem o aviso, o botão do meio fecha direto.
+    await openSession(page, "web-01");
+    await tabs(page, "web-01").first().click({ button: "middle" });
+    await expect(tabs(page, "web-01")).toHaveCount(0);
+  });
+
+  await scenario("botão direito na aba: renomear, duplicar e fechar (U11)", async (page) => {
+    await openSession(page, "web-01");
+    await tabs(page, "web-01").first().click({ button: "right" });
+    await expect(page.getByRole("menuitem")).toHaveText(["Renomear", "Duplicar", "Fechar"]);
+    await page.getByRole("menuitem", { name: "Duplicar" }).click();
+    await expect(tabs(page, "web-01")).toHaveCount(2);
+
+    await tabs(page, "web-01").first().click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Renomear" }).click();
+    await page.getByLabel("Nome da aba").fill("  logs do deploy ");
+    await page.getByRole("button", { name: "Renomear" }).click();
+    await expect(tabs(page, "logs do deploy")).toHaveCount(1);
+
+    await tabs(page, "logs do deploy").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Fechar" }).click();
+    await expect(confirm(page)).toBeVisible();
+    await page.getByRole("button", { name: "Fechar sessão" }).click();
+    await expect(tabs(page, "logs do deploy")).toHaveCount(0);
+  });
+
+  await scenario("o nome da aba vazio volta ao da conexão e o personalizado sobrevive a reabrir (U11)", async (page) => {
+    await openSession(page, "web-01");
+    await tabs(page, "web-01").first().click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Renomear" }).click();
+    await page.getByLabel("Nome da aba").fill("produção");
+    await page.getByRole("button", { name: "Renomear" }).click();
+    await expect(tabs(page, "produção")).toHaveCount(1);
+    await page.waitForTimeout(1500); // autosave do layout
+    await page.reload();
+    await ready(page);
+    await page.getByRole("button", { name: "Reabrir" }).click();
+    await expect(tabs(page, "produção")).toHaveCount(1);
+
+    await tabs(page, "produção").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Renomear" }).click();
+    await page.getByLabel("Nome da aba").fill("   ");
+    await page.getByRole("button", { name: "Renomear" }).click();
+    await expect(tabs(page, "web-01")).toHaveCount(1);
+  });
+
+  await scenario("o menu nativo do navegador não aparece na barra lateral nem nas abas (U7)", async (page) => {
+    await openSession(page, "web-01");
+    // Um `contextmenu` cancelável por seletor; true = o app o cancelou (menu nativo suprimido).
+    const prevented = (selectors: string[]) =>
+      page.evaluate((sels) => sels.map((sel) => {
+        const ev = new MouseEvent("contextmenu", { bubbles: true, cancelable: true });
+        document.querySelector(sel)!.dispatchEvent(ev);
+        return ev.defaultPrevented;
+      }), selectors);
+    expect(await prevented(['[role="treeitem"]', ".dv-tab", ".status"])).toEqual([true, true, true]);
+    // No terminal e nos campos de texto o menu nativo continua (copiar/colar).
+    expect(await prevented([".xterm", ".search input"])).toEqual([false, false]);
   });
 } finally {
   await browser.close();
