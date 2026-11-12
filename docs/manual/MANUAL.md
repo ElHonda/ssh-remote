@@ -24,6 +24,7 @@ Versão 0.1.0. Este manual é gerado automaticamente (`mise run docs`): não edi
 18. [Exportar e importar as suas conexões](#18-exportar-e-importar-as-suas-conexoes)
 19. [Digitar em várias sessões ao mesmo tempo](#19-digitar-em-varias-sessoes-ao-mesmo-tempo)
 20. [Snippets: comandos salvos](#20-snippets-comandos-salvos)
+21. [Lembrar e sugerir comandos](#21-lembrar-e-sugerir-comandos)
 
 ## 1. Conhecendo a tela
 
@@ -835,7 +836,11 @@ Crie **snippets** (**Ctrl+Shift+P**): comandos salvos que você envia à sessão
 
 Sim (recurso experimental): **Abrir em janela separada**, no canto do painel, transforma o grupo de abas numa janela do sistema que você move para onde quiser. As sessões continuam conectadas e fechar a janela as traz de volta. Veja o capítulo *Sessões, abas e painéis*.
 
-### 13.14 Atalhos e gestos úteis
+### 13.14 O aplicativo lembra o que eu digito? E as senhas?
+
+Lembra **os comandos** (para sugerir e repetir), só **neste computador**, e nunca grava **senhas**: o que se digita depois de um pedido de senha, comandos com tokens ou senhas e linhas que começam com espaço ficam de fora. Dá para desligar, guardar só na memória ou apagar tudo em **Preferências > Assistente de comandos**. Veja o capítulo *Lembrar e sugerir comandos*.
+
+### 13.15 Atalhos e gestos úteis
 
 | Quero… | Faça |
 |---|---|
@@ -856,7 +861,7 @@ Sim (recurso experimental): **Abrir em janela separada**, no canto do painel, tr
 | Mover conexões entre pastas | **Arraste** e solte na pasta |
 | Ver o que vale numa conexão que herda | **Editar** na conexão |
 
-### 13.15 Atalhos de teclado
+### 13.16 Atalhos de teclado
 
 Os atalhos do aplicativo usam **Ctrl+Shift+…** para **não tomar** as teclas que os programas de terminal usam (Ctrl+C, Ctrl+D, Ctrl+W, Ctrl+F…).
 
@@ -878,7 +883,7 @@ Os atalhos do aplicativo usam **Ctrl+Shift+…** para **não tomar** as teclas q
 
 Com uma caixa de diálogo aberta, os atalhos ficam desativados.
 
-### 13.16 O que este aplicativo ainda não faz
+### 13.17 O que este aplicativo ainda não faz
 
 Hoje ele **não** faz transferência de arquivos (SFTP) nem redirecionamento de portas. Também não abre RDP ou VNC: é só SSH.
 
@@ -1211,3 +1216,44 @@ O snippet é **colado** no terminal (como se você tivesse digitado) e, se estiv
 2. Confirmação na barra de status.
 
 > **Dica:** Os snippets ficam **no seu computador** (arquivo de dados do aplicativo), valem para **todas** as conexões e não são enviados a lugar nenhum além da sessão que você escolher.
+
+## 21. Lembrar e sugerir comandos
+
+O aplicativo **lembra o que você digita** nos terminais e ajuda a repetir comandos: mostra o **complemento** do que você começou a escrever e deixa **escolher entre os últimos comandos** que começam igual. Tudo acontece **no seu computador**: o aplicativo **nunca escreve nada no servidor** além do que você mesmo digitaria.
+
+### 21.1 A sugestão em cinza
+
+Comece a digitar um comando que você já usou: o **complemento** aparece em **cinza**, depois do cursor, com o comando **mais recente** que começa igual. Aperte **→** para **completar** a linha (o aplicativo só envia as teclas que faltam). A sugestão **nunca é executada sozinha**: **Enter** manda só o que você digitou.
+
+![A sugestão em cinza](img/21-sugestao.png)
+
+**Na imagem:**
+
+1. Sugestão: o complemento do comando mais recente. **→** completa.
+
+### 21.2 Escolhendo com ↑
+
+Digitou o começo de um comando? Aperte **↑** para ver os **últimos comandos com aquele começo**, do mais recente ao mais antigo, e **↑ ↓** para escolher. **Enter** **executa** o escolhido, **→** só o **completa** (para você editar) e **Esc** cancela. Sem nada digitado, **↑** continua sendo do próprio terminal (o histórico do servidor).
+
+![Escolhendo com ↑](img/21-escolha.png)
+
+**Na imagem:**
+
+1. Comandos com o mesmo começo. O escolhido fica em destaque.
+
+> **Dica:** O histórico é **por conexão** (o de produção não aparece em homologação), mas você pode usar o de **todas** as conexões nas Preferências.
+
+### 21.3 Preferências do assistente
+
+Em **Preferências > Assistente de comandos** você escolhe **lembrar neste computador** (o histórico fica guardado entre as aberturas), **só enquanto o aplicativo está aberto** (nada vai ao disco) ou **desligado**. Também escolhe de onde vêm as sugestões e pode **apagar o histórico** quando quiser.
+
+![Preferências do assistente](img/21-preferencias.png)
+
+**Na imagem:**
+
+1. Onde o histórico é guardado (ou desligado).
+2. Apaga tudo o que foi lembrado (pede confirmação).
+
+> **Atenção:** **Senhas não são lembradas**: o que você digita depois de um pedido de senha (sudo, ssh…) é ignorado, assim como comandos com **tokens, chaves ou senhas** (por exemplo, \`export API_TOKEN=…\`, \`curl -u usuario:senha\`, \`mysql -pSenha\`) e linhas que **começam com espaço**. Mesmo assim, o histórico fica em um arquivo **sem criptografia** neste computador: se preferir não guardar, use **Só enquanto o aplicativo está aberto**.
+
+> **Dica:** O assistente só age quando tem **certeza** do que está na linha. Se você edita com as **setas**, **Home/End** ou **Tab**, ele deixa aquela linha de lado (não sugere e não grava), porque não vê o cursor do servidor. Também fica **desligado** em programas de tela cheia (vim, less, htop) e em prompts que não são de shell (python, mysql…).
