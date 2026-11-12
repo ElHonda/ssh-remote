@@ -64,7 +64,7 @@ async function scenario(name: string, fn: (page: Page) => Promise<void>, extra?:
     results.push(`✓ ${name}`);
   } catch (e) {
     await page.screenshot({ path: `e2e-falha-${results.length}.png` }).catch(() => undefined);
-    results.push(`✗ ${name}\n    ${(e as Error).message.split("\n").slice(0, 16).join("\n    ")}`);
+    results.push(`✗ ${name}\n    ${(e as Error).message.split("\n").slice(0, 26).join("\n    ")}`);
     process.exitCode = 1;
   } finally {
     await page.context().close();
@@ -258,7 +258,7 @@ try {
     await expect(tabs(page, "web-01")).toHaveCount(1);
   });
 
-  await scenario("o menu nativo do navegador não aparece na barra lateral nem nas abas (U7)", async (page) => {
+  await scenario("o menu nativo (Voltar, Atualizar, Imprimir…) só existe nos campos de texto (U7)", async (page) => {
     await openSession(page, "web-01");
     // Um `contextmenu` cancelável por seletor; true = o app o cancelou (menu nativo suprimido).
     const prevented = (selectors: string[]) =>
@@ -267,9 +267,10 @@ try {
         document.querySelector(sel)!.dispatchEvent(ev);
         return ev.defaultPrevented;
       }), selectors);
-    expect(await prevented(['[role="treeitem"]', ".dv-tab", ".status"])).toEqual([true, true, true]);
-    // No terminal e nos campos de texto o menu nativo continua (copiar/colar).
-    expect(await prevented([".xterm", ".search input"])).toEqual([false, false]);
+    expect(await prevented(['[role="treeitem"]', ".dv-tab", ".status", ".sidebar", ".dock-body"])).toEqual([true, true, true, true, true]);
+    // O terminal tem menu próprio (inclusive o textarea escondido do xterm); só os campos de texto mantêm o de edição.
+    expect(await prevented([".xterm", ".xterm-helper-textarea"])).toEqual([true, true]);
+    expect(await prevented([".search input"])).toEqual([false]);
   });
 
   // ---- cores e menus da árvore (U7, U8) ----
@@ -694,11 +695,10 @@ try {
   });
 
   await scenario("Ctrl+Shift+C copia a seleção do terminal para a área de transferência (atalhos)", async (page) => {
-    await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
     await openSession(page, "web-01");
     await page.locator(".xterm-rows > div").first().dblclick({ position: { x: 8, y: 6 } }); // seleciona a primeira palavra da linha
     await page.keyboard.press("Control+Shift+C");
-    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe("Welcome");
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __mock: { clipboard(): string } }).__mock.clipboard())).toBe("Welcome");
   });
 
   // ---- autenticação interativa / keyboard-interactive (2FA) ----
@@ -941,6 +941,57 @@ try {
     await importDialog(page).getByRole("button", { name: "Cancelar" }).click();
     await expect(importDialog(page)).toHaveCount(0);
     expect(JSON.stringify((await disk(page)).roots)).toBe(before);
+  });
+
+  // ---- menu de contexto do terminal ----
+  const mockClip = (page: Page) => page.evaluate(() => (window as unknown as { __mock: { clipboard(): string } }).__mock.clipboard());
+  const termMenu = async (page: Page) => {
+    await page.locator(".xterm-rows").last().click({ button: "right", position: { x: 30, y: 8 } });
+    await expect(page.getByRole("menu")).toBeVisible();
+  };
+
+  await scenario("botão direito no terminal abre o menu do app (e não o do navegador)", async (page) => {
+    await openSession(page, "web-01");
+    await termMenu(page);
+    await expect(page.getByRole("menuitem")).toHaveText(["Copiar", "Colar", "Selecionar tudo", "Buscar no terminal (Ctrl+Shift+F)", "Duplicar sessão", "Fechar aba"]);
+    await expect(page.getByRole("menuitem", { name: "Copiar" })).toBeDisabled(); // sem seleção
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("menu")).toBeHidden();
+  });
+
+  await scenario("terminal: Copiar leva a seleção para a área de transferência e Colar escreve na sessão", async (page) => {
+    await openSession(page, "web-01");
+    await page.locator(".xterm-rows > div").first().dblclick({ position: { x: 8, y: 6 } }); // seleciona "Welcome"
+    await termMenu(page);
+    await expect(page.getByRole("menuitem", { name: "Copiar" })).toBeEnabled();
+    await page.getByRole("menuitem", { name: "Copiar" }).click();
+    await expect.poll(() => mockClip(page)).toBe("Welcome");
+
+    await page.evaluate(() => (window as unknown as { __mock: { setClipboard(t: string): void } }).__mock.setClipboard("whoami"));
+    await termMenu(page);
+    await page.getByRole("menuitem", { name: "Colar" }).click();
+    await expect(page.locator(".xterm-rows").last()).toContainText("whoami"); // o texto colado chegou à sessão
+    await page.keyboard.press("Enter");
+    await expect(page.locator(".xterm-rows").last()).toContainText("deploy");
+  });
+
+  await scenario("terminal: Selecionar tudo, Buscar, Duplicar sessão e Fechar aba pelo menu", async (page) => {
+    await openSession(page, "web-01");
+    await termMenu(page);
+    await page.getByRole("menuitem", { name: "Selecionar tudo" }).click();
+    await termMenu(page);
+    await expect(page.getByRole("menuitem", { name: "Copiar" })).toBeEnabled(); // há seleção
+    await page.getByRole("menuitem", { name: /^Buscar no terminal/ }).click();
+    await expect(page.getByRole("search", { name: "Buscar no terminal" })).toBeVisible();
+    await page.keyboard.press("Escape");
+
+    await termMenu(page);
+    await page.getByRole("menuitem", { name: "Duplicar sessão" }).click();
+    await expect(tabs(page, "web-01")).toHaveCount(2);
+    await expect(page.locator(".xterm-rows").last()).toContainText(":~$");
+    await termMenu(page);
+    await page.getByRole("menuitem", { name: "Fechar aba" }).click();
+    await expect(page.getByRole("alertdialog").getByRole("heading", { name: "Fechar a sessão?" })).toBeVisible();
   });
 } finally {
   await browser.close();
