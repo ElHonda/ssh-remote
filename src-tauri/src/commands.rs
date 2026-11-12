@@ -340,6 +340,18 @@ pub fn import_preview(
     })
 }
 
+#[tauri::command]
+pub fn list_snippets() -> Vec<crate::snippets::Snippet> {
+    store::load_snippets()
+}
+
+/// Grava a lista inteira de snippets (validada: nomes, comandos, limites e ids únicos).
+#[tauri::command]
+pub fn save_snippets(snippets: Vec<crate::snippets::Snippet>) -> Result<(), CmdError> {
+    let clean = crate::snippets::validate(snippets).map_err(msg)?;
+    store::save_snippets(&clean).map_err(msg)
+}
+
 /// Exporta as conexões (todas, ou só `node_id` com o que há dentro) para um arquivo JSON, **sem senhas**.
 #[tauri::command]
 pub fn export_connections(

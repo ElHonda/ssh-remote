@@ -4,6 +4,7 @@ pub mod keystore;
 pub mod model;
 pub mod resolve;
 pub mod sessions;
+pub mod snippets;
 pub mod ssh;
 pub mod store;
 pub mod target;
@@ -28,6 +29,8 @@ pub fn run() {
             commands::save_connections,
             commands::import_preview,
             commands::import_mremoteng,
+            commands::list_snippets,
+            commands::save_snippets,
             commands::export_connections,
             commands::import_native_preview,
             commands::import_native,
