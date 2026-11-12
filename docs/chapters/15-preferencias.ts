@@ -84,6 +84,7 @@ const chapter: Chapter = {
       ],
       notes: [
         { kind: "dica", text: "Em **qualquer** modo, **Shift + botão direito** abre o menu completo (Duplicar sessão, Buscar, Fechar aba…)." },
+        { kind: "dica", text: "O mouse também pode ser **por conexão**: no formulário da conexão (**Mouse no terminal desta conexão**) ou no menu do terminal (**Shift + botão direito > Mouse desta conexão**). Quem tem modo próprio ignora a preferência global; **Global** volta a segui-la. Vale na hora nas sessões abertas, e é por **conexão**, não por aba." },
         { kind: "atencao", text: "No estilo mRemoteNG/PuTTY **cada seleção substitui** o que estava na área de transferência, mesmo que você só quisesse destacar o texto." },
       ],
     });
