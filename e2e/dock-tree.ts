@@ -1366,6 +1366,115 @@ try {
     await expect(page.getByRole("menu")).toBeVisible();
     await page.keyboard.press("Escape");
   });
+
+  // ---- janela separada (pop-out, experimental) ----
+  async function popOut(page: Page) {
+    const [popup] = await Promise.all([page.waitForEvent("popup"), page.getByRole("button", { name: "Abrir em janela separada" }).first().click()]);
+    await popup.waitForLoadState();
+    await expect(popup.locator(".dv-tab").first()).toBeVisible();
+    return popup;
+  }
+  const mainTabs = (page: Page) => page.locator(".dv-tab");
+
+  await scenario("janela separada: o grupo sai da janela principal e o terminal funciona na nova janela", async (page) => {
+    await openSession(page, "web-01");
+    const popup = await popOut(page);
+    expect(new URL(popup.url()).pathname).toBe("/popout.html"); // só a página em branco do app
+    await expect(popup.locator(".dv-tab", { hasText: "web-01" })).toBeVisible();
+    await expect(mainTabs(page)).toHaveCount(0); // saiu da janela principal
+    await expect(page.locator(".empty").first()).toBeVisible(); // a principal volta ao estado vazio
+    await expect(popup.locator(".xterm-rows")).toContainText(":~$");
+    await popup.locator(".xterm").click();
+    await popup.keyboard.type("whoami", { delay: 10 });
+    await popup.keyboard.press("Enter");
+    await expect(popup.locator(".xterm-rows")).toContainText("deploy"); // a digitação chega à sessão, que continua viva
+    await popup.close({ runBeforeUnload: true });
+  });
+
+  await scenario("janela separada: os botões e atalhos do painel funcionam dentro dela", async (page) => {
+    await openSession(page, "web-01");
+    const popup = await popOut(page);
+    await popup.getByRole("button", { name: "Duplicar sessão" }).click(); // o React da janela principal atende cliques da filha
+    await expect(popup.locator(".dv-tab", { hasText: "web-01" })).toHaveCount(2);
+    await popup.locator(".dv-tab", { hasText: "web-01" }).first().click({ button: "right" });
+    await expect(popup.getByRole("menuitem")).toHaveText(["Renomear", "Duplicar", "Fechar"]);
+    await popup.keyboard.press("Escape");
+    await popup.close({ runBeforeUnload: true });
+  });
+
+  await scenario("janela separada: fechar a janela devolve as abas à janela principal, com as sessões vivas", async (page) => {
+    await openSession(page, "web-01");
+    const popup = await popOut(page);
+    await popup.getByRole("button", { name: "Duplicar sessão" }).click();
+    await expect(popup.locator(".dv-tab")).toHaveCount(2);
+    await popup.close({ runBeforeUnload: true });
+    await expect(mainTabs(page)).toHaveCount(2); // as duas voltaram
+    await expect(page.locator(".xterm-rows").last()).toContainText(":~$"); // e a sessão continua conectada
+    await page.locator(".xterm").last().click();
+    await page.keyboard.type("hostname", { delay: 10 });
+    await page.keyboard.press("Enter");
+    await expect(page.locator(".xterm-rows").last()).toContainText("web-01");
+  });
+
+  await scenario("janela separada: o botão Devolver traz o grupo de volta", async (page) => {
+    await openSession(page, "web-01");
+    const popup = await popOut(page);
+    await popup.getByRole("button", { name: "Devolver à janela principal" }).click();
+    await expect(mainTabs(page)).toHaveCount(1);
+    await expect(page.getByRole("button", { name: "Abrir em janela separada" })).toBeVisible(); // o botão voltou a oferecer abrir
+  });
+
+  await scenario("janela separada: o layout salvo não guarda a janela (ela não sobrevive a reiniciar)", async (page) => {
+    await openSession(page, "web-01");
+    await openSession(page, "web-02");
+    const popup = await popOut(page); // leva o grupo da aba ativa
+    await page.waitForTimeout(1800); // autosave do layout
+    const saved = await page.evaluate(() => JSON.parse(sessionStorage.getItem("__mock_state__") ?? "{}").workspace ?? null) as { popoutGroups?: unknown[]; panels?: Record<string, unknown> } | null;
+    expect(saved?.popoutGroups ?? []).toEqual([]);
+    expect(Object.keys(saved?.panels ?? {}).length).toBeLessThan(2); // os painéis da janela separada não entram
+    await popup.close({ runBeforeUnload: true });
+  });
+
+  await scenario("janela separada: redimensionar a janela filha reajusta o terminal", async (page) => {
+    await openSession(page, "web-01");
+    const popup = await popOut(page);
+    await popup.setViewportSize({ width: 1000, height: 700 });
+    const rows = () => popup.locator(".xterm-rows > div").count();
+    await expect.poll(rows).toBeGreaterThan(20);
+    const big = await rows();
+    await popup.setViewportSize({ width: 700, height: 360 });
+    await expect.poll(rows).toBeLessThan(big); // o terminal acompanhou o tamanho da janela
+    await popup.close({ runBeforeUnload: true });
+  });
+
+  await scenario("janela separada: nasce no tema atual e acompanha a troca de tema", async (page) => {
+    await openSession(page, "web-01");
+    await page.getByRole("button", { name: "Alternar tema" }).click(); // claro
+    await expect.poll(() => themeOf(page)).toBe("light");
+    const popup = await popOut(page);
+    const popupTheme = () => popup.evaluate(() => document.documentElement.dataset.theme);
+    await expect.poll(popupTheme).toBe("light"); // já nasce no tema atual
+    // O contêiner da janela separada usa as cores do app (a barra de abas não fica no cinza padrão do dockview).
+    const tabsBg = () => popup.locator(".dv-tabs-and-actions-container").first().evaluate((e) => getComputedStyle(e).backgroundColor);
+    await expect(popup.locator("#dv-popout-window")).toHaveClass(/dockview-theme-sshr/);
+    await expect.poll(tabsBg).toBe("rgb(255, 255, 255)"); // --surface do tema claro
+    await page.getByRole("button", { name: "Alternar tema" }).click(); // volta ao escuro com a janela aberta
+    await expect.poll(popupTheme).toBe("dark");
+    await expect.poll(tabsBg).toBe("rgb(15, 22, 38)"); // --surface do tema escuro
+    await popup.close({ runBeforeUnload: true });
+  });
+
+  await scenario("janela separada: o terminal repinta ao voltar para a janela principal (não fica em branco)", async (page) => {
+    await openSession(page, "web-01");
+    await page.locator(".xterm").last().click();
+    await page.keyboard.type("hostname", { delay: 10 });
+    await page.keyboard.press("Enter");
+    await expect(page.locator(".xterm-rows").last()).toContainText("web-01");
+    const popup = await popOut(page);
+    await expect(popup.locator(".xterm-rows")).toContainText("hostname");
+    await popup.close({ runBeforeUnload: true });
+    await expect(page.locator(".xterm-rows").last()).toContainText("hostname"); // o histórico está lá de novo
+  });
 } finally {
   await browser.close();
   await server.close();
