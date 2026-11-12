@@ -1,5 +1,6 @@
 use crate::import::apply;
-use crate::import::merge::{MergeMode, MergeSummary};
+use crate::import::merge::{plan_merge, MergeMode, MergePlan, MergeSummary};
+use crate::import::sshconfig;
 use crate::keystore::{auto_unlock, AutoUnlock, OsStore, SecretStore};
 use crate::model::{ImportReport, Node};
 use crate::resolve::{self, Effective, FolderView};
@@ -336,6 +337,49 @@ pub fn import_preview(
         needs_vault: !p.plan.secrets.is_empty() && guard.is_none(),
         report: p.report,
         summary: p.plan.summary,
+    })
+}
+
+/// Caminho do `~/.ssh/config`, se existir (ponto de partida do seletor de arquivos).
+#[tauri::command]
+pub fn default_ssh_config_path() -> Option<String> {
+    let p = dirs::home_dir()?.join(".ssh").join("config");
+    p.is_file().then(|| p.to_string_lossy().into_owned())
+}
+
+fn sshconfig_plan(path: &str, mode: MergeMode) -> Result<(ImportReport, MergePlan, u32), CmdError> {
+    let imp = sshconfig::load_from_path(std::path::Path::new(path)).map_err(msg)?;
+    let existing = store::load_connections();
+    let plan = plan_merge(&existing.roots, &imp.roots, &HashMap::new(), mode, &|_| {
+        None
+    });
+    Ok((imp.report, plan, existing.version))
+}
+
+/// Prévia da importação do `ssh_config`: o que mudaria, sem gravar nada.
+#[tauri::command]
+pub fn import_sshconfig_preview(path: String, mode: MergeMode) -> Result<ImportPreview, CmdError> {
+    let (report, plan, _) = sshconfig_plan(&path, mode)?;
+    Ok(ImportPreview {
+        needs_vault: false,
+        report,
+        summary: plan.summary,
+    })
+}
+
+/// Aplica a importação do `ssh_config` (não há senhas: o cofre não é tocado).
+#[tauri::command]
+pub fn import_sshconfig(path: String, mode: MergeMode) -> Result<ImportPreview, CmdError> {
+    let (report, plan, version) = sshconfig_plan(&path, mode)?;
+    store::save_connections(&store::Connections {
+        version: version.max(1),
+        roots: plan.roots.clone(),
+    })
+    .map_err(msg)?;
+    Ok(ImportPreview {
+        needs_vault: false,
+        report,
+        summary: plan.summary,
     })
 }
 

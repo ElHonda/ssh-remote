@@ -76,6 +76,8 @@ export interface ImportReport {
   passwords_decrypted: number;
   passwords_failed: number;
   folder_defaults: number;
+  /** Avisos da importação (o que foi ignorado ou aproximado). */
+  warnings: string[];
 }
 
 export type Source = { kind: "own" } | { kind: "folder"; id: string; name: string };
