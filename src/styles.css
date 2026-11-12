@@ -162,7 +162,7 @@ button:disabled { opacity: .45; cursor: default; }
 /* Diálogos */
 .modal-backdrop { position: fixed; inset: 0; background: var(--scrim); display: grid; place-items: center; z-index: 20; }
 .modal { background: var(--elevated); border: 1px solid var(--line); border-radius: 12px; padding: 20px; width: 360px; display: grid; gap: 12px; box-shadow: 0 20px 60px var(--shadow); }
-.modal.wide { width: 460px; max-height: 92vh; overflow-y: auto; overflow-x: hidden; }
+.modal.wide { width: min(460px, 94vw); max-height: 92vh; overflow-y: auto; overflow-x: hidden; }
 .modal h3 { margin: 0; font-size: 15px; }
 .modal .hint { margin: 0; color: var(--muted); font-size: 12px; }
 .modal label { display: grid; gap: 5px; color: var(--muted); font-size: 12px; }
@@ -359,6 +359,13 @@ button.primary.warn-solid { background: var(--warn); color: var(--on-warn); }
 
 /* Preferências */
 .prefs { display: grid; gap: 16px; }
+.modal.prefs { width: min(900px, 94vw); }
+.modal.conn { width: min(820px, 94vw); }
+.prefs-cols, .conn-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 20px 28px; align-items: start; }
+.prefs-col, .conn-col { display: grid; gap: 16px; align-content: start; min-width: 0; }
+.conn-col { gap: 12px; }
+.conn-col > h4 { margin: 0; font-size: 12px; text-transform: uppercase; letter-spacing: .6px; color: var(--muted); padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+@media (max-width: 760px) { .prefs-cols, .conn-cols { grid-template-columns: 1fr; } }
 .prefs section { display: grid; gap: 10px; }
 .prefs h4 { margin: 0; font-size: 12px; text-transform: uppercase; letter-spacing: .6px; color: var(--muted); }
 .prefs .fld .lbl { font-size: 12px; color: var(--muted); }
@@ -451,3 +458,7 @@ button.primary.warn-solid { background: var(--warn); color: var(--on-warn); }
 .ctx-menu .ctx-choices [role="radiogroup"] { display: flex; gap: 2px; flex-wrap: wrap; }
 .ctx-menu .ctx-choices button { padding: 3px 8px; border: 1px solid var(--line); border-radius: 5px; color: var(--fg); font-size: 12px; }
 .ctx-menu .ctx-choices button.on { background: var(--accent-bg); border-color: var(--accent); color: var(--accent); }
+.modal label.mouse-mode { display: flex; align-items: flex-start; gap: 10px; color: var(--fg); font-size: 13px; }
+.modal label.mouse-mode input { width: auto; margin-top: 3px; flex: none; }
+.prefs label.check { align-items: flex-start; color: var(--fg); font-size: 13px; }
+.prefs label.check input { margin-top: 3px; flex: none; }
