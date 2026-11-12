@@ -456,6 +456,19 @@ Aperte **Ctrl+Shift+F** com o terminal em foco para abrir a **busca** no canto d
 
 > **Dica:** A busca percorre o que já saiu na tela e no histórico do terminal da **aba ativa**. Para outra aba, mude de aba e aperte o atalho de novo.
 
+### 6.11 Menu do terminal: copiar e colar
+
+Clique com o **botão direito** no terminal para abrir o menu: **Copiar** (ativo quando há texto selecionado), **Colar**, **Selecionar tudo**, **Buscar**, **Duplicar sessão** e **Fechar aba**. No teclado, **Ctrl+Shift+C** copia e **Ctrl+Shift+V** cola, e **Ctrl+C** continua sendo o interrupt do programa que está rodando.
+
+![Menu do terminal: copiar e colar](img/06-menu-terminal.png)
+
+**Na imagem:**
+
+1. **Copiar** a seleção (dê dois cliques numa palavra para selecioná-la).
+2. **Colar** o que está na área de transferência.
+
+> **Dica:** Fora de campos de texto e do terminal, o clique direito **não abre nada** onde o aplicativo não tem uma ação a oferecer: não aparece o menu do navegador (Voltar, Atualizar, Imprimir…).
+
 ## 7. Quedas e reconexão
 
 Redes falham e servidores reiniciam. Quando uma sessão cai, o aplicativo avisa o motivo e oferece reconectar, **sem perder o histórico** da tela. Para conexões importantes, ele pode reconectar sozinho.
