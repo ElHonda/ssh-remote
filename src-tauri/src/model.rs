@@ -123,6 +123,9 @@ pub struct Connection {
     /// Cor de destaque na árvore e nas abas (id da paleta do frontend, ex.: "blue"). Só visual.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub color: Option<String>,
+    /// Mouse no terminal desta conexão ("menu", "putty" ou "windows"); ausente = usa a preferência global.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub terminal_mouse: Option<String>,
 }
 
 #[derive(Debug, Default, Serialize)]
@@ -156,5 +159,22 @@ mod color_tests {
         assert_eq!(f.color.as_deref(), Some("red"));
         let again: Folder = serde_json::from_str(&serde_json::to_string(&f).unwrap()).unwrap();
         assert_eq!(again, f);
+    }
+
+    #[test]
+    fn terminal_mouse_is_optional_and_omitted_when_unset() {
+        let c: Connection = serde_json::from_str(
+            r#"{"id":"a","name":"a","host":"h","port":22,"user":"u","protocol":"ssh2"}"#,
+        )
+        .unwrap();
+        assert_eq!(c.terminal_mouse, None);
+        assert!(!serde_json::to_string(&c)
+            .unwrap()
+            .contains("terminal_mouse"));
+        let c: Connection = serde_json::from_str(
+            r#"{"id":"a","name":"a","host":"h","port":22,"user":"u","protocol":"ssh2","terminal_mouse":"putty"}"#,
+        )
+        .unwrap();
+        assert_eq!(c.terminal_mouse.as_deref(), Some("putty"));
     }
 }

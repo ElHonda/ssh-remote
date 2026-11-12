@@ -223,6 +223,7 @@ pub fn import(xml: &str, master_password: Option<&str>) -> Result<Import, Import
                             ..Default::default()
                         },
                         color: None,
+                        terminal_mouse: None,
                     }));
             }
             _ => {}

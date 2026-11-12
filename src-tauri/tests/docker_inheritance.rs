@@ -65,6 +65,7 @@ fn wrong_conn(id: &str, host: &str, port: u16) -> Connection {
         auto_reconnect: false,
         inherit: Inherit::default(),
         color: None,
+        terminal_mouse: None,
     }
 }
 

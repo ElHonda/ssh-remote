@@ -301,6 +301,7 @@ pub fn parse(text: &str, env: &Env) -> SshConfigImport {
             auto_reconnect: false,
             inherit: Inherit::default(),
             color: None,
+            terminal_mouse: None,
         });
     }
 

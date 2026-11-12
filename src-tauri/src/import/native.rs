@@ -174,6 +174,7 @@ mod tests {
                 ..Default::default()
             },
             color: Some("blue".into()),
+            terminal_mouse: Some("putty".into()),
         })
     }
 
