@@ -1055,6 +1055,112 @@ try {
     await expect(page.getByRole("heading", { name: "Senha mestra do mRemoteNG" })).toHaveCount(0);
     await expect(statusText(page)).toContainText("Não foi possível importar: este arquivo não é uma exportação do SSH Remote");
   });
+
+  // ---- transmitir a digitação para várias sessões ----
+  const bcDialog = (page: Page) => page.getByRole("dialog", { name: "Transmitir digitação" });
+  const banner = (page: Page) => page.locator(".broadcast-banner");
+  const paneOf = (page: Page, name: string) => page.locator(".dv-groupview", { has: page.locator(".dv-tab", { hasText: name }) });
+  const paneText = (page: Page, name: string) => paneOf(page, name).locator(".xterm-rows");
+  /** Abre as três conexões de Produção lado a lado (grade) e espera todas conectarem. */
+  async function openGrid(page: Page) {
+    await treeRow(page, "Produção").hover();
+    await treeRow(page, "Produção").getByTitle("Abrir todas").click();
+    for (const n of ["web-01", "web-02", "db-01"]) await expect(paneText(page, n)).toContainText(":~$");
+  }
+  const startBroadcast = async (page: Page, uncheck: string[] = []) => {
+    await page.keyboard.press("Control+Shift+B");
+    await expect(bcDialog(page)).toBeVisible();
+    for (const n of uncheck) await bcDialog(page).getByRole("checkbox", { name: n }).uncheck();
+    await bcDialog(page).getByRole("button", { name: /^Iniciar transmissão/ }).click();
+  };
+  const typeIn = async (page: Page, name: string, text: string) => {
+    await paneOf(page, name).locator(".xterm").click();
+    await page.keyboard.type(text, { delay: 10 });
+    await page.keyboard.press("Enter");
+  };
+
+  await scenario("transmitir: o que se digita numa sessão marcada chega às outras marcadas, e só a elas", async (page) => {
+    await openGrid(page);
+    await page.keyboard.press("Control+Shift+B");
+    const dlg = bcDialog(page);
+    await expect(dlg).toBeVisible();
+    await expect(dlg).toContainText("inclusive senhas e comandos destrutivos");
+    await expect(dlg.getByRole("checkbox")).toHaveCount(3);
+    await expect(dlg.getByRole("button", { name: "Iniciar transmissão (3)" })).toBeEnabled(); // todas as conectadas já marcadas
+    await dlg.getByRole("checkbox", { name: "db-01" }).uncheck();
+    await expect(dlg.getByRole("button", { name: "Iniciar transmissão (2)" })).toBeVisible();
+    await dlg.getByRole("button", { name: "Iniciar transmissão (2)" }).click();
+
+    await expect(banner(page)).toContainText("Transmitindo a digitação para 2 sessões");
+    await expect(page.locator(".dv-tab", { hasText: "web-01" }).locator(".tab-bcast")).toHaveCount(1);
+    await expect(page.locator(".dv-tab", { hasText: "web-02" }).locator(".tab-bcast")).toHaveCount(1);
+    await expect(page.locator(".dv-tab", { hasText: "db-01" }).locator(".tab-bcast")).toHaveCount(0);
+
+    await typeIn(page, "web-01", "whoami");
+    await expect(paneText(page, "web-01")).toContainText("deploy");
+    await expect(paneText(page, "web-02")).toContainText("whoami"); // chegou à outra sessão marcada
+    await expect(paneText(page, "web-02")).toContainText("deploy");
+    await expect(paneText(page, "db-01")).not.toContainText("whoami"); // a desmarcada não foi tocada
+  });
+
+  await scenario("uma sessão fora da transmissão não transmite para ninguém", async (page) => {
+    await openGrid(page);
+    await startBroadcast(page, ["db-01"]);
+    await typeIn(page, "db-01", "hostname");
+    await expect(paneText(page, "db-01")).toContainText("db-01");
+    await expect(paneText(page, "web-01")).not.toContainText("hostname");
+    await expect(paneText(page, "web-02")).not.toContainText("hostname");
+  });
+
+  await scenario("Parar (pela faixa) encerra a transmissão e a digitação volta a ser só da sessão", async (page) => {
+    await openGrid(page);
+    await startBroadcast(page);
+    await expect(banner(page)).toContainText("3 sessões");
+    await expect(page.getByRole("button", { name: "Transmitir digitação" }).first()).toHaveAttribute("aria-pressed", "true");
+    await banner(page).getByRole("button", { name: "Parar" }).click();
+    await expect(banner(page)).toHaveCount(0);
+    await expect(statusText(page)).toContainText("Transmissão de digitação encerrada");
+    await expect(page.locator(".tab-bcast")).toHaveCount(0);
+    await typeIn(page, "web-01", "uptime");
+    await expect(paneText(page, "web-01")).toContainText("load average");
+    await expect(paneText(page, "web-02")).not.toContainText("uptime");
+  });
+
+  await scenario("fechar uma sessão tira da transmissão; sobrando uma só, ela acaba", async (page) => {
+    await openGrid(page);
+    await startBroadcast(page, ["db-01"]); // web-01 e web-02
+    await expect(banner(page)).toContainText("2 sessões");
+    await page.locator(".dv-tab", { hasText: "web-02" }).first().click({ button: "middle" });
+    await page.getByRole("alertdialog").getByRole("button", { name: "Fechar sessão" }).click();
+    await expect(banner(page)).toHaveCount(0); // restou só web-01: a transmissão acabou
+    await expect(page.locator(".tab-bcast")).toHaveCount(0);
+  });
+
+  await scenario("a janela exige ao menos duas sessões marcadas e só deixa marcar sessões conectadas", async (page) => {
+    await openGrid(page);
+    await page.keyboard.press("Control+Shift+B");
+    const dlg = bcDialog(page);
+    for (const n of ["web-02", "db-01"]) await dlg.getByRole("checkbox", { name: n }).uncheck();
+    await expect(dlg.getByRole("button", { name: "Iniciar transmissão (1)" })).toBeDisabled();
+    await dlg.getByRole("button", { name: "Marcar todas" }).click();
+    await expect(dlg.getByRole("button", { name: "Iniciar transmissão (3)" })).toBeEnabled();
+    await dlg.getByRole("button", { name: "Limpar" }).click();
+    await expect(dlg.getByRole("button", { name: "Iniciar transmissão (0)" })).toBeDisabled();
+    await page.keyboard.press("Escape");
+    await expect(dlg).toHaveCount(0);
+    await expect(banner(page)).toHaveCount(0); // nada começou
+  });
+
+  await scenario("colar também é transmitido, e o botão do cabeçalho abre a janela", async (page) => {
+    await openGrid(page);
+    await paneOf(page, "web-01").getByRole("button", { name: "Transmitir digitação" }).click();
+    await expect(bcDialog(page)).toBeVisible();
+    await bcDialog(page).getByRole("button", { name: /^Iniciar transmissão/ }).click();
+    await page.evaluate(() => (window as unknown as { __mock: { setClipboard(t: string): void } }).__mock.setClipboard("echo ola"));
+    await paneOf(page, "web-01").locator(".xterm-rows").click({ button: "right", position: { x: 30, y: 8 } });
+    await page.getByRole("menuitem", { name: "Colar" }).click();
+    for (const n of ["web-01", "web-02", "db-01"]) await expect(paneText(page, n)).toContainText("echo ola");
+  });
 } finally {
   await browser.close();
   await server.close();
