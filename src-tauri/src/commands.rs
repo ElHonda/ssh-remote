@@ -340,6 +340,24 @@ pub fn import_preview(
     })
 }
 
+/// Histórico de comandos (assistente de comandos), do arquivo local.
+#[tauri::command]
+pub fn load_history() -> crate::history::History {
+    store::load_history()
+}
+
+/// Grava o histórico inteiro (com os limites aplicados). Só neste computador.
+#[tauri::command]
+pub fn save_history(history: crate::history::History) -> Result<(), CmdError> {
+    store::save_history(&crate::history::sanitize(history)).map_err(msg)
+}
+
+/// Apaga o arquivo do histórico.
+#[tauri::command]
+pub fn clear_history() -> Result<(), CmdError> {
+    store::clear_history().map_err(msg)
+}
+
 #[tauri::command]
 pub fn list_snippets() -> Vec<crate::snippets::Snippet> {
     store::load_snippets()
