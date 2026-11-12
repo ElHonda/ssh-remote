@@ -19,6 +19,7 @@ const chapter: Chapter = {
     await q("Posso usar a mesma senha em várias conexões?", `Sim, e sem repetir: defina o usuário e a senha **na pasta** e marque **Herdar da pasta** nas conexões (capítulo *Pastas que passam valores adiante*).`);
     await q("O servidor pede um código de verificação (2FA)", `Use a autenticação **Interativa** na conexão (capítulo *Servidores com código de verificação*). O aplicativo mostra as perguntas do servidor e envia as suas respostas; a senha guardada, se houver, responde sozinha ao pedido de senha.`);
     await q("Já uso o OpenSSH: posso trazer meus hosts?", `Sim. O botão **Importar do ~/.ssh/config** lê o arquivo (incluindo \`Include\`, \`Host *\` e \`ProxyJump\`) e cria as conexões numa pasta. Veja o capítulo *Importando do ~/.ssh/config*.`);
+    await q("Como faço backup ou levo as conexões para outro computador?", `Use **Exportar conexões** e depois **Importar** no outro computador (capítulo *Exportar e importar as suas conexões*). As **senhas não vão** no arquivo: informe-as de novo depois de importar.`);
     await q("Atalhos e gestos úteis", `| Quero… | Faça |
 |---|---|
 | Abrir o manual | **F1** (ou o botão **?** da barra de ferramentas) |
@@ -47,7 +48,7 @@ ${SHORTCUTS.map((s) => `| **${s.keys}** | ${s.label} |`).join("\n")}
 | **F1** | Abrir o manual |
 
 Com uma caixa de diálogo aberta, os atalhos ficam desativados.`);
-    await q("O que este aplicativo ainda não faz", `Hoje ele **não** faz transferência de arquivos (SFTP), redirecionamento de portas, nem exporta as conexões. Também não abre RDP ou VNC: é só SSH.`);
+    await q("O que este aplicativo ainda não faz", `Hoje ele **não** faz transferência de arquivos (SFTP) nem redirecionamento de portas. Também não abre RDP ou VNC: é só SSH.`);
   },
 };
 export default chapter;

@@ -1,0 +1,44 @@
+{
+  "id": "exportar",
+  "number": 18,
+  "title": "Exportar e importar as suas conexões",
+  "intro": "Para fazer **backup** ou levar as suas conexões a outro computador, exporte-as para um arquivo. O arquivo guarda a **árvore de pastas, os endereços, usuários, chaves, jump hosts, cores e configurações**. As **senhas não vão no arquivo**, de propósito.",
+  "steps": [
+    {
+      "title": "Exportando tudo",
+      "text": "Clique em **Exportar conexões** (a seta para baixo, na barra de ferramentas), escolha onde salvar e pronto: o arquivo é um JSON legível. A barra de status confirma quantas conexões e pastas foram exportadas.",
+      "notes": [
+        {
+          "kind": "atencao",
+          "text": "As **senhas ficam de fora** porque o arquivo pode ser enviado, guardado em nuvem ou aberto por outra pessoa. Depois de importar em outro computador, informe a senha de cada conexão em **Editar** (ou herde de uma pasta)."
+        },
+        {
+          "kind": "dica",
+          "text": "Para exportar **só uma pasta** (ou uma conexão), clique nela com o botão direito e escolha **Exportar…**."
+        }
+      ],
+      "legend": [
+        "**Exportar conexões**.",
+        "Resultado: sempre **sem senhas**."
+      ],
+      "image": "img/18-exportar.png"
+    },
+    {
+      "title": "Exportando só uma pasta",
+      "text": "No menu de contexto de uma **pasta** ou **conexão**, **Exportar…** leva só aquele item e tudo o que há dentro dele. Serve para compartilhar um ambiente com a equipe.",
+      "legend": [
+        "Exporta a pasta **Produção** e as conexões dela."
+      ],
+      "image": "img/18-exportar-pasta.png"
+    },
+    {
+      "title": "Importando o arquivo de volta",
+      "text": "O botão **Importar** (o mesmo do mRemoteNG) reconhece o arquivo exportado pelo aplicativo e mostra a **prévia**: aqui, só a conexão que você apagou é **nova**; o resto **já existe** e não é duplicado. Como o arquivo não tem senhas, o aplicativo avisa que elas devem ser informadas depois.",
+      "legend": [
+        "Lembrete: as senhas não estão no arquivo.",
+        "Traz de volta só o que falta."
+      ],
+      "image": "img/18-importar.png"
+    }
+  ]
+}
