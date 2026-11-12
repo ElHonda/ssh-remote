@@ -6,6 +6,7 @@ use crate::model::{ImportReport, Node};
 use crate::resolve::{self, Effective, FolderView};
 use crate::sessions::{Prompts, Sessions};
 use crate::ssh::session::{self, CloseReason, Input, Output, Prompter, SshError, Target};
+use crate::ssh::sftp::{Entry, Sftp};
 use crate::target::{build_target, TargetError};
 use crate::{store, vault::Vault};
 use serde::Serialize;
@@ -20,6 +21,10 @@ pub struct AppState {
     vault: Mutex<Option<Vault>>,
     sessions: Arc<Sessions>,
     prompts: Arc<Prompts>,
+    /// Sessões SFTP abertas (painel de arquivos), por id.
+    sftps: Mutex<HashMap<String, Arc<Sftp>>>,
+    /// Transferências em andamento: marcar o sinalizador cancela.
+    transfers: Mutex<HashMap<String, Arc<AtomicBool>>>,
     /// Onde a senha mestra pode ser lembrada (o cofre do sistema; nos testes, um repositório falso).
     keystore: Arc<dyn SecretStore>,
     /// Há uma senha mestra guardada no cofre do sistema? (Só se sabe depois do desbloqueio automático.)
@@ -38,6 +43,8 @@ impl AppState {
             vault: Mutex::default(),
             sessions: Arc::default(),
             prompts: Arc::default(),
+            sftps: Mutex::default(),
+            transfers: Mutex::default(),
             keystore,
             remembered: AtomicBool::new(false),
         }
@@ -649,4 +656,196 @@ pub fn session_resize(state: State<'_, AppState>, session_id: String, cols: u32,
 pub fn session_close(state: State<'_, AppState>, session_id: String) {
     state.sessions.send(&session_id, Input::Close);
     state.sessions.remove(&session_id);
+}
+
+// ---------------------------------------------------------------------------------------------
+// SFTP (painel de arquivos). Tudo por ação explícita do usuário; o app nunca executa comandos.
+// ---------------------------------------------------------------------------------------------
+
+fn sftp_of(state: &AppState, id: &str) -> Result<Arc<Sftp>, CmdError> {
+    state
+        .sftps
+        .lock()
+        .unwrap()
+        .get(id)
+        .cloned()
+        .ok_or_else(|| CmdError::Message {
+            message: "sessão de arquivos encerrada".into(),
+        })
+}
+
+/// Abre uma sessão SFTP para a conexão `id` e devolve a pasta inicial do usuário.
+#[tauri::command]
+pub async fn sftp_open(
+    state: State<'_, AppState>,
+    id: String,
+    sftp_id: String,
+    passphrase: Option<String>,
+    on_prompt: Channel<PromptEvent>,
+) -> Result<String, CmdError> {
+    let target =
+        target_for(&state, &id, passphrase)?.with_prompter(make_prompter(&state, on_prompt));
+    let sftp = Arc::new(Sftp::open(&target).await?);
+    let home = sftp.home().await?;
+    state.sftps.lock().unwrap().insert(sftp_id, sftp);
+    Ok(home)
+}
+
+#[tauri::command]
+pub async fn sftp_list(
+    state: State<'_, AppState>,
+    sftp_id: String,
+    path: String,
+) -> Result<Vec<Entry>, CmdError> {
+    Ok(sftp_of(&state, &sftp_id)?.list(&path).await?)
+}
+
+/// Caminho absoluto e normalizado (o servidor resolve `..`, `~` e links).
+#[tauri::command]
+pub async fn sftp_resolve(
+    state: State<'_, AppState>,
+    sftp_id: String,
+    path: String,
+) -> Result<String, CmdError> {
+    Ok(sftp_of(&state, &sftp_id)?.resolve(&path).await?)
+}
+
+#[tauri::command]
+pub async fn sftp_mkdir(
+    state: State<'_, AppState>,
+    sftp_id: String,
+    dir: String,
+    name: String,
+) -> Result<(), CmdError> {
+    if !crate::ssh::sftp::is_plain_name(&name) {
+        return Err(msg("nome inválido"));
+    }
+    let path = crate::ssh::sftp::join(&dir, &name);
+    Ok(sftp_of(&state, &sftp_id)?.mkdir(&path).await?)
+}
+
+#[tauri::command]
+pub async fn sftp_rename(
+    state: State<'_, AppState>,
+    sftp_id: String,
+    dir: String,
+    from: String,
+    to: String,
+) -> Result<(), CmdError> {
+    if !crate::ssh::sftp::is_plain_name(&from) || !crate::ssh::sftp::is_plain_name(&to) {
+        return Err(msg("nome inválido"));
+    }
+    let j = crate::ssh::sftp::join;
+    Ok(sftp_of(&state, &sftp_id)?
+        .rename(&j(&dir, &from), &j(&dir, &to))
+        .await?)
+}
+
+/// Apaga um item de `dir`. `recursive` só para pasta com conteúdo (o frontend confirma antes).
+#[tauri::command]
+pub async fn sftp_remove(
+    state: State<'_, AppState>,
+    sftp_id: String,
+    dir: String,
+    name: String,
+    recursive: bool,
+) -> Result<(), CmdError> {
+    if !crate::ssh::sftp::is_plain_name(&name) {
+        return Err(msg("nome inválido"));
+    }
+    let path = crate::ssh::sftp::join(&dir, &name);
+    Ok(sftp_of(&state, &sftp_id)?.remove(&path, recursive).await?)
+}
+
+/// Progresso de uma transferência (bytes feitos e total).
+#[derive(Serialize, Clone)]
+pub struct Progress {
+    pub done: u64,
+    pub total: u64,
+}
+
+fn begin_transfer(state: &AppState, id: &str) -> Arc<AtomicBool> {
+    let flag = Arc::new(AtomicBool::new(false));
+    state
+        .transfers
+        .lock()
+        .unwrap()
+        .insert(id.to_string(), flag.clone());
+    flag
+}
+
+/// Baixa `dir/name` para `local_dir/name`. Sem `overwrite`, recusa um destino existente.
+#[allow(clippy::too_many_arguments)]
+#[tauri::command]
+pub async fn sftp_download(
+    state: State<'_, AppState>,
+    sftp_id: String,
+    transfer_id: String,
+    dir: String,
+    name: String,
+    local_dir: String,
+    overwrite: bool,
+    on_progress: Channel<Progress>,
+) -> Result<u64, CmdError> {
+    if !crate::ssh::sftp::is_plain_name(&name) {
+        return Err(msg("nome inválido"));
+    }
+    let sftp = sftp_of(&state, &sftp_id)?;
+    let flag = begin_transfer(&state, &transfer_id);
+    let remote = crate::ssh::sftp::join(&dir, &name);
+    let local = std::path::Path::new(&local_dir).join(&name);
+    let r = sftp
+        .download(&remote, &local, overwrite, &flag, &|done, total| {
+            let _ = on_progress.send(Progress { done, total });
+        })
+        .await;
+    state.transfers.lock().unwrap().remove(&transfer_id);
+    Ok(r?)
+}
+
+/// Envia o arquivo local `local` para `dir/<nome do arquivo>`. Sem `overwrite`, recusa um destino existente.
+#[allow(clippy::too_many_arguments)]
+#[tauri::command]
+pub async fn sftp_upload(
+    state: State<'_, AppState>,
+    sftp_id: String,
+    transfer_id: String,
+    local: String,
+    dir: String,
+    overwrite: bool,
+    on_progress: Channel<Progress>,
+) -> Result<u64, CmdError> {
+    let path = std::path::Path::new(&local);
+    let name = path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .filter(|n| crate::ssh::sftp::is_plain_name(n))
+        .ok_or_else(|| msg("arquivo inválido"))?
+        .to_string();
+    let sftp = sftp_of(&state, &sftp_id)?;
+    let flag = begin_transfer(&state, &transfer_id);
+    let remote = crate::ssh::sftp::join(&dir, &name);
+    let r = sftp
+        .upload(path, &remote, overwrite, &flag, &|done, total| {
+            let _ = on_progress.send(Progress { done, total });
+        })
+        .await;
+    state.transfers.lock().unwrap().remove(&transfer_id);
+    Ok(r?)
+}
+
+#[tauri::command]
+pub fn sftp_cancel(state: State<'_, AppState>, transfer_id: String) {
+    if let Some(f) = state.transfers.lock().unwrap().get(&transfer_id) {
+        f.store(true, Ordering::Relaxed);
+    }
+}
+
+#[tauri::command]
+pub async fn sftp_close(state: State<'_, AppState>, sftp_id: String) -> Result<(), CmdError> {
+    let s = state.sftps.lock().unwrap().remove(&sftp_id);
+    if let Some(s) = s {
+        s.close().await;
+    }
+    Ok(())
 }

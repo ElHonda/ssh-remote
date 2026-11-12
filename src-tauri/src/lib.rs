@@ -57,6 +57,16 @@ pub fn run() {
             commands::session_write,
             commands::session_resize,
             commands::session_close,
+            commands::sftp_open,
+            commands::sftp_list,
+            commands::sftp_resolve,
+            commands::sftp_mkdir,
+            commands::sftp_rename,
+            commands::sftp_remove,
+            commands::sftp_download,
+            commands::sftp_upload,
+            commands::sftp_cancel,
+            commands::sftp_close,
             commands::session_answer,
         ])
         .run(tauri::generate_context!())
