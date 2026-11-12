@@ -25,7 +25,7 @@ th{background:#f9fafb}
 code,kbd{font:.9em ui-monospace,Menlo,Consolas,monospace;background:#f3f4f6;border:1px solid var(--line);border-radius:4px;padding:1px 5px}
 @media print{.page{padding:0}h2{break-before:page;border-top:0}figure,.note,.legend,.shot{break-inside:avoid}nav.toc{break-after:page}a{color:inherit}}
 </style></head><body><div class="page"><h1>Manual do usuário — SSH Remote</h1><p class="version">Versão 0.1.0</p>
-<nav class="toc"><strong>Sumário</strong><ol><li><a href="#1-conhecendo-a-tela">Conhecendo a tela</a></li><li><a href="#2-cofre-de-senhas">Cofre de senhas</a></li><li><a href="#3-criando-conexoes">Criando conexões</a></li><li><a href="#4-conexao-rapida">Conexão rápida</a></li><li><a href="#5-organizando-com-pastas">Organizando com pastas</a></li><li><a href="#6-sessoes-abas-e-paineis">Sessões, abas e painéis</a></li><li><a href="#7-quedas-e-reconexao">Quedas e reconexão</a></li><li><a href="#8-reabrindo-a-ultima-sessao">Reabrindo a última sessão</a></li><li><a href="#9-pastas-que-passam-valores-adiante">Pastas que passam valores adiante</a></li><li><a href="#10-servidores-atras-de-um-bastiao-jump-host">Servidores atrás de um bastião (jump host)</a></li><li><a href="#11-importando-do-mremoteng">Importando do mRemoteNG</a></li><li><a href="#12-testes-de-conexao-e-seguranca">Testes de conexão e segurança</a></li><li><a href="#13-duvidas-frequentes">Dúvidas frequentes</a></li><li><a href="#14-ajuda-e-manual-dentro-do-aplicativo">Ajuda e manual dentro do aplicativo</a></li><li><a href="#15-tema-cores-do-terminal-e-preferencias">Tema, cores do terminal e preferências</a></li><li><a href="#16-servidores-com-codigo-de-verificacao-2fa">Servidores com código de verificação (2FA)</a></li><li><a href="#17-importando-do-ssh-config">Importando do ~/.ssh/config</a></li><li><a href="#18-exportar-e-importar-as-suas-conexoes">Exportar e importar as suas conexões</a></li><li><a href="#19-digitar-em-varias-sessoes-ao-mesmo-tempo">Digitar em várias sessões ao mesmo tempo</a></li></ol></nav>
+<nav class="toc"><strong>Sumário</strong><ol><li><a href="#1-conhecendo-a-tela">Conhecendo a tela</a></li><li><a href="#2-cofre-de-senhas">Cofre de senhas</a></li><li><a href="#3-criando-conexoes">Criando conexões</a></li><li><a href="#4-conexao-rapida">Conexão rápida</a></li><li><a href="#5-organizando-com-pastas">Organizando com pastas</a></li><li><a href="#6-sessoes-abas-e-paineis">Sessões, abas e painéis</a></li><li><a href="#7-quedas-e-reconexao">Quedas e reconexão</a></li><li><a href="#8-reabrindo-a-ultima-sessao">Reabrindo a última sessão</a></li><li><a href="#9-pastas-que-passam-valores-adiante">Pastas que passam valores adiante</a></li><li><a href="#10-servidores-atras-de-um-bastiao-jump-host">Servidores atrás de um bastião (jump host)</a></li><li><a href="#11-importando-do-mremoteng">Importando do mRemoteNG</a></li><li><a href="#12-testes-de-conexao-e-seguranca">Testes de conexão e segurança</a></li><li><a href="#13-duvidas-frequentes">Dúvidas frequentes</a></li><li><a href="#14-ajuda-e-manual-dentro-do-aplicativo">Ajuda e manual dentro do aplicativo</a></li><li><a href="#15-tema-cores-do-terminal-e-preferencias">Tema, cores do terminal e preferências</a></li><li><a href="#16-servidores-com-codigo-de-verificacao-2fa">Servidores com código de verificação (2FA)</a></li><li><a href="#17-importando-do-ssh-config">Importando do ~/.ssh/config</a></li><li><a href="#18-exportar-e-importar-as-suas-conexoes">Exportar e importar as suas conexões</a></li><li><a href="#19-digitar-em-varias-sessoes-ao-mesmo-tempo">Digitar em várias sessões ao mesmo tempo</a></li><li><a href="#20-snippets-comandos-salvos">Snippets: comandos salvos</a></li></ol></nav>
 <section><h2 id="1-conhecendo-a-tela">1. Conhecendo a tela</h2><p>O SSH Remote reúne todas as suas conexões SSH numa árvore de pastas e abre cada uma em <strong>abas e painéis</strong> que você pode arrastar e dividir. Este capítulo mostra onde fica cada coisa.</p>
 
 <h3 id="1-1-a-janela-principal">1.1 A janela principal</h3><p>À esquerda fica a <strong>barra lateral</strong>, com as suas conexões. À direita fica a <strong>área de sessões</strong>, onde os terminais aparecem. Quando nenhuma sessão está aberta, a área mostra uma dica de como começar.</p>
@@ -323,7 +323,9 @@ code,kbd{font:.9em ui-monospace,Menlo,Consolas,monospace;background:#f3f4f6;bord
 
 <h3 id="13-11-como-rodo-o-mesmo-comando-em-varios-servidores">13.11 Como rodo o mesmo comando em vários servidores?</h3><p>Use a <strong>transmissão de digitação</strong> (<strong>Ctrl+Shift+B</strong>): marque as sessões e o que você digitar vai para todas. Veja o capítulo <em>Digitar em várias sessões ao mesmo tempo</em>.</p>
 
-<h3 id="13-12-atalhos-e-gestos-uteis">13.12 Atalhos e gestos úteis</h3><table>
+<h3 id="13-12-como-guardo-comandos-que-uso-sempre">13.12 Como guardo comandos que uso sempre?</h3><p>Crie <strong>snippets</strong> (<strong>Ctrl+Shift+P</strong>): comandos salvos que você envia à sessão ativa com dois toques, executando ou só colando no prompt. Veja o capítulo <em>Snippets: comandos salvos</em>.</p>
+
+<h3 id="13-13-atalhos-e-gestos-uteis">13.13 Atalhos e gestos úteis</h3><table>
 <thead>
 <tr>
 <th>Quero…</th>
@@ -396,7 +398,7 @@ code,kbd{font:.9em ui-monospace,Menlo,Consolas,monospace;background:#f3f4f6;bord
 </tr>
 </tbody></table>
 
-<h3 id="13-13-atalhos-de-teclado">13.13 Atalhos de teclado</h3><p>Os atalhos do aplicativo usam <strong>Ctrl+Shift+…</strong> para <strong>não tomar</strong> as teclas que os programas de terminal usam (Ctrl+C, Ctrl+D, Ctrl+W, Ctrl+F…).</p>
+<h3 id="13-14-atalhos-de-teclado">13.14 Atalhos de teclado</h3><p>Os atalhos do aplicativo usam <strong>Ctrl+Shift+…</strong> para <strong>não tomar</strong> as teclas que os programas de terminal usam (Ctrl+C, Ctrl+D, Ctrl+W, Ctrl+F…).</p>
 <table>
 <thead>
 <tr>
@@ -433,6 +435,10 @@ code,kbd{font:.9em ui-monospace,Menlo,Consolas,monospace;background:#f3f4f6;bord
 <td>Nova conexão</td>
 </tr>
 <tr>
+<td><strong>Ctrl+Shift+P</strong></td>
+<td>Snippets (comandos salvos)</td>
+</tr>
+<tr>
 <td><strong>Ctrl+Shift+B</strong></td>
 <td>Transmitir a digitação para várias sessões</td>
 </tr>
@@ -455,7 +461,7 @@ code,kbd{font:.9em ui-monospace,Menlo,Consolas,monospace;background:#f3f4f6;bord
 </tbody></table>
 <p>Com uma caixa de diálogo aberta, os atalhos ficam desativados.</p>
 
-<h3 id="13-14-o-que-este-aplicativo-ainda-nao-faz">13.14 O que este aplicativo ainda não faz</h3><p>Hoje ele <strong>não</strong> faz transferência de arquivos (SFTP) nem redirecionamento de portas. Também não abre RDP ou VNC: é só SSH.</p>
+<h3 id="13-15-o-que-este-aplicativo-ainda-nao-faz">13.15 O que este aplicativo ainda não faz</h3><p>Hoje ele <strong>não</strong> faz transferência de arquivos (SFTP) nem redirecionamento de portas. Também não abre RDP ou VNC: é só SSH.</p>
 
 </section>
 <section><h2 id="14-ajuda-e-manual-dentro-do-aplicativo">14. Ajuda e manual dentro do aplicativo</h2><p>Este manual também está <strong>dentro do aplicativo</strong>, sempre à mão e <strong>sem precisar de internet</strong>. Ele acompanha a versão que você está usando: o que você lê aqui é o que o aplicativo faz.</p>
@@ -548,4 +554,18 @@ code,kbd{font:.9em ui-monospace,Menlo,Consolas,monospace;background:#f3f4f6;bord
 <div class="shot"><figure><img src="img/19-transmitindo.png" alt="Transmitindo" loading="lazy"></figure><ol class="legend"><li><strong>Faixa de aviso</strong> enquanto a transmissão está ligada.</li><li>Aba <strong>em transmissão</strong> (ícone de antena).</li><li>Fora da transmissão: não recebe nada.</li></ol></div>
 <div class="note dica"><strong>Dica:</strong> <strong>Colar</strong> também é transmitido. Clique em <strong>Parar</strong> na faixa para encerrar; fechar sessões até restar <strong>uma só</strong> também encerra a transmissão.</div>
 <div class="note atencao"><strong>Atenção:</strong> Só sessões <strong>conectadas</strong> recebem. Uma sessão que caiu fica de fora sem tentar reconectar sozinha, para um Enter transmitido não reabrir conexões por acidente.</div>
+</section>
+<section><h2 id="20-snippets-comandos-salvos">20. Snippets: comandos salvos</h2><p><strong>Snippets</strong> são comandos que você usa sempre (reiniciar um serviço, ver o disco, acompanhar um log). Guarde-os uma vez e envie à sessão ativa com dois toques, sem digitar de novo.</p>
+
+<h3 id="20-1-a-paleta-de-snippets">20.1 A paleta de snippets</h3><p>Aperte <strong>Ctrl+Shift+P</strong> (ou clique no <strong>raio</strong> no canto do painel). Digite para <strong>filtrar</strong> (por nome ou pelo comando, sem diferenciar maiúsculas nem acentos), use <strong>↑ ↓</strong> para escolher e <strong>Enter</strong> para enviar à <strong>sessão ativa</strong>. <strong>Esc</strong> fecha e devolve o foco ao terminal.</p>
+
+<div class="shot"><figure><img src="img/20-paleta.png" alt="A paleta de snippets" loading="lazy"></figure><ol class="legend"><li><strong>Filtre</strong> digitando.</li><li>Item escolhido: <strong>Enter</strong> envia.</li><li><strong>Novo snippet</strong>.</li></ol></div>
+<h3 id="20-2-criando-e-editando-snippets">20.2 Criando e editando snippets</h3><p>Dê um <strong>nome</strong>, escreva o <strong>comando</strong> (pode ter <strong>várias linhas</strong>) e escolha se ele <strong>executa ao enviar</strong>. Com <strong>Executar ao enviar</strong> ligado, o aplicativo aperta <strong>Enter</strong> depois do texto; desligado, o texto só <strong>aparece no prompt</strong> para você revisar e apertar Enter. Use o lápis e a lixeira, ao passar o mouse na linha, para <strong>editar</strong> e <strong>excluir</strong>.</p>
+
+<div class="shot"><figure><img src="img/20-editar.png" alt="Criando e editando snippets" loading="lazy"></figure><ol class="legend"><li>O comando, em uma ou mais linhas.</li><li>Liga ou desliga o <strong>Enter</strong> automático.</li></ol></div>
+<div class="note atencao"><strong>Atenção:</strong> Um snippet de <strong>várias linhas</strong> com <strong>Executar ao enviar</strong> roda <strong>todas</strong> as linhas em sequência. Para revisar antes, desligue a opção.</div>
+<h3 id="20-3-enviado-a-sessao">20.3 Enviado à sessão</h3><p>O snippet é <strong>colado</strong> no terminal (como se você tivesse digitado) e, se estiver configurado para isso, <strong>executado</strong>. A barra de status confirma o que foi feito. Se a <strong>transmissão de digitação</strong> estiver ligada, o snippet vai também para as outras sessões marcadas.</p>
+
+<div class="shot"><figure><img src="img/20-enviado.png" alt="Enviado à sessão" loading="lazy"></figure><ol class="legend"><li>O comando rodou na sessão ativa.</li><li>Confirmação na barra de status.</li></ol></div>
+<div class="note dica"><strong>Dica:</strong> Os snippets ficam <strong>no seu computador</strong> (arquivo de dados do aplicativo), valem para <strong>todas</strong> as conexões e não são enviados a lugar nenhum além da sessão que você escolher.</div>
 </section></div></body></html>

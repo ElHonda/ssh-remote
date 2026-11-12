@@ -23,6 +23,7 @@ Versão 0.1.0. Este manual é gerado automaticamente (`mise run docs`): não edi
 17. [Importando do ~/.ssh/config](#17-importando-do-ssh-config)
 18. [Exportar e importar as suas conexões](#18-exportar-e-importar-as-suas-conexoes)
 19. [Digitar em várias sessões ao mesmo tempo](#19-digitar-em-varias-sessoes-ao-mesmo-tempo)
+20. [Snippets: comandos salvos](#20-snippets-comandos-salvos)
 
 ## 1. Conhecendo a tela
 
@@ -809,7 +810,11 @@ Use **Exportar conexões** e depois **Importar** no outro computador (capítulo 
 
 Use a **transmissão de digitação** (**Ctrl+Shift+B**): marque as sessões e o que você digitar vai para todas. Veja o capítulo *Digitar em várias sessões ao mesmo tempo*.
 
-### 13.12 Atalhos e gestos úteis
+### 13.12 Como guardo comandos que uso sempre?
+
+Crie **snippets** (**Ctrl+Shift+P**): comandos salvos que você envia à sessão ativa com dois toques, executando ou só colando no prompt. Veja o capítulo *Snippets: comandos salvos*.
+
+### 13.13 Atalhos e gestos úteis
 
 | Quero… | Faça |
 |---|---|
@@ -830,7 +835,7 @@ Use a **transmissão de digitação** (**Ctrl+Shift+B**): marque as sessões e o
 | Mover conexões entre pastas | **Arraste** e solte na pasta |
 | Ver o que vale numa conexão que herda | **Editar** na conexão |
 
-### 13.13 Atalhos de teclado
+### 13.14 Atalhos de teclado
 
 Os atalhos do aplicativo usam **Ctrl+Shift+…** para **não tomar** as teclas que os programas de terminal usam (Ctrl+C, Ctrl+D, Ctrl+W, Ctrl+F…).
 
@@ -843,6 +848,7 @@ Os atalhos do aplicativo usam **Ctrl+Shift+…** para **não tomar** as teclas q
 | **Ctrl+Shift+Tab** | Aba anterior |
 | **Ctrl+Shift+L** | Ir para a busca da barra lateral |
 | **Ctrl+Shift+N** | Nova conexão |
+| **Ctrl+Shift+P** | Snippets (comandos salvos) |
 | **Ctrl+Shift+B** | Transmitir a digitação para várias sessões |
 | **Ctrl+,** | Preferências |
 | **Ctrl+Shift+C** | Copiar a seleção do terminal (Ctrl+C continua sendo o interrupt) |
@@ -851,7 +857,7 @@ Os atalhos do aplicativo usam **Ctrl+Shift+…** para **não tomar** as teclas q
 
 Com uma caixa de diálogo aberta, os atalhos ficam desativados.
 
-### 13.14 O que este aplicativo ainda não faz
+### 13.15 O que este aplicativo ainda não faz
 
 Hoje ele **não** faz transferência de arquivos (SFTP) nem redirecionamento de portas. Também não abre RDP ou VNC: é só SSH.
 
@@ -1128,3 +1134,45 @@ Com a transmissão ligada, uma **faixa vermelha** avisa no topo e as abas partic
 > **Dica:** **Colar** também é transmitido. Clique em **Parar** na faixa para encerrar; fechar sessões até restar **uma só** também encerra a transmissão.
 
 > **Atenção:** Só sessões **conectadas** recebem. Uma sessão que caiu fica de fora sem tentar reconectar sozinha, para um Enter transmitido não reabrir conexões por acidente.
+
+## 20. Snippets: comandos salvos
+
+**Snippets** são comandos que você usa sempre (reiniciar um serviço, ver o disco, acompanhar um log). Guarde-os uma vez e envie à sessão ativa com dois toques, sem digitar de novo.
+
+### 20.1 A paleta de snippets
+
+Aperte **Ctrl+Shift+P** (ou clique no **raio** no canto do painel). Digite para **filtrar** (por nome ou pelo comando, sem diferenciar maiúsculas nem acentos), use **↑ ↓** para escolher e **Enter** para enviar à **sessão ativa**. **Esc** fecha e devolve o foco ao terminal.
+
+![A paleta de snippets](img/20-paleta.png)
+
+**Na imagem:**
+
+1. **Filtre** digitando.
+2. Item escolhido: **Enter** envia.
+3. **Novo snippet**.
+
+### 20.2 Criando e editando snippets
+
+Dê um **nome**, escreva o **comando** (pode ter **várias linhas**) e escolha se ele **executa ao enviar**. Com **Executar ao enviar** ligado, o aplicativo aperta **Enter** depois do texto; desligado, o texto só **aparece no prompt** para você revisar e apertar Enter. Use o lápis e a lixeira, ao passar o mouse na linha, para **editar** e **excluir**.
+
+![Criando e editando snippets](img/20-editar.png)
+
+**Na imagem:**
+
+1. O comando, em uma ou mais linhas.
+2. Liga ou desliga o **Enter** automático.
+
+> **Atenção:** Um snippet de **várias linhas** com **Executar ao enviar** roda **todas** as linhas em sequência. Para revisar antes, desligue a opção.
+
+### 20.3 Enviado à sessão
+
+O snippet é **colado** no terminal (como se você tivesse digitado) e, se estiver configurado para isso, **executado**. A barra de status confirma o que foi feito. Se a **transmissão de digitação** estiver ligada, o snippet vai também para as outras sessões marcadas.
+
+![Enviado à sessão](img/20-enviado.png)
+
+**Na imagem:**
+
+1. O comando rodou na sessão ativa.
+2. Confirmação na barra de status.
+
+> **Dica:** Os snippets ficam **no seu computador** (arquivo de dados do aplicativo), valem para **todas** as conexões e não são enviados a lugar nenhum além da sessão que você escolher.
