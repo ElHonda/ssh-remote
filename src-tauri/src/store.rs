@@ -74,6 +74,27 @@ pub fn load_workspace() -> Option<serde_json::Value> {
         .and_then(|b| serde_json::from_slice(&b).ok())
 }
 
+pub fn load_history() -> crate::history::History {
+    std::fs::read(data_dir().join("history.json"))
+        .map(|b| crate::history::parse_lenient(&b))
+        .unwrap_or_default()
+}
+
+pub fn save_history(h: &crate::history::History) -> std::io::Result<()> {
+    write_atomic(
+        &data_dir().join("history.json"),
+        &serde_json::to_vec(h).unwrap(),
+    )
+}
+
+/// Apaga o histórico de comandos do disco.
+pub fn clear_history() -> std::io::Result<()> {
+    match std::fs::remove_file(data_dir().join("history.json")) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
+        _ => Ok(()),
+    }
+}
+
 pub fn load_snippets() -> Vec<crate::snippets::Snippet> {
     std::fs::read(data_dir().join("snippets.json"))
         .map(|b| crate::snippets::parse_lenient(&b))
@@ -103,6 +124,11 @@ pub struct Settings {
     /// direito cola) ou "windows" (botão direito copia com seleção, senão cola). Valores
     /// desconhecidos são tratados pelo frontend.
     pub terminal_mouse: String,
+    /// Assistente de comandos (sugestões do histórico): "off", "session" (só em memória) ou "saved"
+    /// (guarda neste computador).
+    pub command_assist: String,
+    /// De onde vêm as sugestões: "connection" (o histórico da própria conexão) ou "global".
+    pub command_scope: String,
 }
 
 pub const MIN_FONT_SIZE: u8 = 8;
@@ -116,6 +142,8 @@ impl Default for Settings {
             terminal_scheme: "auto".into(),
             terminal_font_size: 13,
             terminal_mouse: "menu".into(),
+            command_assist: "saved".into(),
+            command_scope: "connection".into(),
         }
     }
 }
@@ -218,6 +246,22 @@ mod settings_tests {
         assert_eq!(
             parse_settings(br#"{"terminal_mouse":"putty"}"#).terminal_mouse,
             "putty"
+        );
+    }
+
+    #[test]
+    fn command_assistant_defaults_and_old_files() {
+        let d = Settings::default();
+        assert_eq!(
+            (d.command_assist.as_str(), d.command_scope.as_str()),
+            ("saved", "connection")
+        );
+        let old = parse_settings(br#"{"theme":"light"}"#);
+        assert_eq!(old.command_assist, "saved");
+        let off = parse_settings(br#"{"command_assist":"off","command_scope":"global"}"#);
+        assert_eq!(
+            (off.command_assist.as_str(), off.command_scope.as_str()),
+            ("off", "global")
         );
     }
 }

@@ -1,4 +1,5 @@
 pub mod commands;
+pub mod history;
 pub mod import;
 pub mod keystore;
 pub mod model;
@@ -35,6 +36,9 @@ pub fn run() {
             commands::save_connections,
             commands::import_preview,
             commands::import_mremoteng,
+            commands::load_history,
+            commands::save_history,
+            commands::clear_history,
             commands::list_snippets,
             commands::save_snippets,
             commands::export_connections,
