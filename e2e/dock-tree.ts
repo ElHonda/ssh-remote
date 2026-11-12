@@ -1475,6 +1475,24 @@ try {
     await popup.close({ runBeforeUnload: true });
     await expect(page.locator(".xterm-rows").last()).toContainText("hostname"); // o histórico está lá de novo
   });
+
+  await scenario("janela separada: os atalhos de teclado também funcionam com o foco nela", async (page) => {
+    await openSession(page, "web-01");
+    const popup = await popOut(page);
+    await popup.locator(".xterm").click();
+    await popup.keyboard.press("Control+Shift+F");
+    await expect(popup.getByRole("search", { name: "Buscar no terminal" })).toBeVisible(); // a busca abre na janela filha
+    await popup.keyboard.type("Alpine");
+    await expect(popup.getByRole("search")).toContainText("de 3");
+    await popup.keyboard.press("Escape");
+    await popup.locator(".xterm").click();
+    await popup.keyboard.press("Control+Shift+D"); // duplicar sessão
+    await expect(popup.locator(".dv-tab", { hasText: "web-01" })).toHaveCount(2);
+    // As teclas de programas de terminal continuam livres.
+    await popup.keyboard.press("Control+f");
+    await expect(popup.getByRole("search")).toHaveCount(0);
+    await popup.close({ runBeforeUnload: true });
+  });
 } finally {
   await browser.close();
   await server.close();
