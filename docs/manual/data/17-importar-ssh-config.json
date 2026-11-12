@@ -1,0 +1,38 @@
+{
+  "id": "importar-ssh-config",
+  "number": 17,
+  "title": "Importando do ~/.ssh/config",
+  "intro": "Se você já usa o **OpenSSH**, os seus hosts provavelmente estão no arquivo `~/.ssh/config`. O aplicativo lê esse arquivo e transforma cada **Host** numa conexão, com a mesma lógica do OpenSSH: o **primeiro valor** de cada opção vale, e blocos como `Host *` aplicam-se aos hosts que casam.",
+  "steps": [
+    {
+      "title": "A prévia da importação",
+      "text": "Clique em **Importar do ~/.ssh/config** (o ícone de arquivo, na barra de ferramentas) e escolha o arquivo: o seletor já abre em `~/.ssh/config`, se ele existir. Antes de gravar, o aplicativo mostra **o que vai acontecer** e, principalmente, os **avisos**: o que ele ignorou ou aproximou. Como o arquivo não guarda senhas, o cofre **não** é usado.",
+      "notes": [
+        {
+          "kind": "dica",
+          "text": "Reimportar é seguro: os itens ganham identificadores estáveis, então o que já existe **não é duplicado**. Em **Adicionar e atualizar**, nome, endereço, porta e usuário são atualizados; chave, jump host e reconexão que você ajustou aqui são mantidos."
+        }
+      ],
+      "legend": [
+        "**Avisos** para revisar antes de importar.",
+        "Grava as conexões novas."
+      ],
+      "image": "img/17-previa.png"
+    },
+    {
+      "title": "O resultado",
+      "text": "Os hosts entram numa pasta chamada **~/.ssh/config**. `HostName`, `User`, `Port` e `IdentityFile` viram o endereço, o usuário, a porta e a **chave privada**; `ProxyJump` vira o **jump host** da conexão. Sem `IdentityFile`, a conexão fica com a autenticação **Interativa** (o servidor pergunta a senha ou o código); se você usa o agente SSH, troque para **Agente** em **Editar**.",
+      "notes": [
+        {
+          "kind": "atencao",
+          "text": "O que o aplicativo **não** representa é avisado, não escondido: `ProxyCommand`, blocos `Match`, `ProxyJump` com vários saltos (só o último é usado) e saltos que não são um `Host` do arquivo."
+        }
+      ],
+      "legend": [
+        "Pasta criada pela importação.",
+        "`ProxyJump bastion` virou o jump host desta conexão."
+      ],
+      "image": "img/17-resultado.png"
+    }
+  ]
+}

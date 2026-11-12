@@ -50,8 +50,8 @@
       "text": "Com o **Agente SSH**, o aplicativo usa as chaves que já estão carregadas no agente do seu sistema (`ssh-add`). Não é preciso informar senha nem arquivo.",
       "notes": [
         {
-          "kind": "atencao",
-          "text": "O agente SSH está disponível no Linux e no macOS. No Windows, use senha ou chave."
+          "kind": "dica",
+          "text": "No **Windows**, o aplicativo usa o serviço **OpenSSH Authentication Agent** (inicie-o em *Serviços* e carregue a chave com `ssh-add`) ou o **Pageant**. Se nenhum estiver ativo, a mensagem de erro diz o que fazer."
         }
       ],
       "legend": [

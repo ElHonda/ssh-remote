@@ -25,7 +25,7 @@ th{background:#f9fafb}
 code,kbd{font:.9em ui-monospace,Menlo,Consolas,monospace;background:#f3f4f6;border:1px solid var(--line);border-radius:4px;padding:1px 5px}
 @media print{.page{padding:0}h2{break-before:page;border-top:0}figure,.note,.legend,.shot{break-inside:avoid}nav.toc{break-after:page}a{color:inherit}}
 </style></head><body><div class="page"><h1>Manual do usuário — SSH Remote</h1><p class="version">Versão 0.1.0</p>
-<nav class="toc"><strong>Sumário</strong><ol><li><a href="#1-conhecendo-a-tela">Conhecendo a tela</a></li><li><a href="#2-cofre-de-senhas">Cofre de senhas</a></li><li><a href="#3-criando-conexoes">Criando conexões</a></li><li><a href="#4-conexao-rapida">Conexão rápida</a></li><li><a href="#5-organizando-com-pastas">Organizando com pastas</a></li><li><a href="#6-sessoes-abas-e-paineis">Sessões, abas e painéis</a></li><li><a href="#7-quedas-e-reconexao">Quedas e reconexão</a></li><li><a href="#8-reabrindo-a-ultima-sessao">Reabrindo a última sessão</a></li><li><a href="#9-pastas-que-passam-valores-adiante">Pastas que passam valores adiante</a></li><li><a href="#10-servidores-atras-de-um-bastiao-jump-host">Servidores atrás de um bastião (jump host)</a></li><li><a href="#11-importando-do-mremoteng">Importando do mRemoteNG</a></li><li><a href="#12-testes-de-conexao-e-seguranca">Testes de conexão e segurança</a></li><li><a href="#13-duvidas-frequentes">Dúvidas frequentes</a></li><li><a href="#14-ajuda-e-manual-dentro-do-aplicativo">Ajuda e manual dentro do aplicativo</a></li><li><a href="#15-tema-cores-do-terminal-e-preferencias">Tema, cores do terminal e preferências</a></li><li><a href="#16-servidores-com-codigo-de-verificacao-2fa">Servidores com código de verificação (2FA)</a></li></ol></nav>
+<nav class="toc"><strong>Sumário</strong><ol><li><a href="#1-conhecendo-a-tela">Conhecendo a tela</a></li><li><a href="#2-cofre-de-senhas">Cofre de senhas</a></li><li><a href="#3-criando-conexoes">Criando conexões</a></li><li><a href="#4-conexao-rapida">Conexão rápida</a></li><li><a href="#5-organizando-com-pastas">Organizando com pastas</a></li><li><a href="#6-sessoes-abas-e-paineis">Sessões, abas e painéis</a></li><li><a href="#7-quedas-e-reconexao">Quedas e reconexão</a></li><li><a href="#8-reabrindo-a-ultima-sessao">Reabrindo a última sessão</a></li><li><a href="#9-pastas-que-passam-valores-adiante">Pastas que passam valores adiante</a></li><li><a href="#10-servidores-atras-de-um-bastiao-jump-host">Servidores atrás de um bastião (jump host)</a></li><li><a href="#11-importando-do-mremoteng">Importando do mRemoteNG</a></li><li><a href="#12-testes-de-conexao-e-seguranca">Testes de conexão e segurança</a></li><li><a href="#13-duvidas-frequentes">Dúvidas frequentes</a></li><li><a href="#14-ajuda-e-manual-dentro-do-aplicativo">Ajuda e manual dentro do aplicativo</a></li><li><a href="#15-tema-cores-do-terminal-e-preferencias">Tema, cores do terminal e preferências</a></li><li><a href="#16-servidores-com-codigo-de-verificacao-2fa">Servidores com código de verificação (2FA)</a></li><li><a href="#17-importando-do-ssh-config">Importando do ~/.ssh/config</a></li></ol></nav>
 <section><h2 id="1-conhecendo-a-tela">1. Conhecendo a tela</h2><p>O SSH Remote reúne todas as suas conexões SSH numa árvore de pastas e abre cada uma em <strong>abas e painéis</strong> que você pode arrastar e dividir. Este capítulo mostra onde fica cada coisa.</p>
 
 <h3 id="1-1-a-janela-principal">1.1 A janela principal</h3><p>À esquerda fica a <strong>barra lateral</strong>, com as suas conexões. À direita fica a <strong>área de sessões</strong>, onde os terminais aparecem. Quando nenhuma sessão está aberta, a área mostra uma dica de como começar.</p>
@@ -79,7 +79,7 @@ code,kbd{font:.9em ui-monospace,Menlo,Consolas,monospace;background:#f3f4f6;bord
 <h3 id="3-4-autenticacao-pelo-agente-ssh">3.4 Autenticação pelo agente SSH</h3><p>Com o <strong>Agente SSH</strong>, o aplicativo usa as chaves que já estão carregadas no agente do seu sistema (<code>ssh-add</code>). Não é preciso informar senha nem arquivo.</p>
 
 <div class="shot"><figure><img src="img/03-agente.png" alt="Autenticação pelo agente SSH" loading="lazy"></figure><ol class="legend"><li>Explicação do modo agente.</li></ol></div>
-<div class="note atencao"><strong>Atenção:</strong> O agente SSH está disponível no Linux e no macOS. No Windows, use senha ou chave.</div>
+<div class="note dica"><strong>Dica:</strong> No <strong>Windows</strong>, o aplicativo usa o serviço <strong>OpenSSH Authentication Agent</strong> (inicie-o em <em>Serviços</em> e carregue a chave com <code>ssh-add</code>) ou o <strong>Pageant</strong>. Se nenhum estiver ativo, a mensagem de erro diz o que fazer.</div>
 <h3 id="3-5-conexao-salva">3.5 Conexão salva</h3><p>A conexão aparece na árvore e a barra de estado confirma. Para abrir, dê <strong>dois cliques</strong> no nome.</p>
 
 <div class="shot"><figure><img src="img/03-salva.png" alt="Conexão salva" loading="lazy"></figure><ol class="legend"><li>A nova conexão na árvore. A barra de estado, no rodapé, confirma: <strong>“app-01” salvo</strong>.</li></ol></div>
@@ -313,7 +313,9 @@ code,kbd{font:.9em ui-monospace,Menlo,Consolas,monospace;background:#f3f4f6;bord
 
 <h3 id="13-8-o-servidor-pede-um-codigo-de-verificacao-2fa">13.8 O servidor pede um código de verificação (2FA)</h3><p>Use a autenticação <strong>Interativa</strong> na conexão (capítulo <em>Servidores com código de verificação</em>). O aplicativo mostra as perguntas do servidor e envia as suas respostas; a senha guardada, se houver, responde sozinha ao pedido de senha.</p>
 
-<h3 id="13-9-atalhos-e-gestos-uteis">13.9 Atalhos e gestos úteis</h3><table>
+<h3 id="13-9-ja-uso-o-openssh-posso-trazer-meus-hosts">13.9 Já uso o OpenSSH: posso trazer meus hosts?</h3><p>Sim. O botão <strong>Importar do ~/.ssh/config</strong> lê o arquivo (incluindo <code>Include</code>, <code>Host *</code> e <code>ProxyJump</code>) e cria as conexões numa pasta. Veja o capítulo <em>Importando do ~/.ssh/config</em>.</p>
+
+<h3 id="13-10-atalhos-e-gestos-uteis">13.10 Atalhos e gestos úteis</h3><table>
 <thead>
 <tr>
 <th>Quero…</th>
@@ -386,7 +388,7 @@ code,kbd{font:.9em ui-monospace,Menlo,Consolas,monospace;background:#f3f4f6;bord
 </tr>
 </tbody></table>
 
-<h3 id="13-10-atalhos-de-teclado">13.10 Atalhos de teclado</h3><p>Os atalhos do aplicativo usam <strong>Ctrl+Shift+…</strong> para <strong>não tomar</strong> as teclas que os programas de terminal usam (Ctrl+C, Ctrl+D, Ctrl+W, Ctrl+F…).</p>
+<h3 id="13-11-atalhos-de-teclado">13.11 Atalhos de teclado</h3><p>Os atalhos do aplicativo usam <strong>Ctrl+Shift+…</strong> para <strong>não tomar</strong> as teclas que os programas de terminal usam (Ctrl+C, Ctrl+D, Ctrl+W, Ctrl+F…).</p>
 <table>
 <thead>
 <tr>
@@ -441,7 +443,7 @@ code,kbd{font:.9em ui-monospace,Menlo,Consolas,monospace;background:#f3f4f6;bord
 </tbody></table>
 <p>Com uma caixa de diálogo aberta, os atalhos ficam desativados.</p>
 
-<h3 id="13-11-o-que-este-aplicativo-ainda-nao-faz">13.11 O que este aplicativo ainda não faz</h3><p>Hoje ele <strong>não</strong> faz transferência de arquivos (SFTP), redirecionamento de portas, nem exporta as conexões. Também não abre RDP ou VNC: é só SSH.</p>
+<h3 id="13-12-o-que-este-aplicativo-ainda-nao-faz">13.12 O que este aplicativo ainda não faz</h3><p>Hoje ele <strong>não</strong> faz transferência de arquivos (SFTP), redirecionamento de portas, nem exporta as conexões. Também não abre RDP ou VNC: é só SSH.</p>
 
 </section>
 <section><h2 id="14-ajuda-e-manual-dentro-do-aplicativo">14. Ajuda e manual dentro do aplicativo</h2><p>Este manual também está <strong>dentro do aplicativo</strong>, sempre à mão e <strong>sem precisar de internet</strong>. Ele acompanha a versão que você está usando: o que você lê aqui é o que o aplicativo faz.</p>
@@ -497,4 +499,15 @@ code,kbd{font:.9em ui-monospace,Menlo,Consolas,monospace;background:#f3f4f6;bord
 <div class="shot"><figure><img src="img/16-so-codigo.png" alt="Com a senha guardada, só o código" loading="lazy"></figure><ol class="legend"><li>Resultado do teste, depois de informar só o código.</li></ol></div>
 <div class="note atencao"><strong>Atenção:</strong> A senha guardada é enviada <strong>uma única vez</strong>. Se o servidor voltar a pedi-la (porque estava errada), a pergunta aparece para você, em vez de repetir a mesma senha.</div>
 <div class="note dica"><strong>Dica:</strong> Só <strong>pedidos de senha</strong> são respondidos sozinhos. Códigos, tokens e trocas de senha <strong>sempre</strong> são perguntados a você.</div>
+</section>
+<section><h2 id="17-importando-do-ssh-config">17. Importando do ~/.ssh/config</h2><p>Se você já usa o <strong>OpenSSH</strong>, os seus hosts provavelmente estão no arquivo <code>~/.ssh/config</code>. O aplicativo lê esse arquivo e transforma cada <strong>Host</strong> numa conexão, com a mesma lógica do OpenSSH: o <strong>primeiro valor</strong> de cada opção vale, e blocos como <code>Host *</code> aplicam-se aos hosts que casam.</p>
+
+<h3 id="17-1-a-previa-da-importacao">17.1 A prévia da importação</h3><p>Clique em <strong>Importar do ~/.ssh/config</strong> (o ícone de arquivo, na barra de ferramentas) e escolha o arquivo: o seletor já abre em <code>~/.ssh/config</code>, se ele existir. Antes de gravar, o aplicativo mostra <strong>o que vai acontecer</strong> e, principalmente, os <strong>avisos</strong>: o que ele ignorou ou aproximou. Como o arquivo não guarda senhas, o cofre <strong>não</strong> é usado.</p>
+
+<div class="shot"><figure><img src="img/17-previa.png" alt="A prévia da importação" loading="lazy"></figure><ol class="legend"><li><strong>Avisos</strong> para revisar antes de importar.</li><li>Grava as conexões novas.</li></ol></div>
+<div class="note dica"><strong>Dica:</strong> Reimportar é seguro: os itens ganham identificadores estáveis, então o que já existe <strong>não é duplicado</strong>. Em <strong>Adicionar e atualizar</strong>, nome, endereço, porta e usuário são atualizados; chave, jump host e reconexão que você ajustou aqui são mantidos.</div>
+<h3 id="17-2-o-resultado">17.2 O resultado</h3><p>Os hosts entram numa pasta chamada <strong>~/.ssh/config</strong>. <code>HostName</code>, <code>User</code>, <code>Port</code> e <code>IdentityFile</code> viram o endereço, o usuário, a porta e a <strong>chave privada</strong>; <code>ProxyJump</code> vira o <strong>jump host</strong> da conexão. Sem <code>IdentityFile</code>, a conexão fica com a autenticação <strong>Interativa</strong> (o servidor pergunta a senha ou o código); se você usa o agente SSH, troque para <strong>Agente</strong> em <strong>Editar</strong>.</p>
+
+<div class="shot"><figure><img src="img/17-resultado.png" alt="O resultado" loading="lazy"></figure><ol class="legend"><li>Pasta criada pela importação.</li><li><code>ProxyJump bastion</code> virou o jump host desta conexão.</li></ol></div>
+<div class="note atencao"><strong>Atenção:</strong> O que o aplicativo <strong>não</strong> representa é avisado, não escondido: <code>ProxyCommand</code>, blocos <code>Match</code>, <code>ProxyJump</code> com vários saltos (só o último é usado) e saltos que não são um <code>Host</code> do arquivo.</div>
 </section></div></body></html>
