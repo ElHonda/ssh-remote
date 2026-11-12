@@ -895,6 +895,53 @@ try {
     expect(await remembered(page)).toBeUndefined();
     await expect(treeRow(page, "web-01")).toBeVisible();
   }, { keyringFails: "Secret Service indisponível" });
+
+  // ---- importar do ~/.ssh/config ----
+  const importBtn = (page: Page) => page.getByRole("button", { name: "Importar do ~/.ssh/config" });
+  const importDialog = (page: Page) => page.getByRole("dialog", { name: "Importar do ~/.ssh/config" });
+
+  await scenario("importar o ~/.ssh/config: prévia com avisos, sem pedir senha mestra, e grava a pasta com as conexões", async (page) => {
+    await importBtn(page).click();
+    const dlg = importDialog(page);
+    await expect(dlg).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Senha mestra do mRemoteNG" })).toHaveCount(0); // ssh_config não tem senhas
+    await expect(dlg).toContainText("3 hosts (viram conexões)");
+    await expect(dlg).toContainText("3 conexões novas");
+    await expect(dlg).toContainText("3 avisos para revisar");
+    await expect(dlg).toContainText("ProxyCommand não é suportado");
+    await expect(dlg).toContainText("Match host *.corp user root");
+    await dlg.getByRole("button", { name: "Importar", exact: true }).click();
+    await expect(dlg).toHaveCount(0);
+    await expect(treeRow(page, "~/.ssh/config")).toBeVisible();
+    await expect(treeRow(page, "bastion")).toBeVisible();
+    await expect(treeRow(page, "app-prod")).toBeVisible();
+    await expect(statusText(page)).toContainText("Importação: 3 conexões novas e 1 pasta");
+    const { roots } = await disk(page);
+    const app = find(roots, (n) => n.id === "sshconfig:app-prod") as { jump_host?: string } | undefined;
+    expect(app?.jump_host).toBe("sshconfig:bastion"); // ProxyJump virou jump host
+    const staging = find(roots, (n) => n.id === "sshconfig:staging") as { interactive?: boolean } | undefined;
+    expect(staging?.interactive).toBe(true); // sem IdentityFile: autenticação interativa
+  });
+
+  await scenario("reimportar o ~/.ssh/config não duplica: 'nada a importar'", async (page) => {
+    await importBtn(page).click();
+    await importDialog(page).getByRole("button", { name: "Importar", exact: true }).click();
+    await expect(treeRow(page, "bastion")).toBeVisible();
+    await importBtn(page).click();
+    const dlg = importDialog(page);
+    await expect(dlg).toContainText("Nada a importar");
+    await expect(dlg.getByRole("button", { name: "Importar", exact: true })).toBeDisabled();
+    await dlg.getByRole("button", { name: "Cancelar" }).click();
+    await expect(page.locator('[role="treeitem"]', { hasText: "bastion" })).toHaveCount(1);
+  });
+
+  await scenario("cancelar a prévia do ~/.ssh/config não muda nada", async (page) => {
+    const before = JSON.stringify((await disk(page)).roots);
+    await importBtn(page).click();
+    await importDialog(page).getByRole("button", { name: "Cancelar" }).click();
+    await expect(importDialog(page)).toHaveCount(0);
+    expect(JSON.stringify((await disk(page)).roots)).toBe(before);
+  });
 } finally {
   await browser.close();
   await server.close();
