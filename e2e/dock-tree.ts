@@ -1637,6 +1637,40 @@ try {
     await expect(ghost(page)).toHaveCount(0);
   });
 
+  const emptyUpPref = async (page: Page) => {
+    await page.getByRole("button", { name: "Preferências" }).click();
+    const prefs = page.getByRole("dialog", { name: "Preferências" });
+    await prefs.getByLabel(/Prévia/).check();
+    await page.keyboard.press("Escape");
+    await expect(prefs).toHaveCount(0);
+  };
+
+  await scenario("assistente (prévia): com a opção ligada, ↑ numa linha vazia escolhe entre os comandos lembrados e Enter executa", async (page) => {
+    await openSession(page, "web-01");
+    await emptyUpPref(page);
+    await expect.poll(async () => (await disk(page)).settings?.command_empty_up).toBe(true);
+    await run(page, "echo um");
+    await run(page, "echo dois");
+    await page.locator(".xterm").last().click();
+    await page.keyboard.press("ArrowUp");
+    await expect(choices(page)).toBeVisible();
+    await expect(choices(page)).toContainText("echo dois");
+    await page.keyboard.press("ArrowUp");
+    await page.keyboard.press("Enter");
+    await expect(page.locator(".xterm-rows").last()).toContainText("um");
+  });
+
+  await scenario("assistente (prévia): com a opção desligada (padrão) o ↑ numa linha vazia continua do shell", async (page) => {
+    await openSession(page, "web-01");
+    await page.getByRole("button", { name: "Preferências" }).click();
+    await expect(page.getByRole("dialog", { name: "Preferências" }).getByLabel(/Prévia/)).not.toBeChecked();
+    await page.keyboard.press("Escape");
+    await run(page, "echo um");
+    await page.locator(".xterm").last().click();
+    await page.keyboard.press("ArrowUp");
+    await expect(choices(page)).toHaveCount(0);
+  });
+
   await scenario("assistente: editar a linha com setas ou Tab a torna não confiável (sem sugestão e sem gravar)", async (page) => {
     await openSession(page, "web-01");
     await run(page, "echo um");
