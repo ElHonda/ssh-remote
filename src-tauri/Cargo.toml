@@ -39,3 +39,4 @@ aws-lc-sys = { version = "0.47", features = ["prebuilt-nasm"] }
 
 [dev-dependencies]
 rand = "0.10"
+tokio-stream = { version = "0.1", features = ["net"] }

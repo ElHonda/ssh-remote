@@ -59,7 +59,7 @@ const chapter: Chapter = {
       shot: "agente",
       crop: dlg,
       callouts: [{ target: dlg.getByText("Usa as chaves carregadas no agente"), label: "Explicação do modo agente." }],
-      notes: [{ kind: "atencao", text: "O agente SSH está disponível no Linux e no macOS. No Windows, use senha ou chave." }],
+      notes: [{ kind: "dica", text: "No **Windows**, o aplicativo usa o serviço **OpenSSH Authentication Agent** (inicie-o em *Serviços* e carregue a chave com `ssh-add`) ou o **Pageant**. Se nenhum estiver ativo, a mensagem de erro diz o que fazer." }],
     });
 
     await dlg.getByRole("button", { name: "Senha" }).first().click();

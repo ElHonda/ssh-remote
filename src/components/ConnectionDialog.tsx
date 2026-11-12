@@ -275,7 +275,7 @@ function ConnectionForm({ target, onSave, onCancel, connections }: Props & { tar
               <button type="button" className={method === "interactive" ? "on" : ""} onClick={() => setMethod("interactive")}>Interativa</button>
             </div>
             {method === "agent" ? (
-              <p className="hint">Usa as chaves carregadas no agente (SSH_AUTH_SOCK). Disponível em Linux/macOS.</p>
+              <p className="hint">Usa as chaves carregadas no agente SSH (SSH_AUTH_SOCK no Linux/macOS; no Windows, o serviço “OpenSSH Authentication Agent” ou o Pageant).</p>
             ) : useKey ? (
               <div className="grid2 keyrow">
                 <input readOnly value={c.key_path ?? ""} placeholder="~/.ssh/id_ed25519" />
