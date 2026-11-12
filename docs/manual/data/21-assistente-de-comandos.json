@@ -40,6 +40,10 @@
         },
         {
           "kind": "dica",
+          "text": "**Prévia:** em **Preferências > Assistente de comandos** há a opção **↑ numa linha vazia mostra os comandos lembrados**. Ligada, apertar **↑** com a linha vazia (logo após o prompt de um shell) abre a lista dos comandos mais recentes, com **↑/↓** para escolher, **Enter** para executar e **Esc** para cancelar. Desligada (o padrão), o **↑** vai ao histórico do próprio servidor, como em qualquer terminal."
+        },
+        {
+          "kind": "dica",
           "text": "O assistente só age quando tem **certeza** do que está na linha. Se você edita com as **setas**, **Home/End** ou **Tab**, ele deixa aquela linha de lado (não sugere e não grava), porque não vê o cursor do servidor (o aviso diz qual tecla causou isso). O app ignora as respostas automáticas do terminal (cores, posição do cursor), que não são teclas. Também fica **desligado** em programas de tela cheia (vim, less, htop) e em prompts que não são de shell (python, mysql…)."
         }
       ],
