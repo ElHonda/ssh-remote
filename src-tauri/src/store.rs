@@ -74,6 +74,19 @@ pub fn load_workspace() -> Option<serde_json::Value> {
         .and_then(|b| serde_json::from_slice(&b).ok())
 }
 
+pub fn load_snippets() -> Vec<crate::snippets::Snippet> {
+    std::fs::read(data_dir().join("snippets.json"))
+        .map(|b| crate::snippets::parse_lenient(&b))
+        .unwrap_or_default()
+}
+
+pub fn save_snippets(list: &[crate::snippets::Snippet]) -> std::io::Result<()> {
+    write_atomic(
+        &data_dir().join("snippets.json"),
+        &serde_json::to_vec_pretty(list).unwrap(),
+    )
+}
+
 /// Preferências do usuário (`settings.json`). Campos ausentes ou arquivo ilegível voltam ao padrão.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 #[serde(default)]
