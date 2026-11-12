@@ -567,6 +567,125 @@ try {
     expect(await bgOf(page, ".ctx-menu")).toBe("rgb(255, 255, 255)");
     await page.keyboard.press("Escape");
   });
+
+  // ---- atalhos de teclado e busca no terminal ----
+  const searchBar = (page: Page) => page.getByRole("search", { name: "Buscar no terminal" });
+  const searchInput = (page: Page) => searchBar(page).getByRole("textbox", { name: "Buscar no terminal" });
+  const focusTerminal = (page: Page) => page.locator(".xterm").last().click();
+  const activeTab = (page: Page) => page.locator(".dv-tab.dv-active-tab");
+
+  await scenario("Ctrl+Shift+F abre a busca no terminal; digitar conta os resultados; Enter e Shift+Enter navegam (busca)", async (page) => {
+    await openSession(page, "web-01");
+    await focusTerminal(page);
+    await page.keyboard.press("Control+Shift+F");
+    await expect(searchBar(page)).toBeVisible();
+    await expect(searchInput(page)).toBeFocused();
+    await page.keyboard.type("Alpine");
+    await expect(searchBar(page)).toContainText("de 3"); // "Alpine" aparece 3 vezes na mensagem de boas-vindas
+    const first = (await searchBar(page).locator(".search-count").textContent())!;
+    await page.keyboard.press("Enter");
+    await expect.poll(async () => (await searchBar(page).locator(".search-count").textContent())!).not.toBe(first);
+    await page.keyboard.press("Shift+Enter");
+    await expect(searchBar(page).locator(".search-count")).toHaveText(first);
+    await page.keyboard.press("Escape");
+    await expect(searchBar(page)).toBeHidden();
+    expect(await page.evaluate(() => !!document.activeElement?.closest(".xterm"))).toBe(true); // o foco volta ao terminal
+  });
+
+  await scenario("busca: maiúsculas, expressão regular, sem resultados e regex inválida sem quebrar (busca)", async (page) => {
+    await openSession(page, "web-01");
+    await focusTerminal(page);
+    await page.keyboard.press("Control+Shift+F");
+    await page.keyboard.type("alpine");
+    await expect(searchBar(page)).toContainText("de 3"); // ignora maiúsculas por padrão
+    await searchBar(page).getByRole("button", { name: "Diferenciar maiúsculas" }).click();
+    await expect(searchBar(page)).toContainText("Sem resultados");
+    await searchBar(page).getByRole("button", { name: "Diferenciar maiúsculas" }).click();
+    await expect(searchBar(page)).toContainText("de 3");
+    await searchBar(page).getByRole("button", { name: "Expressão regular" }).click();
+    await searchInput(page).fill("Al.ine");
+    await expect(searchBar(page)).toContainText("de 3");
+    await searchInput(page).fill("(");
+    await expect(searchBar(page)).toContainText("Sem resultados"); // regex inválida: não quebra
+    await searchInput(page).fill("");
+    await expect(searchBar(page).locator(".search-count")).toHaveText("");
+    await searchBar(page).getByRole("button", { name: "Fechar busca" }).click();
+    await expect(searchBar(page)).toBeHidden();
+  });
+
+  await scenario("a busca é do terminal ativo: com duas sessões abre só uma barra (busca)", async (page) => {
+    await openSession(page, "web-01");
+    await openSession(page, "web-02");
+    await focusTerminal(page);
+    await page.keyboard.press("Control+Shift+F");
+    await expect(searchBar(page)).toHaveCount(1);
+    await page.keyboard.type("web-02");
+    await expect(searchBar(page)).toContainText(/\d de \d/);
+  });
+
+  await scenario("Ctrl+Tab e Ctrl+Shift+Tab alternam as abas em círculo (atalhos)", async (page) => {
+    await openSession(page, "web-01");
+    await openSession(page, "web-02");
+    await openSession(page, "db-01");
+    await focusTerminal(page);
+    await expect(activeTab(page)).toContainText("db-01");
+    await page.keyboard.press("Control+Tab");
+    await expect(activeTab(page)).toContainText("web-01"); // volta ao começo
+    await page.keyboard.press("Control+Tab");
+    await expect(activeTab(page)).toContainText("web-02");
+    await page.keyboard.press("Control+Shift+Tab");
+    await expect(activeTab(page)).toContainText("web-01");
+    await page.keyboard.press("Control+Shift+Tab");
+    await expect(activeTab(page)).toContainText("db-01"); // e do começo para o fim
+  });
+
+  await scenario("Ctrl+Shift+D duplica a sessão e Ctrl+Shift+W fecha com a mesma confirmação (atalhos)", async (page) => {
+    await openSession(page, "web-01");
+    await focusTerminal(page);
+    await page.keyboard.press("Control+Shift+D");
+    await expect(tabs(page, "web-01")).toHaveCount(2);
+    await expect(page.locator(".xterm-rows").last()).toContainText(":~$"); // a cópia já conectou (só sessão conectada pede confirmação)
+    await page.keyboard.press("Control+Shift+W");
+    await expect(page.getByRole("alertdialog").getByRole("heading", { name: "Fechar a sessão?" })).toBeVisible();
+    await page.getByRole("button", { name: "Cancelar" }).click();
+    await expect(tabs(page, "web-01")).toHaveCount(2);
+    await page.keyboard.press("Control+Shift+W");
+    await page.getByRole("button", { name: "Fechar sessão" }).click();
+    await expect(tabs(page, "web-01")).toHaveCount(1);
+  });
+
+  await scenario("Ctrl+Shift+L foca a busca da barra lateral, Ctrl+Shift+N cria conexão e Ctrl+, abre Preferências (atalhos)", async (page) => {
+    await openSession(page, "web-01");
+    await focusTerminal(page);
+    await page.keyboard.press("Control+Shift+L");
+    await expect(page.getByPlaceholder("Buscar ou conectar (user@host:porta)")).toBeFocused();
+    await page.keyboard.press("Control+Shift+N");
+    await expect(page.getByRole("heading", { name: "Nova conexão" })).toBeVisible();
+    await page.getByRole("button", { name: "Cancelar" }).click();
+    await focusTerminal(page);
+    await page.keyboard.press("Control+,");
+    await expect(page.getByRole("dialog", { name: "Preferências" })).toBeVisible();
+    // Com a caixa aberta, o teclado é dela: o atalho não abre outra janela por cima.
+    await page.keyboard.press("Control+Shift+N");
+    await expect(page.getByRole("heading", { name: "Nova conexão" })).toHaveCount(0);
+  });
+
+  await scenario("as teclas dos programas de terminal não são tomadas: Ctrl+F, Ctrl+W, Ctrl+D e Ctrl+Tab sem Shift só abrem a busca com Shift (atalhos)", async (page) => {
+    await openSession(page, "web-01");
+    await focusTerminal(page);
+    for (const k of ["Control+f", "Control+w", "Control+d", "Control+l", "Control+n"]) await page.keyboard.press(k);
+    await expect(searchBar(page)).toHaveCount(0);
+    await expect(page.getByRole("alertdialog")).toHaveCount(0);
+    await expect(tabs(page, "web-01")).toHaveCount(1);
+  });
+
+  await scenario("Ctrl+Shift+C copia a seleção do terminal para a área de transferência (atalhos)", async (page) => {
+    await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+    await openSession(page, "web-01");
+    await page.locator(".xterm-rows > div").first().dblclick({ position: { x: 8, y: 6 } }); // seleciona a primeira palavra da linha
+    await page.keyboard.press("Control+Shift+C");
+    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe("Welcome");
+  });
 } finally {
   await browser.close();
   await server.close();
