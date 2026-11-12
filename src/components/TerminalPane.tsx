@@ -18,6 +18,7 @@ import { SessionBar } from "./SessionBar";
 import { SearchBar, type SearchState } from "./SearchBar";
 import { registerTerminal } from "../lib/terminal-registry";
 import { copyText, pasteText } from "../lib/clipboard";
+import { broadcast } from "../lib/broadcast";
 import { useAskPrompt } from "../lib/prompt-context";
 
 export interface TerminalParams {
@@ -96,7 +97,9 @@ export function TerminalPane({ params, api: panel }: IDockviewPanelProps<Termina
     controller.current = c;
     c.start();
 
-    const data = term.onData((d) => c.input(d));
+    // Digitação e colagem: vão para esta sessão e, se ela está na transmissão, para as outras marcadas.
+    const data = term.onData((d) => { c.input(d); broadcast.fanout(panel.id, d); });
+    const stopReceiving = broadcast.registerReceiver(panel.id, (d) => c.inputFromBroadcast(d));
     const resize = term.onResize(({ cols, rows }) => c.resize(cols, rows));
     const ro = new ResizeObserver(() => fit.fit());
     ro.observe(el);
@@ -104,6 +107,8 @@ export function TerminalPane({ params, api: panel }: IDockviewPanelProps<Termina
 
     return () => {
       abort.abort();
+      stopReceiving();
+      broadcast.forget(panel.id);
       ro.disconnect(); data.dispose(); resize.dispose(); active.dispose(); searchSub.dispose();
       c.dispose();
       controller.current = null;

@@ -3,10 +3,12 @@ import type { IDockviewHeaderActionsProps } from "dockview";
 import { Icon } from "./Icon";
 import { useDockActions } from "../lib/dock-actions-context";
 import { shortcutKeys } from "../lib/shortcuts";
+import { useBroadcastMembers } from "../lib/use-broadcast";
 
 /** Botões no canto do cabeçalho de cada grupo de abas: duplicar a sessão e flutuar/encaixar o grupo. */
 export function GroupActions({ api, containerApi, group, activePanel }: IDockviewHeaderActionsProps) {
-  const { duplicateSession } = useDockActions();
+  const { duplicateSession, openBroadcast } = useDockActions();
+  const live = useBroadcastMembers().length > 0;
   const [floating, setFloating] = useState(api.location.type === "floating");
   useEffect(() => {
     setFloating(api.location.type === "floating");
@@ -33,6 +35,12 @@ export function GroupActions({ api, containerApi, group, activePanel }: IDockvie
           <Icon name="copy" size={14} />
         </button>
       )}
+      <button
+        type="button" className={live ? "bcast-on" : ""} aria-label="Transmitir digitação" aria-pressed={live}
+        title={`Transmitir a digitação para várias sessões — ${shortcutKeys("broadcast")}`} onClick={openBroadcast}
+      >
+        <Icon name="broadcast" size={14} />
+      </button>
       <button type="button" title={floating ? "Encaixar na grade" : "Destacar como painel flutuante"} onClick={toggleFloat}>
         <Icon name={floating ? "dock" : "float"} size={14} />
       </button>

@@ -25,6 +25,9 @@ import { displayColors } from "./lib/colors";
 import { cycle, shortcutFor, shortcutKeys, type ShortcutId } from "./lib/shortcuts";
 import { terminalCommands } from "./lib/terminal-registry";
 import { shouldBlockNativeMenu } from "./lib/native-menu";
+import { broadcast } from "./lib/broadcast";
+import { useBroadcastMembers } from "./lib/use-broadcast";
+import { BroadcastDialog, type BroadcastPanel } from "./components/BroadcastDialog";
 import { findConnection, findNode } from "./lib/tree";
 import { ConnectionTree } from "./components/ConnectionTree";
 import { TerminalPane } from "./components/TerminalPane";
@@ -96,6 +99,7 @@ type Modal =
   | { kind: "passphrase"; path: string; resolve: (v: string | null) => void }
   | { kind: "about" }
   | { kind: "prefs" }
+  | { kind: "broadcast" }
   | { kind: "renameTab"; panelId: string }
   | { kind: "edit"; target: DialogTarget };
 
@@ -117,10 +121,18 @@ export default function App() {
   }), []);
   const dock = useRef<DockviewApi | null>(null);
   const confirm = useConfirm();
+  const bcastMembers = useBroadcastMembers();
+  const bcastWasActive = useRef(false);
   const askPrompt = useAskPrompt();
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
+  // Avisa quando a transmissão acaba (parada, ou porque restou uma sessão só).
+  useEffect(() => {
+    const active = bcastMembers.length > 0;
+    if (bcastWasActive.current && !active) setStatusRaw({ text: "Transmissão de digitação encerrada", tone: "info" });
+    bcastWasActive.current = active;
+  }, [bcastMembers]);
   const [systemDark, setSystemDark] = useState(() => window.matchMedia?.("(prefers-color-scheme: dark)").matches ?? true);
   const theme = resolveTheme(settings.theme, systemDark);
 
@@ -281,6 +293,7 @@ export default function App() {
     closeTab,
     openTabMenu: (panelId, x, y) => setTabMenu({ panelId, x, y }),
     openTerminalMenu: (panelId, x, y) => setTermMenu({ panelId, x, y }),
+    openBroadcast: () => setModal({ kind: "broadcast" }),
     colorOf: (connId) => colors[connId]?.hex,
   }), [lookup, openNode, closeTab, colors]);
 
@@ -337,6 +350,17 @@ export default function App() {
       { label: "Fechar aba", danger: true, onSelect: () => closeTab(panelId) },
     ];
   };
+
+  /** Sessões abertas, para a janela de transmissão (só as conectadas podem participar). */
+  const broadcastPanels = (): BroadcastPanel[] =>
+    (dock.current?.panels ?? [])
+      .filter((p) => (p.params as { connId?: string } | undefined)?.connId)
+      .map((p) => ({
+        id: p.id,
+        title: p.title ?? p.id,
+        color: colors[(p.params as { connId: string }).connId]?.hex,
+        connected: sessionPhase(p.id) === "connected",
+      }));
 
   const renameTab = (panelId: string, input: string) => {
     const panel = dock.current?.getPanel(panelId);
@@ -668,6 +692,7 @@ export default function App() {
       case "focusSidebar": searchInput.current?.focus(); searchInput.current?.select(); break;
       case "newConnection": startNew("connection"); break;
       case "preferences": setModal({ kind: "prefs" }); break;
+      case "broadcast": setModal({ kind: "broadcast" }); break;
     }
   };
   useEffect(() => {
@@ -814,6 +839,16 @@ export default function App() {
       </aside>
 
       <main className="dock">
+        {bcastMembers.length > 0 && (
+          <div className="broadcast-banner" role="status">
+            <Icon name="broadcast" size={15} />
+            <span className="msg">
+              Transmitindo a digitação para <b>{plural(bcastMembers.length, "sessão", "sessões")}</b>: o que você digitar em uma delas vai para todas.
+            </span>
+            <button type="button" onClick={() => setModal({ kind: "broadcast" })}>Escolher sessões</button>
+            <button type="button" className="primary danger-solid" onClick={() => broadcast.stop()}>Parar</button>
+          </div>
+        )}
         {restore && (
           <div className="restore-banner" role="status">
             <span className="msg">
@@ -859,6 +894,15 @@ export default function App() {
           />
         );
       })()}
+      {modal?.kind === "broadcast" && (
+        <BroadcastDialog
+          panels={broadcastPanels()}
+          active={bcastMembers}
+          onStart={(ids) => { broadcast.start(ids); setModal(null); setStatus(`Transmitindo a digitação para ${plural(ids.length, "sessão", "sessões")}`, "ok"); }}
+          onStop={() => { broadcast.stop(); setModal(null); }}
+          onClose={() => setModal(null)}
+        />
+      )}
       {modal?.kind === "prefs" && (
         <PreferencesDialog
           vault={vault}

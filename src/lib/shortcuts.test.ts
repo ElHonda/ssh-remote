@@ -13,11 +13,12 @@ describe("shortcutFor", () => {
     expect(shortcutFor(ctrl("Tab", { shiftKey: true }))).toBe("prevTab");
     expect(shortcutFor(ctrl("KeyL", { shiftKey: true }))).toBe("focusSidebar");
     expect(shortcutFor(ctrl("KeyN", { shiftKey: true }))).toBe("newConnection");
+    expect(shortcutFor(ctrl("KeyB", { shiftKey: true }))).toBe("broadcast");
     expect(shortcutFor(ctrl("Comma"))).toBe("preferences");
   });
 
   it("não toma as teclas dos programas de terminal (Ctrl+C, Ctrl+D, Ctrl+W, Ctrl+F, Ctrl+L, Ctrl+N…)", () => {
-    for (const code of ["KeyC", "KeyD", "KeyW", "KeyF", "KeyL", "KeyN", "KeyA", "KeyE", "KeyR", "KeyZ", "KeyU", "KeyK"]) {
+    for (const code of ["KeyC", "KeyD", "KeyW", "KeyF", "KeyL", "KeyN", "KeyB", "KeyA", "KeyE", "KeyR", "KeyZ", "KeyU", "KeyK"]) {
       expect(shortcutFor(ctrl(code)), `Ctrl+${code}`).toBeNull();
     }
   });
