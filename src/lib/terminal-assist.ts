@@ -21,8 +21,8 @@ export interface AssistOptions {
   scope: () => string;
   /** Sugerir a partir de todas as conexões (não só desta)? */
   global: () => boolean;
-  /** Prévia: ↑ numa linha vazia mostra o histórico do assistente. */
-  emptyUp: () => boolean;
+  /** Prévia: ↑ abre a lista de comandos lembrados (digitado ou linha vazia); desligado, o ↑ vai ao shell. */
+  upList: () => boolean;
   /** Envia teclas à sessão (e à transmissão): o mesmo caminho da digitação. */
   send: (data: string) => void;
   history: CommandHistory;
@@ -111,12 +111,12 @@ export class TerminalAssist implements IDisposable {
     if (e.type !== "keydown" || !this.enabled || this.alternate) return true;
     const d = decideKey(e, {
       enabled: true, active: this.tracker.active, text: this.tracker.text,
-      matches: this.matches, cycling: this.cycling, index: this.index, emptyUp: this.emptyUpNow(),
+      matches: this.matches, cycling: this.cycling, index: this.index, upList: this.opts.upList(),
     });
     this.setCycling(d.cycling, d.index);
     if (!d.consume) {
       // ↑ com algo digitado e o assistente sem agir: diz por quê (em vez de o ↑ "não funcionar" sem explicação).
-      if (e.key === "ArrowUp" && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey && this.tracker.dirty) this.explainPassThrough();
+      if (e.key === "ArrowUp" && this.opts.upList() && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey && this.tracker.dirty) this.explainPassThrough();
       this.schedule();
       return true;
     }
@@ -165,14 +165,14 @@ export class TerminalAssist implements IDisposable {
     this.opts.onView(this.view());
   }
 
-  /** Prévia ligada, linha vazia e o que está antes do cursor parece um prompt de shell. */
-  private emptyUpNow(): boolean {
-    return this.opts.emptyUp() && this.tracker.text === "" && looksLikeShellPrompt(this.promptText());
+  /** Linha vazia só vale com a prévia ligada e o que está antes do cursor parecendo um prompt de shell. */
+  private emptyLineOk(): boolean {
+    return this.opts.upList() && looksLikeShellPrompt(this.promptText());
   }
 
   private recompute() {
     const empty = this.tracker.text === "";
-    const allow = empty && this.emptyUpNow();
+    const allow = empty && this.emptyLineOk();
     this.matches = !this.tracker.active || (empty && !allow) ? []
       : this.opts.global() ? this.opts.history.matchesAll(this.tracker.text, 20, allow)
       : this.opts.history.matches(this.opts.scope(), this.tracker.text, 20, allow);

@@ -128,8 +128,8 @@ export function PreferencesDialog({ vault, onForgetVault, onClearHistory, onClos
                 </select>
               </label>
               <label className="check">
-                <input type="checkbox" checked={settings.command_empty_up} onChange={(e) => update({ command_empty_up: e.target.checked })} />
-                <span>Prévia: <b>↑</b> numa linha vazia mostra os comandos lembrados <small className="hint">(desligado, o ↑ vai ao histórico do servidor)</small></span>
+                <input type="checkbox" checked={settings.command_up_list} onChange={(e) => update({ command_up_list: e.target.checked })} />
+                <span>Prévia: <b>↑</b> abre a lista de comandos lembrados <small className="hint">(com algo digitado ou na linha vazia; desligado, o ↑ vai ao histórico do servidor)</small></span>
               </label>
               <div className="assist-clear">
                 <span className="hint">{remembered === 0 ? "Nenhum comando lembrado." : `${remembered} ${remembered === 1 ? "comando lembrado" : "comandos lembrados"}.`}</span>
@@ -138,7 +138,7 @@ export function PreferencesDialog({ vault, onForgetVault, onClearHistory, onClos
             </>
           )}
           <p className="hint">
-            Sugere comandos que <b>você já digitou</b> (texto cinza depois do cursor; <b>→</b> completa; <b>↑</b> escolhe entre os que começam igual).
+            Sugere comandos que <b>você já digitou</b> (texto cinza depois do cursor; <b>→</b> completa; <b>↑</b> (opção de prévia) escolhe entre os que começam igual).
             Tudo fica <b>neste computador</b> e o aplicativo <b>nunca escreve nada no servidor</b> além do que você digitaria. Senhas e comandos com
             segredos não são lembrados.
           </p>

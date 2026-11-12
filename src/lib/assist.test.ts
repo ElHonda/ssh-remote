@@ -3,7 +3,7 @@ import { decideKey, ghostSuffix, type AssistContext, type KeyLike } from "./assi
 
 const key = (k: string, mods: Partial<KeyLike> = {}): KeyLike => ({ key: k, ctrlKey: false, altKey: false, metaKey: false, shiftKey: false, ...mods });
 const ctx = (o: Partial<AssistContext> = {}): AssistContext => ({
-  enabled: true, active: true, text: "echo", matches: ["echo dois", "echo um"], cycling: false, index: 0, ...o,
+  enabled: true, active: true, text: "echo", matches: ["echo dois", "echo um"], cycling: false, index: 0, upList: true, ...o,
 });
 
 describe("ghostSuffix", () => {
@@ -56,8 +56,8 @@ describe("↑ / ↓ escolhem entre os comandos com o prefixo", () => {
     expect(decideKey(key("ArrowDown"), ctx()).consume).toBe(false);
   });
 
-  it("sem prefixo digitado ou sem histórico, ↑ é do shell (o histórico dele)", () => {
-    expect(decideKey(key("ArrowUp"), ctx({ text: "" })).consume).toBe(false);
+  it("sem a prévia ligada (linha vazia) ou sem histórico, ↑ é do shell (o histórico dele)", () => {
+    expect(decideKey(key("ArrowUp"), ctx({ text: "", upList: false })).consume).toBe(false);
     expect(decideKey(key("ArrowUp"), ctx({ matches: [] })).consume).toBe(false);
   });
 
@@ -110,11 +110,17 @@ describe("outras teclas", () => {
   });
 });
 
-describe("prévia: ↑ numa linha vazia", () => {
-  const empty = (o: Partial<AssistContext> = {}) => ctx({ text: "", matches: ["ls -la", "pwd"], emptyUp: true, ...o });
-  it("desligada, o ↑ vai ao shell como sempre", () => {
-    expect(decideKey(key("ArrowUp"), empty({ emptyUp: false })).consume).toBe(false);
-    expect(decideKey(key("ArrowUp"), empty({ emptyUp: undefined })).consume).toBe(false);
+describe("prévia: o ↑ do assistente", () => {
+  const empty = (o: Partial<AssistContext> = {}) => ctx({ text: "", matches: ["ls -la", "pwd"], upList: true, ...o });
+  it("desligada, o ↑ vai ao shell sempre, também com algo digitado (e → e a sugestão seguem)", () => {
+    expect(decideKey(key("ArrowUp"), ctx({ upList: false })).consume).toBe(false);
+    expect(decideKey(key("ArrowUp"), ctx({ upList: undefined })).consume).toBe(false);
+    expect(decideKey(key("ArrowUp"), empty({ upList: false })).consume).toBe(false);
+    expect(decideKey(key("ArrowRight"), ctx({ upList: false }))).toMatchObject({ consume: true, send: " dois" });
+    expect(ghostSuffix(ctx({ upList: false }))).toBe(" dois");
+  });
+  it("ligada, com algo digitado, o ↑ abre a escolha", () => {
+    expect(decideKey(key("ArrowUp"), ctx())).toMatchObject({ consume: true, cycling: true, index: 0 });
   });
   it("ligada, o ↑ abre a escolha pelo mais recente e continua com ↑/↓", () => {
     const a = decideKey(key("ArrowUp"), empty());

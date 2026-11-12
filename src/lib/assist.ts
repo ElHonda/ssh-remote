@@ -25,8 +25,8 @@ export interface AssistContext {
   cycling: boolean;
   /** Item escolhido em `matches` (só vale com `cycling`). */
   index: number;
-  /** Prévia: ↑ também age numa linha vazia (mostra os comandos mais recentes). */
-  emptyUp?: boolean;
+  /** Prévia: o ↑ abre a lista de comandos lembrados (com algo digitado ou na linha vazia). Desligado, o ↑ sempre vai ao shell. */
+  upList?: boolean;
 }
 
 export interface KeyDecision {
@@ -50,7 +50,7 @@ export function ghostSuffix(ctx: Pick<AssistContext, "enabled" | "active" | "tex
 
 export function decideKey(k: KeyLike, ctx: AssistContext): KeyDecision {
   const pass = (cycling = ctx.cycling, index = ctx.index): KeyDecision => ({ consume: false, cycling, index });
-  if (!ctx.enabled || !ctx.active || (ctx.text === "" && !ctx.emptyUp) || ctx.matches.length === 0) return pass(false, 0);
+  if (!ctx.enabled || !ctx.active || (ctx.text === "" && !ctx.upList) || ctx.matches.length === 0) return pass(false, 0);
   if (MODIFIER_KEYS.has(k.key)) return pass(); // Shift, Ctrl… sozinhos não encerram a escolha
   if (k.ctrlKey || k.altKey || k.metaKey) return pass(false, 0); // atalhos do shell/do app: a escolha termina
   const last = ctx.matches.length - 1;
@@ -59,7 +59,7 @@ export function decideKey(k: KeyLike, ctx: AssistContext): KeyDecision {
 
   switch (k.key) {
     case "ArrowUp":
-      if (k.shiftKey) return pass(false, 0);
+      if (k.shiftKey || !ctx.upList) return pass(false, 0);
       return { consume: true, cycling: true, index: ctx.cycling ? Math.min(idx + 1, last) : 0 };
     case "ArrowDown":
       if (!ctx.cycling || k.shiftKey) return pass(false, 0);
