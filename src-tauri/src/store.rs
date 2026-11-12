@@ -129,8 +129,9 @@ pub struct Settings {
     pub command_assist: String,
     /// De onde vêm as sugestões: "connection" (o histórico da própria conexão) ou "global".
     pub command_scope: String,
-    /// Prévia: ↑ numa linha vazia também mostra o histórico do assistente (desligado = vai ao shell).
-    pub command_empty_up: bool,
+    /// Prévia: o ↑ abre a lista de comandos lembrados do assistente, com algo digitado ou na linha vazia
+    /// (desligado = o ↑ sempre vai ao histórico do shell).
+    pub command_up_list: bool,
 }
 
 pub const MIN_FONT_SIZE: u8 = 8;
@@ -146,7 +147,7 @@ impl Default for Settings {
             terminal_mouse: "menu".into(),
             command_assist: "saved".into(),
             command_scope: "connection".into(),
-            command_empty_up: false,
+            command_up_list: false,
         }
     }
 }
@@ -261,8 +262,8 @@ mod settings_tests {
         );
         let old = parse_settings(br#"{"theme":"light"}"#);
         assert_eq!(old.command_assist, "saved");
-        assert!(!old.command_empty_up, "a prévia começa desligada");
-        assert!(parse_settings(br#"{"command_empty_up":true}"#).command_empty_up);
+        assert!(!old.command_up_list, "a prévia começa desligada");
+        assert!(parse_settings(br#"{"command_up_list":true}"#).command_up_list);
         let off = parse_settings(br#"{"command_assist":"off","command_scope":"global"}"#);
         assert_eq!(
             (off.command_assist.as_str(), off.command_scope.as_str()),
