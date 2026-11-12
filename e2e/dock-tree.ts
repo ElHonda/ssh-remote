@@ -283,7 +283,7 @@ try {
 
   await scenario("botão direito numa conexão: menu com as ações e a paleta (U7)", async (page) => {
     await rowMenu(page, "web-01");
-    await expect(page.getByRole("menuitem")).toHaveText(["Conectar", "Testar (só autentica)", "Duplicar", "Editar", "Excluir"]);
+    await expect(page.getByRole("menuitem")).toHaveText(["Conectar", "Testar (só autentica)", "Duplicar", "Editar", "Exportar…", "Excluir"]);
     await expect(page.getByRole("menu").getByRole("radio")).toHaveCount(11); // Nenhuma + 10 cores
     await page.getByRole("menuitem", { name: "Conectar" }).click();
     await expect(tabs(page, "web-01")).toHaveCount(1);
@@ -303,7 +303,7 @@ try {
 
   await scenario("menu da pasta: nova conexão e subpasta já dentro dela, abrir todas (U7)", async (page) => {
     await rowMenu(page, "Homologação");
-    await expect(page.getByRole("menuitem")).toHaveText(["Abrir todas", "Nova conexão aqui", "Nova subpasta aqui", "Duplicar", "Editar", "Excluir"]);
+    await expect(page.getByRole("menuitem")).toHaveText(["Abrir todas", "Nova conexão aqui", "Nova subpasta aqui", "Duplicar", "Editar", "Exportar…", "Excluir"]);
     await page.getByRole("menuitem", { name: "Nova conexão aqui" }).click();
     const dlg = page.locator(".modal").first();
     await expect(dlg.getByRole("heading", { name: "Nova conexão" })).toBeVisible();
@@ -992,6 +992,68 @@ try {
     await termMenu(page);
     await page.getByRole("menuitem", { name: "Fechar aba" }).click();
     await expect(page.getByRole("alertdialog").getByRole("heading", { name: "Fechar a sessão?" })).toBeVisible();
+  });
+
+  // ---- exportar e importar conexões (arquivo do próprio app) ----
+
+  await scenario("exportar todas as conexões grava um arquivo sem senhas e avisa", async (page) => {
+    await page.getByRole("button", { name: "Exportar conexões" }).click();
+    await expect(statusText(page)).toContainText("Exportado: 6 conexões em 2 pastas, sem senhas");
+    const raw = await page.evaluate(() => (window as unknown as { __mock: { exported(p: string): string } }).__mock.exported("/home/usuario/conexoes.json"));
+    const file = JSON.parse(raw) as { format: string; version: number; roots: N[] };
+    expect(file.format).toBe("ssh-remote-connections");
+    expect(file.version).toBe(1);
+    expect(find(file.roots, (n) => n.name === "db-01")).toBeTruthy();
+    // Nenhuma referência de senha no arquivo (o cofre tinha senhas de várias conexões).
+    const refs: unknown[] = [];
+    const walkRefs = (ns: N[]) => ns.forEach((n) => { if (n.secret_ref) refs.push(n.secret_ref); if (n.children) walkRefs(n.children); });
+    walkRefs(file.roots);
+    expect(refs).toEqual([]);
+    expect(raw).not.toContain("s3nha");
+  });
+
+  await scenario("exportar só uma pasta, pelo menu de contexto", async (page) => {
+    await page.evaluate(() => (window as unknown as { __mock: { setSavePath(p: string): void } }).__mock.setSavePath("/home/usuario/producao.json"));
+    await treeRow(page, "Produção").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Exportar…" }).click();
+    await expect(statusText(page)).toContainText("Exportado: 3 conexões em 1 pasta, sem senhas");
+    const raw = await page.evaluate(() => (window as unknown as { __mock: { exported(p: string): string } }).__mock.exported("/home/usuario/producao.json"));
+    const file = JSON.parse(raw) as { roots: N[] };
+    expect(file.roots.map((n) => n.name)).toEqual(["Produção"]);
+  });
+
+  await scenario("ida e volta: excluir, importar o arquivo exportado e a conexão volta (sem a senha)", async (page) => {
+    await page.getByRole("button", { name: "Exportar conexões" }).click();
+    await expect(statusText(page)).toContainText("Exportado");
+    // Exclui a conexão `bastiao` (que tem senha no cofre).
+    await treeRow(page, "bastiao").hover();
+    await treeRow(page, "bastiao").getByTitle("Excluir").click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Excluir" }).click();
+    await expect(treeRow(page, "bastiao")).toBeHidden();
+    // Importa o arquivo (o botão de importar aceita .json e vai direto à prévia, sem senha mestra).
+    await page.evaluate(() => (window as unknown as { __mock: { setOpenPath(p: string): void } }).__mock.setOpenPath("/home/usuario/conexoes.json"));
+    await page.getByRole("button", { name: "Importar do mRemoteNG" }).click().catch(async () => { await page.getByTitle("Importar do mRemoteNG").click(); });
+    const dlg = page.getByRole("dialog", { name: "Importar conexões do SSH Remote" });
+    await expect(dlg).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Senha mestra do mRemoteNG" })).toHaveCount(0);
+    await expect(dlg).toContainText("As senhas não vêm no arquivo");
+    await expect(dlg).toContainText("1 conexão nova");
+    await dlg.getByRole("button", { name: "Importar", exact: true }).click();
+    await expect(treeRow(page, "bastiao")).toBeVisible();
+    const back = find((await disk(page)).roots, (n) => n.id === "bastiao");
+    expect(back?.secret_ref ?? null).toBeNull(); // a senha não voltou: é preciso informá-la de novo
+    expect(await page.locator('[role="treeitem"]', { hasText: "db-01" }).count()).toBe(1); // nada duplicou
+  });
+
+  await scenario("importar um .json que não é uma exportação do SSH Remote falha com mensagem clara", async (page) => {
+    await page.evaluate(() => {
+      const m = (window as unknown as { __mock: { setExport(p: string, t: string): void; setOpenPath(p: string): void } }).__mock;
+      m.setExport("/home/usuario/outro.json", '{"qualquer":"coisa"}');
+      m.setOpenPath("/home/usuario/outro.json");
+    });
+    await page.getByTitle("Importar do mRemoteNG").click();
+    await expect(page.getByRole("heading", { name: "Senha mestra do mRemoteNG" })).toHaveCount(0);
+    await expect(statusText(page)).toContainText("Não foi possível importar: este arquivo não é uma exportação do SSH Remote");
   });
 } finally {
   await browser.close();
