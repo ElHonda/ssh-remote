@@ -23,6 +23,7 @@ const chapter: Chapter = {
     await q("Como rodo o mesmo comando em vários servidores?", `Use a **transmissão de digitação** (**Ctrl+Shift+B**): marque as sessões e o que você digitar vai para todas. Veja o capítulo *Digitar em várias sessões ao mesmo tempo*.`);
     await q("Como guardo comandos que uso sempre?", `Crie **snippets** (**Ctrl+Shift+P**): comandos salvos que você envia à sessão ativa com dois toques, executando ou só colando no prompt. Veja o capítulo *Snippets: comandos salvos*.`);
     await q("Posso levar uma sessão para outro monitor?", `Sim (recurso experimental): **Abrir em janela separada**, no canto do painel, transforma o grupo de abas numa janela do sistema que você move para onde quiser. As sessões continuam conectadas e fechar a janela as traz de volta. Veja o capítulo *Sessões, abas e painéis*.`);
+    await q("O aplicativo lembra o que eu digito? E as senhas?", `Lembra **os comandos** (para sugerir e repetir), só **neste computador**, e nunca grava **senhas**: o que se digita depois de um pedido de senha, comandos com tokens ou senhas e linhas que começam com espaço ficam de fora. Dá para desligar, guardar só na memória ou apagar tudo em **Preferências > Assistente de comandos**. Veja o capítulo *Lembrar e sugerir comandos*.`);
     await q("Atalhos e gestos úteis", `| Quero… | Faça |
 |---|---|
 | Abrir o manual | **F1** (ou o botão **?** da barra de ferramentas) |
