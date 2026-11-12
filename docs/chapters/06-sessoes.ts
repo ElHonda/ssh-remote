@@ -175,6 +175,24 @@ const chapter: Chapter = {
       ],
       notes: [{ kind: "dica", text: "A busca percorre o que já saiu na tela e no histórico do terminal da **aba ativa**. Para outra aba, mude de aba e aperte o atalho de novo." }],
     });
+
+    // Menu de contexto do terminal.
+    await page5.keyboard.press("Escape");
+    await page5.locator(".xterm-rows > div").first().dblclick({ position: { x: 8, y: 6 } });
+    await page5.locator(".xterm-rows").last().click({ button: "right", position: { x: 60, y: 40 } });
+    const tmenu = page5.getByRole("menu");
+    await expect(tmenu).toBeVisible();
+    await m.step(page5, {
+      title: "Menu do terminal: copiar e colar",
+      text: `Clique com o **botão direito** no terminal para abrir o menu: **Copiar** (ativo quando há texto selecionado), **Colar**, **Selecionar tudo**, **Buscar**, **Duplicar sessão** e **Fechar aba**. No teclado, **Ctrl+Shift+C** copia e **Ctrl+Shift+V** cola, e **Ctrl+C** continua sendo o interrupt do programa que está rodando.`,
+      shot: "menu-terminal",
+      callouts: [
+        { target: tmenu.getByRole("menuitem", { name: "Copiar" }), at: "tr", label: "**Copiar** a seleção (dê dois cliques numa palavra para selecioná-la)." },
+        { target: tmenu.getByRole("menuitem", { name: "Colar" }), at: "tr", label: "**Colar** o que está na área de transferência." },
+      ],
+      notes: [{ kind: "dica", text: "Fora de campos de texto e do terminal, o clique direito **não abre nada** onde o aplicativo não tem uma ação a oferecer: não aparece o menu do navegador (Voltar, Atualizar, Imprimir…)." }],
+    });
+    await page5.keyboard.press("Escape");
   },
 };
 export default chapter;

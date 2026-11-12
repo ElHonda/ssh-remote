@@ -126,6 +126,21 @@
         "Expressão regular."
       ],
       "image": "img/06-busca.png"
+    },
+    {
+      "title": "Menu do terminal: copiar e colar",
+      "text": "Clique com o **botão direito** no terminal para abrir o menu: **Copiar** (ativo quando há texto selecionado), **Colar**, **Selecionar tudo**, **Buscar**, **Duplicar sessão** e **Fechar aba**. No teclado, **Ctrl+Shift+C** copia e **Ctrl+Shift+V** cola, e **Ctrl+C** continua sendo o interrupt do programa que está rodando.",
+      "notes": [
+        {
+          "kind": "dica",
+          "text": "Fora de campos de texto e do terminal, o clique direito **não abre nada** onde o aplicativo não tem uma ação a oferecer: não aparece o menu do navegador (Voltar, Atualizar, Imprimir…)."
+        }
+      ],
+      "legend": [
+        "**Copiar** a seleção (dê dois cliques numa palavra para selecioná-la).",
+        "**Colar** o que está na área de transferência."
+      ],
+      "image": "img/06-menu-terminal.png"
     }
   ]
 }
