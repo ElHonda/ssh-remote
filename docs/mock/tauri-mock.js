@@ -323,6 +323,9 @@
     // Plugin de diálogo: `ask` vira `message` com YesNo e espera "Yes"/"No".
     "plugin:dialog|message": () => mem.dialogs.ask,
     "plugin:dialog|open": () => mem.dialogs.open,
+    // Área de transferência (plugin do Tauri): guardada em memória para os cenários lerem.
+    "plugin:clipboard-manager|write_text": ({ text }) => { mem.clipboard = text; },
+    "plugin:clipboard-manager|read_text": () => mem.clipboard ?? "",
   };
 
   window.__TAURI_INTERNALS__ = {
@@ -352,6 +355,8 @@
     blackout(on) { mem.blackout = !!on; },
     behavior(connId, b) { mem.behavior[connId] = { ...(mem.behavior[connId] || {}), ...b }; },
     answerAsk(a) { mem.dialogs.ask = a; },
+    clipboard: () => mem.clipboard ?? "",
+    setClipboard(t) { mem.clipboard = t; },
     log: () => clone(mem.log),
   };
 })();
