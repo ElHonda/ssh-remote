@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import { WebLinksAddon } from "@xterm/addon-web-links";
+import { SearchAddon } from "@xterm/addon-search";
 import "@xterm/xterm/css/xterm.css";
 import type { IDockviewPanelProps } from "dockview";
 import { useConfirm } from "../lib/confirm-context";
@@ -14,6 +15,8 @@ import { useSettings } from "../lib/settings-context";
 import { resolveScheme } from "../lib/terminal-schemes";
 import { PasswordModal } from "./PasswordModal";
 import { SessionBar } from "./SessionBar";
+import { SearchBar, type SearchState } from "./SearchBar";
+import { registerTerminal } from "../lib/terminal-registry";
 
 export interface TerminalParams {
   connId: string;
@@ -29,7 +32,11 @@ export function TerminalPane({ params, api: panel }: IDockviewPanelProps<Termina
   const { closeTab } = useDockActions();
   const { settings, theme } = useSettings();
   const scheme = resolveScheme(settings.terminal_scheme, theme).colors;
-  const termRef = useRef<{ term: Terminal; fit: FitAddon } | null>(null);
+  const termRef = useRef<{ term: Terminal; fit: FitAddon; search: SearchAddon } | null>(null);
+  const [search, setSearch] = useState<SearchState | null>(null);
+  const [results, setResults] = useState({ index: -1, count: 0 });
+  const searchRef = useRef<SearchState | null>(null);
+  searchRef.current = search;
   const initial = useRef({ scheme, size: settings.terminal_font_size });
   const confirm = useConfirm();
   const confirmRef = useRef(confirm);
@@ -46,14 +53,18 @@ export function TerminalPane({ params, api: panel }: IDockviewPanelProps<Termina
     const term = new Terminal({
       fontFamily: '"JetBrains Mono", "Fira Code", "DejaVu Sans Mono", Menlo, Consolas, monospace',
       fontSize: initial.current.size, lineHeight: 1.15, cursorBlink: true,
+      allowProposedApi: true, // o destaque dos resultados da busca usa decorações do xterm
       theme: initial.current.scheme,
     });
     const fit = new FitAddon();
     term.loadAddon(fit);
     term.loadAddon(new WebLinksAddon());
+    const searchAddon = new SearchAddon();
+    term.loadAddon(searchAddon);
+    const searchSub = searchAddon.onDidChangeResults((r) => setResults({ index: r.resultIndex, count: r.resultCount }));
     term.open(el);
     fit.fit();
-    termRef.current = { term, fit };
+    termRef.current = { term, fit, search: searchAddon };
 
     const c = new SessionController(
       sessionApi,
@@ -84,13 +95,65 @@ export function TerminalPane({ params, api: panel }: IDockviewPanelProps<Termina
     const active = panel.onDidActiveChange(() => fit.fit());
 
     return () => {
-      ro.disconnect(); data.dispose(); resize.dispose(); active.dispose();
+      ro.disconnect(); data.dispose(); resize.dispose(); active.dispose(); searchSub.dispose();
       c.dispose();
       controller.current = null;
       termRef.current = null;
       term.dispose();
     };
   }, [params.connId, panel]);
+
+  // Ctrl+Shift+C copia a seleção (Ctrl+C continua sendo o interrupt do shell); Ctrl+Shift+V cola pelo evento nativo.
+  useEffect(() => {
+    const t = termRef.current;
+    if (!t) return;
+    t.term.attachCustomKeyEventHandler((e) => {
+      if (e.type === "keydown" && e.ctrlKey && e.shiftKey && e.code === "KeyC") {
+        const sel = t.term.getSelection();
+        if (sel) void navigator.clipboard?.writeText(sel).catch(() => undefined);
+        return false;
+      }
+      return true;
+    });
+  }, [params.connId, panel]);
+
+  const searchOptions = (s: SearchState) => ({
+    caseSensitive: s.caseSensitive,
+    regex: s.regex,
+    decorations: {
+      matchBackground: scheme.selectionBackground.toLowerCase(),
+      matchBorder: scheme.yellow,
+      matchOverviewRuler: scheme.yellow,
+      activeMatchBackground: scheme.yellow,
+      activeMatchBorder: scheme.foreground,
+      activeMatchColorOverviewRuler: scheme.foreground,
+    },
+  });
+
+  const runSearch = (s: SearchState, direction: "next" | "prev", incremental = false) => {
+    const t = termRef.current;
+    if (!t) return;
+    if (!s.term) { t.search.clearDecorations(); setResults({ index: -1, count: 0 }); return; }
+    try {
+      const opts = { ...searchOptions(s), incremental };
+      if (direction === "next") t.search.findNext(s.term, opts); else t.search.findPrevious(s.term, opts);
+    } catch {
+      setResults({ index: -1, count: 0 }); // expressão regular inválida enquanto digita
+    }
+  };
+
+  const closeSearch = () => {
+    termRef.current?.search.clearDecorations();
+    setSearch(null);
+    setResults({ index: -1, count: 0 });
+    termRef.current?.term.focus();
+  };
+
+  // Os atalhos globais (Ctrl+Shift+F) chamam o terminal da aba ativa por aqui.
+  useEffect(() => registerTerminal(panel.id, {
+    openSearch: () => setSearch((s) => s ?? { term: "", caseSensitive: false, regex: false }),
+    focus: () => termRef.current?.term.focus(),
+  }), [panel.id]);
 
   // Trocar o esquema ou a fonte nas Preferências vale na hora para as sessões abertas.
   useEffect(() => {
@@ -104,6 +167,14 @@ export function TerminalPane({ params, api: panel }: IDockviewPanelProps<Termina
   return (
     <div className="pane" style={{ background: scheme.background }}>
       <div ref={ref} className="terminal" style={{ background: scheme.background }} />
+      {search && (
+        <SearchBar
+          state={search} results={results}
+          onChange={(next) => { setSearch(next); runSearch(next, "next", true); }}
+          onFind={(dir) => runSearch(search, dir)}
+          onClose={closeSearch}
+        />
+      )}
       <SessionBar
         state={state}
         onReconnect={() => controller.current?.reconnect()}

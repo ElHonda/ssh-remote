@@ -368,3 +368,15 @@ button.primary.warn-solid { background: var(--warn); color: var(--on-warn); }
 .scheme-preview .swatch-line { display: flex; gap: 4px; margin-top: 4px; align-items: center; }
 .scheme-preview .swatch-line i { width: 14px; height: 8px; border-radius: 2px; display: block; }
 .scheme-preview .swatch-line i.cursor { width: 8px; height: 14px; margin-left: 6px; }
+
+/* Busca no terminal */
+.search-bar { position: absolute; top: 8px; right: 18px; z-index: 5; display: flex; align-items: center; gap: 2px; padding: 4px 6px; background: var(--elevated); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 20px var(--shadow); }
+.search-bar input { width: 190px; background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; font: inherit; outline: 0; user-select: text; -webkit-user-select: text; }
+.search-bar input:focus { border-color: var(--accent); }
+.search-bar input.none { border-color: var(--err); }
+.search-bar .search-count { min-width: 76px; padding: 0 6px; text-align: center; color: var(--muted); font-size: 12px; white-space: nowrap; }
+.search-bar button { width: 26px; height: 26px; color: var(--muted); font-size: 11.5px; font-weight: 600; }
+.search-bar button:hover { background: var(--line); color: var(--fg); }
+.search-bar button.toggle.on { background: var(--accent-bg); color: var(--accent); }
+.search-bar .rot-up { display: grid; transform: rotate(-90deg); }
+.search-bar .rot-down { display: grid; transform: rotate(90deg); }
