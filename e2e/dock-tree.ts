@@ -285,7 +285,7 @@ try {
 
   await scenario("botão direito numa conexão: menu com as ações e a paleta (U7)", async (page) => {
     await rowMenu(page, "web-01");
-    await expect(page.getByRole("menuitem")).toHaveText(["Conectar", "Testar (só autentica)", "Duplicar", "Editar", "Exportar…", "Excluir"]);
+    await expect(page.getByRole("menuitem")).toHaveText(["Conectar", "Abrir arquivos (SFTP)", "Testar (só autentica)", "Duplicar", "Editar", "Exportar…", "Excluir"]);
     await expect(page.getByRole("menu").getByRole("radio")).toHaveCount(11); // Nenhuma + 10 cores
     await page.getByRole("menuitem", { name: "Conectar" }).click();
     await expect(tabs(page, "web-01")).toHaveCount(1);
@@ -955,7 +955,7 @@ try {
   await scenario("botão direito no terminal abre o menu do app (e não o do navegador)", async (page) => {
     await openSession(page, "web-01");
     await termMenu(page);
-    await expect(page.getByRole("menuitem")).toHaveText(["Copiar", "Colar", "Selecionar tudo", "Buscar no terminal (Ctrl+Shift+F)", "Duplicar sessão", "Fechar aba"]);
+    await expect(page.getByRole("menuitem")).toHaveText(["Copiar", "Colar", "Selecionar tudo", "Buscar no terminal (Ctrl+Shift+F)", "Duplicar sessão", "Abrir arquivos desta conexão", "Fechar aba"]);
     await expect(page.getByRole("menuitem", { name: "Copiar" })).toBeDisabled(); // sem seleção
     await page.keyboard.press("Escape");
     await expect(page.getByRole("menu")).toBeHidden();
@@ -1355,7 +1355,7 @@ try {
       await setMouse(page, label);
       await rightClick(page, true);
       await expect(page.getByRole("menu")).toBeVisible();
-      await expect(page.getByRole("menuitem")).toHaveText(["Copiar", "Colar", "Selecionar tudo", "Buscar no terminal (Ctrl+Shift+F)", "Duplicar sessão", "Fechar aba"]);
+      await expect(page.getByRole("menuitem")).toHaveText(["Copiar", "Colar", "Selecionar tudo", "Buscar no terminal (Ctrl+Shift+F)", "Duplicar sessão", "Abrir arquivos desta conexão", "Fechar aba"]);
       await page.keyboard.press("Escape");
     }
   });
@@ -1455,6 +1455,194 @@ try {
     expect(box.width).toBeLessThanOrEqual(700);
     const lefts = await prefs.locator(".prefs-col").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().left)));
     expect(lefts[1]).toBe(lefts[0]); // empilhadas
+  });
+
+  // ---- SFTP: painel de arquivos ----
+  type Mock = { __mock: Record<string, (...a: unknown[]) => unknown> };
+  const mock = <T,>(page: Page, fn: string, ...args: unknown[]) =>
+    page.evaluate(([f, a]) => (window as unknown as Mock).__mock[f as string](...(a as unknown[])) as unknown, [fn, args] as const) as Promise<T>;
+  const files = (page: Page) => page.getByRole("grid", { name: "Arquivos" });
+  const fileRow = (page: Page, name: string) => files(page).locator(`[data-name="${name}"]`);
+  const rowNames = (page: Page) => files(page).locator("[data-name]").evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.name));
+  const openFiles = async (page: Page, conn = "web-01") => {
+    await rowMenu(page, conn);
+    await page.getByRole("menuitem", { name: "Abrir arquivos (SFTP)" }).click();
+    await expect(files(page)).toBeVisible();
+  };
+  const sftpLog = (page: Page) => mock<{ op: string }[]>(page, "sftpLog");
+  const transfer = (page: Page, name: string) => page.getByLabel("Transferências").locator(".sftp-transfer", { hasText: name });
+
+  await scenario("arquivos: abrir pelo menu da conexão lista a pasta do usuário (pastas primeiro) sem escrever nada no servidor", async (page) => {
+    await openFiles(page);
+    await expect(tabs(page, "Arquivos · web-01")).toBeVisible();
+    await expect(page.getByLabel("Caminho")).toHaveValue("/home/deploy");
+    expect(await rowNames(page)).toEqual(["app", "atalho", "logs", ".bashrc", "backup.tar.gz", "notas.txt"]);
+    await expect(fileRow(page, "backup.tar.gz")).toContainText("48 MB");
+    await expect(fileRow(page, "notas.txt")).toContainText("rw-r--r--");
+    await expect(fileRow(page, "atalho")).toContainText("→"); // link simbólico
+    expect(await sftpLog(page)).toEqual([]); // só leitura: abrir e listar não altera nada
+  });
+
+  await scenario("arquivos: também abre pelo menu do terminal", async (page) => {
+    await openSession(page, "web-01");
+    await termMenu(page);
+    await page.getByRole("menuitem", { name: "Abrir arquivos desta conexão" }).click();
+    await expect(files(page)).toBeVisible();
+  });
+
+  await scenario("arquivos: navegar por duplo clique, trilha, pasta acima, caminho digitado e Backspace", async (page) => {
+    await openFiles(page);
+    await fileRow(page, "logs").dblclick();
+    await expect(page.getByLabel("Caminho")).toHaveValue("/home/deploy/logs");
+    expect(await rowNames(page)).toEqual(["access.log", "error.log"]);
+    await page.getByRole("button", { name: "Pasta acima" }).click();
+    await expect(page.getByLabel("Caminho")).toHaveValue("/home/deploy");
+    await page.getByLabel("Caminho").fill("/home/deploy/app/../logs");
+    await page.keyboard.press("Enter");
+    await expect(page.getByLabel("Caminho")).toHaveValue("/home/deploy/logs"); // o servidor normaliza
+    await page.getByRole("navigation", { name: "Trilha" }).getByRole("button", { name: "home", exact: true }).click();
+    await expect(page.getByLabel("Caminho")).toHaveValue("/home");
+    await fileRow(page, "deploy").click();
+    await page.keyboard.press("Enter");
+    await expect(page.getByLabel("Caminho")).toHaveValue("/home/deploy");
+    await files(page).focus();
+    await page.keyboard.press("Backspace");
+    await expect(page.getByLabel("Caminho")).toHaveValue("/home");
+  });
+
+  await scenario("arquivos: caminho inexistente mostra o erro e fica onde estava", async (page) => {
+    await openFiles(page);
+    await page.getByLabel("Caminho").fill("/nao/existe");
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("alert")).toContainText("não existe");
+    await expect(page.getByLabel("Caminho")).toHaveValue("/home/deploy");
+    expect(await rowNames(page)).toContain("notas.txt");
+  });
+
+  await scenario("arquivos: ocultos podem ser escondidos", async (page) => {
+    await openFiles(page);
+    await expect(fileRow(page, ".bashrc")).toBeVisible();
+    await page.getByLabel("ocultos").uncheck();
+    await expect(fileRow(page, ".bashrc")).toHaveCount(0);
+    await page.getByLabel("ocultos").check();
+    await expect(fileRow(page, ".bashrc")).toBeVisible();
+  });
+
+  await scenario("arquivos: nova pasta (nome inválido é recusado) e renomear com F2", async (page) => {
+    await openFiles(page);
+    await page.getByLabel("Nova pasta", { exact: true }).click();
+    const dlg = page.getByRole("dialog", { name: "Nova pasta" });
+    await dlg.getByLabel("Nome da pasta").fill("a/b");
+    await dlg.getByRole("button", { name: "Criar" }).click();
+    await expect(dlg).toContainText("não pode conter");
+    await dlg.getByLabel("Nome da pasta").fill("relatorios");
+    await dlg.getByRole("button", { name: "Criar" }).click();
+    await expect(fileRow(page, "relatorios")).toBeVisible();
+    await fileRow(page, "relatorios").click();
+    await page.keyboard.press("F2");
+    const ren = page.getByRole("dialog", { name: "Renomear" });
+    await ren.getByLabel(/Novo nome/).fill("notas.txt"); // já existe: o servidor recusa
+    await ren.getByRole("button", { name: "Renomear" }).click();
+    await expect(page.getByRole("alert")).toContainText("já existe");
+    await fileRow(page, "relatorios").click();
+    await page.keyboard.press("F2");
+    await page.getByRole("dialog", { name: "Renomear" }).getByLabel(/Novo nome/).fill("2026");
+    await page.getByRole("dialog", { name: "Renomear" }).getByRole("button", { name: "Renomear" }).click();
+    await expect(fileRow(page, "2026")).toBeVisible();
+    await expect(fileRow(page, "relatorios")).toHaveCount(0);
+  });
+
+  await scenario("arquivos: apagar sempre pede confirmação; cancelar não apaga; pasta leva tudo dentro", async (page) => {
+    await openFiles(page);
+    await fileRow(page, "notas.txt").click();
+    await page.getByRole("button", { name: "Apagar", exact: true }).click();
+    await expect(dialog(page)).toContainText("notas.txt");
+    await expect(dialog(page)).toContainText("não pode ser desfeito");
+    await dialog(page).getByRole("button", { name: "Cancelar" }).click();
+    await expect(fileRow(page, "notas.txt")).toBeVisible();
+    expect(await sftpLog(page)).toEqual([]);
+    await fileRow(page, "logs").click();
+    await page.keyboard.press("Delete");
+    await expect(dialog(page)).toContainText("tudo o que há dentro");
+    await dialog(page).getByRole("button", { name: "Apagar" }).click();
+    await expect(fileRow(page, "logs")).toHaveCount(0);
+    expect(await sftpLog(page)).toEqual([{ op: "remove", path: "/home/deploy/logs", recursive: true }]);
+    await fileRow(page, "notas.txt").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Apagar…" }).click();
+    await dialog(page).getByRole("button", { name: "Apagar" }).click();
+    await expect(fileRow(page, "notas.txt")).toHaveCount(0);
+  });
+
+  await scenario("arquivos: enviar mostra o progresso e o arquivo aparece; existente pede para substituir", async (page) => {
+    await mock(page, "setOpenPath", "/home/usuario/relatorio.pdf");
+    await mock(page, "setLocalSize", "/home/usuario/relatorio.pdf", 90112);
+    await openFiles(page);
+    await page.getByRole("button", { name: "Enviar arquivos" }).click();
+    await expect(transfer(page, "relatorio.pdf")).toHaveAttribute("data-status", "done");
+    await expect(transfer(page, "relatorio.pdf")).toContainText("Concluído");
+    await expect(fileRow(page, "relatorio.pdf")).toContainText("88 KB");
+    // de novo: já existe → pergunta; recusar não substitui
+    await page.getByRole("button", { name: "Enviar arquivos" }).click();
+    await expect(dialog(page)).toContainText("Já existe");
+    await dialog(page).getByRole("button", { name: "Cancelar" }).click();
+    await expect(page.getByLabel("Transferências").locator(".sftp-transfer").nth(1)).toHaveAttribute("data-status", "cancelled");
+    // e aceitando, substitui
+    await page.getByRole("button", { name: "Enviar arquivos" }).click();
+    await dialog(page).getByRole("button", { name: "Substituir" }).click();
+    await expect(page.getByLabel("Transferências").locator(".sftp-transfer").nth(2)).toHaveAttribute("data-status", "done");
+    expect((await sftpLog(page)).map((l) => l.op)).toEqual(["upload", "upload"]);
+  });
+
+  await scenario("arquivos: baixar escolhe a pasta de destino; existente pede para substituir; pasta não baixa", async (page) => {
+    await mock(page, "setOpenDir", "/home/usuario/Downloads");
+    await openFiles(page);
+    await fileRow(page, "logs").click();
+    await expect(page.getByRole("button", { name: "Baixar" })).toBeDisabled(); // só arquivos
+    await fileRow(page, "notas.txt").click();
+    await fileRow(page, "backup.tar.gz").click({ modifiers: ["Control"] });
+    await page.getByRole("button", { name: "Baixar" }).click();
+    await expect(transfer(page, "notas.txt")).toHaveAttribute("data-status", "done");
+    await expect(transfer(page, "backup.tar.gz")).toHaveAttribute("data-status", "done");
+    await fileRow(page, "notas.txt").click();
+    await page.getByRole("button", { name: "Baixar" }).click();
+    await dialog(page).getByRole("button", { name: "Substituir" }).click();
+    await expect(page.getByLabel("Transferências").locator(".sftp-transfer").nth(2)).toHaveAttribute("data-status", "done");
+    const log = (await sftpLog(page)) as { op: string; to?: string; overwrite?: boolean }[];
+    expect(log.map((l) => [l.op, l.to, l.overwrite])).toEqual([
+      ["download", "/home/usuario/Downloads/backup.tar.gz", false], // na ordem da lista
+      ["download", "/home/usuario/Downloads/notas.txt", false],
+      ["download", "/home/usuario/Downloads/notas.txt", true],
+    ]);
+  });
+
+  await scenario("arquivos: cancelar uma transferência em andamento", async (page) => {
+    await mock(page, "setTransferDelay", 400);
+    await openFiles(page);
+    await fileRow(page, "backup.tar.gz").click();
+    await page.getByRole("button", { name: "Baixar" }).click();
+    await expect(transfer(page, "backup.tar.gz")).toHaveAttribute("data-status", "running");
+    await page.getByRole("button", { name: "Cancelar backup.tar.gz" }).click();
+    await expect(transfer(page, "backup.tar.gz")).toHaveAttribute("data-status", "cancelled");
+    expect(await sftpLog(page)).toEqual([]);
+  });
+
+  await scenario("arquivos: servidor sem SFTP mostra o erro e dá para tentar de novo", async (page) => {
+    await mock(page, "behavior", "web-01", { noSftp: true });
+    await rowMenu(page, "web-01");
+    await page.getByRole("menuitem", { name: "Abrir arquivos (SFTP)" }).click();
+    await expect(page.getByRole("alert")).toContainText("não oferece SFTP");
+    await mock(page, "behavior", "web-01", { noSftp: false });
+    await page.getByRole("button", { name: "Tentar de novo" }).click();
+    await expect(files(page)).toBeVisible();
+  });
+
+  await scenario("arquivos: host desconhecido pede confirmação antes de confiar", async (page) => {
+    await mock(page, "behavior", "web-02", { unknownHost: true });
+    await rowMenu(page, "web-02");
+    await page.getByRole("menuitem", { name: "Abrir arquivos (SFTP)" }).click();
+    await expect(dialog(page).locator(".confirm-detail code")).toContainText("SHA256:");
+    await dialog(page).getByRole("button", { name: "Confiar e continuar" }).click();
+    await expect(files(page)).toBeVisible();
   });
 
   // ---- janela separada (pop-out, experimental) ----
