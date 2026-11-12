@@ -1,4 +1,5 @@
 import type { Chapter } from "../lib/manual";
+import { SHORTCUTS } from "../../src/lib/shortcuts";
 
 const chapter: Chapter = {
   id: "duvidas",
@@ -34,6 +35,16 @@ const chapter: Chapter = {
 | Soltar um painel sobre a tela | **Destacar como painel flutuante** no canto do painel |
 | Mover conexões entre pastas | **Arraste** e solte na pasta |
 | Ver o que vale numa conexão que herda | **Editar** na conexão |`);
+    await q("Atalhos de teclado", `Os atalhos do aplicativo usam **Ctrl+Shift+…** para **não tomar** as teclas que os programas de terminal usam (Ctrl+C, Ctrl+D, Ctrl+W, Ctrl+F…).
+
+| Atalho | O que faz |
+|---|---|
+${SHORTCUTS.map((s) => `| **${s.keys}** | ${s.label} |`).join("\n")}
+| **Ctrl+Shift+C** | Copiar a seleção do terminal (Ctrl+C continua sendo o interrupt) |
+| **Ctrl+Shift+V** | Colar no terminal |
+| **F1** | Abrir o manual |
+
+Com uma caixa de diálogo aberta, os atalhos ficam desativados.`);
     await q("O que este aplicativo ainda não faz", `Hoje ele **não** faz transferência de arquivos (SFTP), redirecionamento de portas, nem exporta as conexões. Também não abre RDP ou VNC: é só SSH.`);
   },
 };

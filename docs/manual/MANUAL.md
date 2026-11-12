@@ -425,6 +425,20 @@ Fechar uma aba com a sessão **conectada** encerra o que estiver rodando nela, e
 
 > **Dica:** Marcou a opção e quer o aviso de volta? Abra **Preferências** e ligue **Perguntar antes de fechar uma sessão ativa** (veja *Tema, cores do terminal e preferências*).
 
+### 6.10 Buscando no terminal
+
+Aperte **Ctrl+Shift+F** com o terminal em foco para abrir a **busca** no canto da tela. Os resultados ficam destacados no texto e a barra mostra **qual deles** você está vendo e **quantos** existem. **Enter** vai para o próximo, **Shift+Enter** para o anterior e **Esc** fecha a busca e devolve o foco ao terminal. Os botões **Aa** e **.*** diferenciam maiúsculas de minúsculas e ativam expressões regulares.
+
+![Buscando no terminal](img/06-busca.png)
+
+**Na imagem:**
+
+1. O que você procura.
+2. Resultado atual e total.
+3. Expressão regular.
+
+> **Dica:** A busca percorre o que já saiu na tela e no histórico do terminal da **aba ativa**. Para outra aba, mude de aba e aperte o atalho de novo.
+
 ## 7. Quedas e reconexão
 
 Redes falham e servidores reiniciam. Quando uma sessão cai, o aplicativo avisa o motivo e oferece reconectar, **sem perder o histórico** da tela. Para conexões importantes, ele pode reconectar sozinho.
@@ -768,7 +782,27 @@ Sim, e sem repetir: defina o usuário e a senha **na pasta** e marque **Herdar d
 | Mover conexões entre pastas | **Arraste** e solte na pasta |
 | Ver o que vale numa conexão que herda | **Editar** na conexão |
 
-### 13.9 O que este aplicativo ainda não faz
+### 13.9 Atalhos de teclado
+
+Os atalhos do aplicativo usam **Ctrl+Shift+…** para **não tomar** as teclas que os programas de terminal usam (Ctrl+C, Ctrl+D, Ctrl+W, Ctrl+F…).
+
+| Atalho | O que faz |
+|---|---|
+| **Ctrl+Shift+F** | Buscar no terminal |
+| **Ctrl+Shift+D** | Duplicar a sessão |
+| **Ctrl+Shift+W** | Fechar a aba |
+| **Ctrl+Tab** | Próxima aba |
+| **Ctrl+Shift+Tab** | Aba anterior |
+| **Ctrl+Shift+L** | Ir para a busca da barra lateral |
+| **Ctrl+Shift+N** | Nova conexão |
+| **Ctrl+,** | Preferências |
+| **Ctrl+Shift+C** | Copiar a seleção do terminal (Ctrl+C continua sendo o interrupt) |
+| **Ctrl+Shift+V** | Colar no terminal |
+| **F1** | Abrir o manual |
+
+Com uma caixa de diálogo aberta, os atalhos ficam desativados.
+
+### 13.10 O que este aplicativo ainda não faz
 
 Hoje ele **não** faz transferência de arquivos (SFTP), redirecionamento de portas, nem exporta as conexões. Também não abre RDP ou VNC: é só SSH.
 
