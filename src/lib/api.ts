@@ -1,5 +1,5 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
-import type { CmdError, Effective, FolderView, ImportPreview, MergeMode, Node, PromptRequest, Settings } from "../types";
+import type { CmdError, Effective, FolderView, ImportPreview, MergeMode, Node, PromptRequest, Settings, Snippet } from "../types";
 import type { CloseInfo, SessionApi } from "./session";
 
 export interface VaultStatus {
@@ -35,6 +35,8 @@ export const api = {
   /** Copia a senha do cofre de `from` para `to` (duplicar). false = não havia senha. */
   copySecret: (from: string, to: string) => invoke<boolean>("copy_secret", { from, to }),
   hasSecret: (id: string) => invoke<boolean>("has_secret", { id }),
+  listSnippets: () => invoke<Snippet[]>("list_snippets"),
+  saveSnippets: (snippets: Snippet[]) => invoke<void>("save_snippets", { snippets }),
   getSettings: () => invoke<Settings>("get_settings"),
   saveSettings: (settings: Settings) => invoke<void>("save_settings", { settings }),
   listConnections: () => invoke<Node[]>("list_connections"),

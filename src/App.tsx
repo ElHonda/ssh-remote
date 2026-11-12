@@ -28,6 +28,8 @@ import { shouldBlockNativeMenu } from "./lib/native-menu";
 import { broadcast } from "./lib/broadcast";
 import { useBroadcastMembers } from "./lib/use-broadcast";
 import { BroadcastDialog, type BroadcastPanel } from "./components/BroadcastDialog";
+import { SnippetPalette } from "./components/SnippetPalette";
+import { validateSnippet, payload as snippetPayload } from "./lib/snippets";
 import { findConnection, findNode } from "./lib/tree";
 import { ConnectionTree } from "./components/ConnectionTree";
 import { TerminalPane } from "./components/TerminalPane";
@@ -47,7 +49,7 @@ import { PreferencesDialog } from "./components/PreferencesDialog";
 import { SettingsContext, type SettingsApi } from "./lib/settings-context";
 import { DEFAULT_SETTINGS, normalizeSettings } from "./lib/settings";
 import { applyTheme, cacheTheme, resolveTheme, toggledTheme } from "./lib/theme";
-import type { Connection, Effective, ImportPreview, MergeMode, Node, Settings } from "./types";
+import type { Connection, Effective, ImportPreview, MergeMode, Node, Settings, Snippet } from "./types";
 
 function Watermark(_: IWatermarkPanelProps) {
   return (
@@ -100,6 +102,7 @@ type Modal =
   | { kind: "about" }
   | { kind: "prefs" }
   | { kind: "broadcast" }
+  | { kind: "snippets" }
   | { kind: "renameTab"; panelId: string }
   | { kind: "edit"; target: DialogTarget };
 
@@ -121,6 +124,7 @@ export default function App() {
   }), []);
   const dock = useRef<DockviewApi | null>(null);
   const confirm = useConfirm();
+  const [snippets, setSnippets] = useState<Snippet[]>([]);
   const bcastMembers = useBroadcastMembers();
   const bcastWasActive = useRef(false);
   const askPrompt = useAskPrompt();
@@ -191,6 +195,7 @@ export default function App() {
 
   useEffect(() => {
     void api.getSettings().then((s) => setSettings(normalizeSettings(s))).catch(() => undefined); // sem arquivo: ficam os padrões
+    void api.listSnippets().then(setSnippets).catch(() => undefined);
     void api.listConnections().then(setNodes);
     void refreshEffective();
     // Se a senha mestra foi lembrada no cofre do sistema, o cofre abre sozinho; senão, pede a senha.
@@ -294,6 +299,7 @@ export default function App() {
     openTabMenu: (panelId, x, y) => setTabMenu({ panelId, x, y }),
     openTerminalMenu: (panelId, x, y) => setTermMenu({ panelId, x, y }),
     openBroadcast: () => setModal({ kind: "broadcast" }),
+    openSnippets: () => setModal({ kind: "snippets" }),
     colorOf: (connId) => colors[connId]?.hex,
   }), [lookup, openNode, closeTab, colors]);
 
@@ -349,6 +355,22 @@ export default function App() {
       { label: "Duplicar sessão", disabled: !panel || !connId, onSelect: () => { if (panel && connId) dockActions.duplicateSession(connId, panel.group.id); } },
       { label: "Fechar aba", danger: true, onSelect: () => closeTab(panelId) },
     ];
+  };
+
+  /** Grava a lista de snippets (a lista inteira, validada) e atualiza a tela. */
+  const saveSnippets = (next: Snippet[]) => {
+    if (next.some((s) => validateSnippet(s))) return; // a paleta já validou; é só uma segunda trava
+    setSnippets(next);
+    void api.saveSnippets(next).catch(() => setStatus("Não foi possível salvar os snippets", "error"));
+  };
+
+  /** Envia o snippet à sessão ativa (colando; e Enter, se o snippet executa). */
+  const sendSnippet = (s: Snippet) => {
+    const active = dock.current?.activePanel;
+    const ok = active ? terminalCommands(active.id)?.sendText(snippetPayload(s), s.run) : false;
+    setModal(null);
+    if (ok) setStatus(s.run ? `“${s.name}” enviado e executado` : `“${s.name}” colado no prompt (aperte Enter para executar)`, "ok");
+    else setStatus("Abra uma sessão conectada para enviar o snippet", "error");
   };
 
   /** Sessões abertas, para a janela de transmissão (só as conectadas podem participar). */
@@ -693,6 +715,7 @@ export default function App() {
       case "newConnection": startNew("connection"); break;
       case "preferences": setModal({ kind: "prefs" }); break;
       case "broadcast": setModal({ kind: "broadcast" }); break;
+      case "snippets": setModal({ kind: "snippets" }); break;
     }
   };
   useEffect(() => {
@@ -894,6 +917,15 @@ export default function App() {
           />
         );
       })()}
+      {modal?.kind === "snippets" && (
+        <SnippetPalette
+          snippets={snippets}
+          canSend={!!dock.current?.activePanel}
+          onSend={sendSnippet}
+          onSave={saveSnippets}
+          onClose={() => { setModal(null); requestAnimationFrame(() => { const a = dock.current?.activePanel; if (a) terminalCommands(a.id)?.focus(); }); }}
+        />
+      )}
       {modal?.kind === "broadcast" && (
         <BroadcastDialog
           panels={broadcastPanels()}

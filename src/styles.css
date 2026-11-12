@@ -405,3 +405,26 @@ button.primary.warn-solid { background: var(--warn); color: var(--on-warn); }
 .broadcast-banner .msg { flex: 1; }
 .broadcast-banner .msg b { color: var(--err-text); }
 .broadcast-banner button { padding: 4px 12px; border-color: var(--err-line); }
+
+/* Snippets */
+.palette-backdrop { align-items: start; padding-top: 12vh; }
+.modal.palette { width: min(560px, 92vw); padding: 0; gap: 0; overflow: hidden; }
+.palette-head { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--line); color: var(--muted); }
+.palette-head input { flex: 1; background: transparent; border: 0; outline: 0; color: var(--fg); font-size: 14px; user-select: text; -webkit-user-select: text; }
+.palette-list { list-style: none; margin: 0; padding: 4px; max-height: 320px; overflow-y: auto; display: grid; gap: 1px; }
+.palette-list li { display: flex; align-items: center; border-radius: 7px; }
+.palette-list li.sel { background: var(--accent-bg); }
+.palette-list .pick { flex: 1; min-width: 0; display: grid; gap: 2px; justify-items: start; padding: 7px 10px; text-align: left; }
+.palette-list .pname { font-weight: 600; }
+.palette-list .pname em { font-weight: 400; font-style: normal; color: var(--muted); font-size: 11.5px; }
+.palette-list .pcmd { color: var(--muted); font: 12px ui-monospace, "JetBrains Mono", Consolas, monospace; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.palette-list .pactions { display: none; gap: 1px; padding-right: 6px; }
+.palette-list li:hover .pactions, .palette-list li.sel .pactions { display: flex; }
+.pactions button { width: 24px; height: 24px; color: var(--muted); }
+.pactions button:hover { background: var(--line); color: var(--fg); }
+.pactions button.danger:hover { color: var(--err); }
+.palette-empty { padding: 22px 16px; text-align: center; display: grid; gap: 8px; justify-items: center; }
+.palette-empty p { margin: 0; }
+.palette-foot { display: flex; justify-content: space-between; gap: 10px; padding: 7px 12px; border-top: 1px solid var(--line); color: var(--muted); font-size: 11.5px; }
+.snippet-command { width: 100%; resize: vertical; background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font: 12.5px/1.45 ui-monospace, "JetBrains Mono", Consolas, monospace; user-select: text; -webkit-user-select: text; }
+.snippet-command:focus { outline: 0; border-color: var(--accent); }

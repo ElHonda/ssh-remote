@@ -7,6 +7,8 @@ export interface TerminalCommands {
   /** Cola o que está na área de transferência (com o modo de colagem do terminal, se o programa o usa). */
   paste: () => Promise<void>;
   selectAll: () => void;
+  /** Envia texto à sessão como se fosse colado (e Enter, se `run`). false = sessão não conectada. */
+  sendText: (text: string, run: boolean) => boolean;
 }
 
 const terminals = new Map<string, TerminalCommands>();

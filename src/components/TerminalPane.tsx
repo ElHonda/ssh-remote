@@ -180,6 +180,14 @@ export function TerminalPane({ params, api: panel }: IDockviewPanelProps<Termina
       t?.term.focus();
     },
     selectAll: () => { termRef.current?.term.selectAll(); },
+    sendText: (text, run) => {
+      const t = termRef.current;
+      if (!t || controller.current?.phase !== "connected") return false;
+      t.term.paste(text); // respeita o modo de colagem do programa; passa por onData, então a transmissão também vale
+      if (run) t.term.input("\r", true);
+      t.term.focus();
+      return true;
+    },
   }), [panel.id]);
 
   // Trocar o esquema ou a fonte nas Preferências vale na hora para as sessões abertas.

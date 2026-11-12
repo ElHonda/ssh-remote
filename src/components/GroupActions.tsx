@@ -7,7 +7,7 @@ import { useBroadcastMembers } from "../lib/use-broadcast";
 
 /** Botões no canto do cabeçalho de cada grupo de abas: duplicar a sessão e flutuar/encaixar o grupo. */
 export function GroupActions({ api, containerApi, group, activePanel }: IDockviewHeaderActionsProps) {
-  const { duplicateSession, openBroadcast } = useDockActions();
+  const { duplicateSession, openBroadcast, openSnippets } = useDockActions();
   const live = useBroadcastMembers().length > 0;
   const [floating, setFloating] = useState(api.location.type === "floating");
   useEffect(() => {
@@ -35,6 +35,9 @@ export function GroupActions({ api, containerApi, group, activePanel }: IDockvie
           <Icon name="copy" size={14} />
         </button>
       )}
+      <button type="button" aria-label="Snippets" title={`Snippets: comandos salvos — ${shortcutKeys("snippets")}`} onClick={openSnippets}>
+        <Icon name="bolt" size={14} />
+      </button>
       <button
         type="button" className={live ? "bcast-on" : ""} aria-label="Transmitir digitação" aria-pressed={live}
         title={`Transmitir a digitação para várias sessões — ${shortcutKeys("broadcast")}`} onClick={openBroadcast}
