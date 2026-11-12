@@ -1,5 +1,6 @@
 use crate::import::apply;
 use crate::import::merge::{MergeMode, MergeSummary};
+use crate::keystore::{auto_unlock, AutoUnlock, OsStore, SecretStore};
 use crate::model::{ImportReport, Node};
 use crate::resolve::{self, Effective, FolderView};
 use crate::sessions::{Prompts, Sessions};
@@ -8,16 +9,38 @@ use crate::target::{build_target, TargetError};
 use crate::{store, vault::Vault};
 use serde::Serialize;
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use tauri::ipc::{Channel, InvokeResponseBody};
 use tauri::State;
 use tokio::sync::{mpsc, oneshot};
 
-#[derive(Default)]
 pub struct AppState {
     vault: Mutex<Option<Vault>>,
     sessions: Arc<Sessions>,
     prompts: Arc<Prompts>,
+    /// Onde a senha mestra pode ser lembrada (o cofre do sistema; nos testes, um repositório falso).
+    keystore: Arc<dyn SecretStore>,
+    /// Há uma senha mestra guardada no cofre do sistema? (Só se sabe depois do desbloqueio automático.)
+    remembered: AtomicBool,
+}
+
+impl Default for AppState {
+    fn default() -> Self {
+        Self::with_keystore(Arc::new(OsStore))
+    }
+}
+
+impl AppState {
+    pub fn with_keystore(keystore: Arc<dyn SecretStore>) -> Self {
+        Self {
+            vault: Mutex::default(),
+            sessions: Arc::default(),
+            prompts: Arc::default(),
+            keystore,
+            remembered: AtomicBool::new(false),
+        }
+    }
 }
 
 /// Erro serializável para o frontend, com variantes tipadas para host key.
@@ -120,6 +143,8 @@ fn target_for(
 pub struct VaultStatus {
     exists: bool,
     unlocked: bool,
+    /// A senha mestra está guardada no cofre do sistema (abre o cofre sozinha na próxima vez).
+    remembered: bool,
 }
 
 #[tauri::command]
@@ -127,13 +152,86 @@ pub fn vault_status(state: State<'_, AppState>) -> VaultStatus {
     VaultStatus {
         exists: store::data_dir().join("vault.json").exists(),
         unlocked: state.vault.lock().unwrap().is_some(),
+        remembered: state.remembered.load(Ordering::Relaxed),
     }
 }
 
+/// O que o desbloqueio informa além de "abriu": se o pedido de lembrar a senha falhou.
+#[derive(Serialize, Default)]
+pub struct UnlockOutcome {
+    remember_error: Option<String>,
+}
+
+/// Abre (ou cria) o cofre. Com `remember`, guarda a senha mestra no cofre do sistema para abrir
+/// sozinho nas próximas vezes; se o sistema recusar, o cofre abre do mesmo jeito e o motivo é devolvido.
 #[tauri::command]
-pub fn vault_unlock(state: State<'_, AppState>, password: String) -> Result<(), CmdError> {
+pub fn vault_unlock(
+    state: State<'_, AppState>,
+    password: String,
+    remember: Option<bool>,
+) -> Result<UnlockOutcome, CmdError> {
     let v = Vault::open(&store::data_dir().join("vault.json"), &password).map_err(msg)?;
     *state.vault.lock().unwrap() = Some(v);
+    let mut outcome = UnlockOutcome::default();
+    if remember == Some(true) {
+        match state.keystore.set(&password) {
+            Ok(()) => state.remembered.store(true, Ordering::Relaxed),
+            Err(e) => outcome.remember_error = Some(e),
+        }
+    }
+    Ok(outcome)
+}
+
+#[derive(Serialize, Default)]
+pub struct AutoUnlockResult {
+    unlocked: bool,
+    /// Aviso para o usuário (senha lembrada que não serve mais, cofre do sistema indisponível).
+    notice: Option<String>,
+}
+
+/// Na abertura do app: tenta abrir o cofre com a senha lembrada no cofre do sistema.
+#[tauri::command]
+pub fn vault_auto_unlock(state: State<'_, AppState>) -> AutoUnlockResult {
+    if state.vault.lock().unwrap().is_some() {
+        return AutoUnlockResult {
+            unlocked: true,
+            notice: None,
+        };
+    }
+    match auto_unlock(
+        state.keystore.as_ref(),
+        &store::data_dir().join("vault.json"),
+    ) {
+        AutoUnlock::Unlocked(v) => {
+            *state.vault.lock().unwrap() = Some(v);
+            state.remembered.store(true, Ordering::Relaxed);
+            AutoUnlockResult {
+                unlocked: true,
+                notice: None,
+            }
+        }
+        AutoUnlock::NothingSaved => AutoUnlockResult::default(),
+        AutoUnlock::Stale => {
+            state.remembered.store(false, Ordering::Relaxed);
+            AutoUnlockResult {
+                unlocked: false,
+                notice: Some("A senha lembrada não abre mais o cofre e foi esquecida. Digite a senha mestra.".into()),
+            }
+        }
+        AutoUnlock::Unavailable(e) => AutoUnlockResult {
+            unlocked: false,
+            notice: Some(format!(
+                "Não foi possível ler a senha do cofre do sistema: {e}"
+            )),
+        },
+    }
+}
+
+/// Esquece a senha mestra guardada no cofre do sistema (o cofre de senhas continua como está).
+#[tauri::command]
+pub fn vault_forget(state: State<'_, AppState>) -> Result<(), CmdError> {
+    state.keystore.delete().map_err(msg)?;
+    state.remembered.store(false, Ordering::Relaxed);
     Ok(())
 }
 

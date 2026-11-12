@@ -28,6 +28,9 @@ tokio = { version = "1.54.1", features = ["full"] }
 async-trait = "0.1.92"
 argon2 = "0.6.0"
 chacha20poly1305 = "0.10"
+# Cofre do sistema (Credential Manager, Keychain, Secret Service) para lembrar a senha mestra do cofre.
+# Com a feature padrão não exige bibliotecas de sistema (o Secret Service usa zbus, em Rust puro).
+keyring = "4.2"
 
 # O russh usa o aws-lc-rs, que no Windows exigiria o assembler NASM instalado. Esta feature usa objetos
 # pré-montados quando o NASM não existe, e quem compila no Windows não precisa instalar nada extra.

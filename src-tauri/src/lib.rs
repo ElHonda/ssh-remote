@@ -1,5 +1,6 @@
 pub mod commands;
 pub mod import;
+pub mod keystore;
 pub mod model;
 pub mod resolve;
 pub mod sessions;
@@ -15,6 +16,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::vault_status,
             commands::vault_unlock,
+            commands::vault_auto_unlock,
+            commands::vault_forget,
             commands::set_secret,
             commands::has_secret,
             commands::copy_secret,
