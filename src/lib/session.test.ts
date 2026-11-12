@@ -3,13 +3,14 @@ import {
   BACKOFF_MS, MAX_AUTO_ATTEMPTS, STABLE_AFTER_MS, SessionController, backoffMs,
   type CloseInfo, type SessionApi, type SessionState, type SessionUi,
 } from "./session";
-import type { CmdError } from "../types";
+import type { CmdError, PromptRequest } from "../types";
 
 interface PendingOpen {
   sessionId: string;
   passphrase: string | undefined;
   onOutput: (b: Uint8Array) => void;
   onClose: (i: CloseInfo) => void;
+  askPrompt: (r: PromptRequest) => Promise<string[] | null>;
   resolve: () => void;
   reject: (e: unknown) => void;
   settled: boolean;
@@ -25,10 +26,11 @@ class FakeApi implements SessionApi {
   autoResolve = false;
 
   open(_c: string, sessionId: string, _cols: number, _rows: number, passphrase: string | undefined,
-    onOutput: (b: Uint8Array) => void, onClose: (i: CloseInfo) => void): Promise<void> {
+    onOutput: (b: Uint8Array) => void, onClose: (i: CloseInfo) => void,
+    askPrompt: (r: PromptRequest) => Promise<string[] | null>): Promise<void> {
     return new Promise<void>((resolve, reject) => {
       const p: PendingOpen = {
-        sessionId, passphrase, onOutput, onClose, settled: false,
+        sessionId, passphrase, onOutput, onClose, askPrompt, settled: false,
         resolve: () => { if (p.settled) return; p.settled = true; this.live.add(sessionId); resolve(); },
         reject: (e) => { if (p.settled) return; p.settled = true; reject(e); },
       };
@@ -53,9 +55,12 @@ class FakeUi implements SessionUi {
   passphraseAnswers: (string | null)[] = [];
   trustAsked: { host: string; port: number; fp: string }[] = [];
   passphraseAsked = 0;
+  prompts: PromptRequest[] = [];
+  promptAnswers: (string[] | null)[] = [];
   write(d: string | Uint8Array) { this.written.push(d); }
   size() { return { cols: 80, rows: 24 }; }
   async confirmTrust(host: string, port: number, fp: string) { this.trustAsked.push({ host, port, fp }); return this.trustAnswers.shift() ?? true; }
+  async askPrompt(r: PromptRequest) { this.prompts.push(r); return this.promptAnswers.shift() ?? null; }
   async askPassphrase() { this.passphraseAsked++; return this.passphraseAnswers.shift() ?? null; }
   onState(s: SessionState) { this.states.push(s); }
   get state(): SessionState { return this.states[this.states.length - 1]; }
@@ -540,4 +545,60 @@ describe("fuzz de invariantes", () => {
       expect(vi.getTimerCount()).toBe(0);
     });
   }
+});
+
+describe("autenticação interativa (keyboard-interactive)", () => {
+  const request: PromptRequest = {
+    id: "p1", host: "10.0.0.5", user: "alice", name: "Verificação em duas etapas", instructions: "Abra o app autenticador",
+    prompts: [{ prompt: "Verification code: ", echo: true }],
+  };
+
+  it("repassa a pergunta do servidor à interface e devolve as respostas ao backend", async () => {
+    const { api, ui, c } = make();
+    ui.promptAnswers = [["123456"]];
+    c.start();
+    await settle();
+    // O backend pergunta no meio do `open`; a resposta volta pelo mesmo canal.
+    await expect(api.last.askPrompt(request)).resolves.toEqual(["123456"]);
+    expect(ui.prompts).toEqual([request]);
+    api.last.resolve();
+    await settle();
+    expect(ui.state.phase).toBe("connected");
+  });
+
+  it("o usuário cancelou: a interface devolve null e o backend recebe o cancelamento", async () => {
+    const { api, ui, c } = make();
+    ui.promptAnswers = [null];
+    c.start();
+    await settle();
+    await expect(api.last.askPrompt(request)).resolves.toBeNull();
+    api.last.reject({ kind: "auth_cancelled" } as CmdError);
+    await settle();
+    expect(ui.state.phase).toBe("failed");
+    expect(ui.state).toMatchObject({ retriable: true, message: "autenticação cancelada" });
+  });
+
+  it("cancelar NÃO dispara a reconexão automática (nem pergunta o código de novo sozinha)", async () => {
+    const { api, ui, c } = make({ auto: true });
+    ui.promptAnswers = [null];
+    c.start();
+    await settle();
+    api.last.reject({ kind: "auth_cancelled" } as CmdError);
+    await settle();
+    const opensBefore = api.opens.length;
+    await vi.advanceTimersByTimeAsync(60_000); // bem além do backoff
+    expect(api.opens.length).toBe(opensBefore);
+    expect(ui.state.phase).toBe("failed");
+  });
+
+  it("várias rodadas (senha e depois código) são repassadas em ordem", async () => {
+    const { api, ui, c } = make();
+    ui.promptAnswers = [["senha"], ["654321"]];
+    c.start();
+    await settle();
+    const a = await api.last.askPrompt({ ...request, id: "p1", prompts: [{ prompt: "Password: ", echo: false }] });
+    const b = await api.last.askPrompt({ ...request, id: "p2" });
+    expect([a, b]).toEqual([["senha"], ["654321"]]);
+    expect(ui.prompts.map((p) => p.id)).toEqual(["p1", "p2"]);
+  });
 });

@@ -1,4 +1,4 @@
-export type AuthMethod = "password" | "key" | "agent";
+export type AuthMethod = "password" | "key" | "agent" | "interactive";
 
 export interface AuthDefaults {
   method: AuthMethod;
@@ -49,6 +49,8 @@ export interface Connection {
   secret_ref?: string | null;
   key_path?: string | null;
   use_agent: boolean;
+  /** Autenticação interativa (keyboard-interactive): o servidor pergunta, o usuário responde. */
+  interactive?: boolean;
   jump_host?: string | null;
   auto_reconnect?: boolean;
   inherit?: Inherit;
@@ -64,6 +66,7 @@ export type CmdError =
   | { kind: "passphrase_required"; path: string }
   | { kind: "vault_locked" }
   | { kind: "auth_failed" }
+  | { kind: "auth_cancelled" }
   | { kind: "message"; message: string };
 
 export interface ImportReport {
@@ -129,4 +132,15 @@ export interface Settings {
   terminal_scheme: string;
   /** Tamanho da fonte do terminal, em pontos. */
   terminal_font_size: number;
+}
+
+/** Pergunta do servidor na autenticação interativa (senha, código do 2FA…). */
+export interface PromptRequest {
+  /** Identifica a pergunta ao responder (`session_answer`). */
+  id: string;
+  host: string;
+  user: string;
+  name: string;
+  instructions: string;
+  prompts: { prompt: string; echo: boolean }[];
 }
