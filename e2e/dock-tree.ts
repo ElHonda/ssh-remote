@@ -19,7 +19,7 @@ type N = { id: string; name: string; kind: string; children?: N[]; secret_ref?: 
 const disk = (page: Page) =>
   page.evaluate(() => JSON.parse(sessionStorage.getItem("__mock_state__") ?? "{}") as {
     roots: N[]; secrets: Record<string, string>;
-    settings?: { confirm_close_session: boolean; theme?: string; terminal_scheme?: string; terminal_font_size?: number };
+    settings?: { confirm_close_session: boolean; theme?: string; terminal_scheme?: string; terminal_font_size?: number; terminal_mouse?: string };
   });
 const find = (ns: N[], f: (n: N) => boolean): N | undefined => {
   for (const n of ns) { if (f(n)) return n; const r = n.children && find(n.children, f); if (r) return r; }
@@ -1272,6 +1272,99 @@ try {
     await openSession(page, "web-01");
     await page.getByRole("button", { name: "Snippets" }).first().click();
     await expect(palette(page)).toBeVisible();
+  });
+
+  // ---- preferência "Mouse no terminal" (U15) ----
+  const setMouse = async (page: Page, label: string) => {
+    await page.getByRole("button", { name: "Preferências" }).click();
+    const prefs = page.getByRole("dialog", { name: "Preferências" });
+    await prefs.getByRole("radio", { name: new RegExp(label) }).check();
+    await page.keyboard.press("Escape");
+    await expect(prefs).toHaveCount(0);
+  };
+  const clip = (page: Page) => page.evaluate(() => (window as unknown as { __mock: { clipboard(): string } }).__mock.clipboard());
+  const setClip = (page: Page, t: string) => page.evaluate((v) => (window as unknown as { __mock: { setClipboard(t: string): void } }).__mock.setClipboard(v), t);
+  const selectFirstWord = (page: Page) => page.locator(".xterm-rows > div").first().dblclick({ position: { x: 8, y: 6 } }); // "Welcome"
+  const rightClick = (page: Page, shift = false) =>
+    page.locator(".xterm-rows").last().click({ button: "right", position: { x: 30, y: 8 }, modifiers: shift ? ["Shift"] : [] });
+  const lastLine = async (page: Page) => (await termLines(page)).filter((l) => l.includes("web-01:~$")).at(-1) ?? "";
+
+  await scenario("mouse: o padrão é o menu e a preferência persiste e vale na hora", async (page) => {
+    await openSession(page, "web-01");
+    await page.getByRole("button", { name: "Preferências" }).click();
+    const prefs = page.getByRole("dialog", { name: "Preferências" });
+    await expect(prefs.getByRole("radio", { name: /^Menu/ })).toBeChecked(); // padrão: o comportamento de sempre
+    await expect(prefs).toContainText("Shift + botão direito");
+    await prefs.getByRole("radio", { name: /PuTTY/ }).check();
+    await expect.poll(async () => (await disk(page)).settings?.terminal_mouse).toBe("putty");
+    await page.keyboard.press("Escape");
+    await rightClick(page); // agora o botão direito não abre o menu
+    await expect(page.getByRole("menu")).toHaveCount(0);
+    await page.reload();
+    await ready(page);
+    await page.getByRole("button", { name: "Preferências" }).click();
+    await expect(page.getByRole("dialog", { name: "Preferências" }).getByRole("radio", { name: /PuTTY/ })).toBeChecked();
+  });
+
+  await scenario("mouse (mRemoteNG/PuTTY): selecionar já copia e o botão direito cola", async (page) => {
+    await openSession(page, "web-01");
+    await setMouse(page, "PuTTY");
+    await selectFirstWord(page);
+    await expect.poll(() => clip(page)).toBe("Welcome"); // copiou ao selecionar, sem menu nem atalho
+    await setClip(page, "echo ola");
+    await rightClick(page);
+    await expect(page.getByRole("menu")).toHaveCount(0);
+    await expect.poll(() => lastLine(page)).toContain("echo ola"); // o botão direito colou no prompt
+    await page.keyboard.press("Enter");
+    await expect(page.locator(".xterm-rows").last()).toContainText("ola");
+  });
+
+  await scenario("mouse (mRemoteNG/PuTTY): sem selecionar nada a área de transferência não é tocada", async (page) => {
+    await openSession(page, "web-01");
+    await setMouse(page, "PuTTY");
+    await setClip(page, "intacto");
+    await page.locator(".xterm").last().click(); // um clique simples não seleciona
+    await page.waitForTimeout(200);
+    expect(await clip(page)).toBe("intacto");
+  });
+
+  await scenario("mouse (Windows Terminal): copia com seleção (e a limpa); sem seleção, cola", async (page) => {
+    await openSession(page, "web-01");
+    await setMouse(page, "Windows Terminal");
+    await selectFirstWord(page);
+    expect(await clip(page)).not.toBe("Welcome"); // selecionar sozinho não copia neste modo
+    await rightClick(page); // com seleção: copia
+    await expect(page.getByRole("menu")).toHaveCount(0);
+    await expect.poll(() => clip(page)).toBe("Welcome");
+    expect(await page.evaluate(() => (document.querySelector(".xterm-rows")?.textContent ?? "").length > 0)).toBe(true);
+    await rightClick(page); // a seleção foi limpa: agora cola o que acabou de copiar
+    await expect.poll(() => lastLine(page)).toContain("Welcome");
+  });
+
+  await scenario("mouse (Windows Terminal): sem seleção o botão direito cola o que já estava na área de transferência", async (page) => {
+    await openSession(page, "web-01");
+    await setMouse(page, "Windows Terminal");
+    await setClip(page, "pwd");
+    await rightClick(page);
+    await expect.poll(() => lastLine(page)).toContain("pwd");
+  });
+
+  await scenario("mouse: Shift + botão direito abre o menu completo nos três modos", async (page) => {
+    await openSession(page, "web-01");
+    for (const label of ["PuTTY", "Windows Terminal", "Menu"]) {
+      await setMouse(page, label);
+      await rightClick(page, true);
+      await expect(page.getByRole("menu")).toBeVisible();
+      await expect(page.getByRole("menuitem")).toHaveText(["Copiar", "Colar", "Selecionar tudo", "Buscar no terminal (Ctrl+Shift+F)", "Duplicar sessão", "Fechar aba"]);
+      await page.keyboard.press("Escape");
+    }
+  });
+
+  await scenario("mouse: o modo Menu continua abrindo o menu com o botão direito (comportamento de sempre)", async (page) => {
+    await openSession(page, "web-01");
+    await rightClick(page);
+    await expect(page.getByRole("menu")).toBeVisible();
+    await page.keyboard.press("Escape");
   });
 } finally {
   await browser.close();
