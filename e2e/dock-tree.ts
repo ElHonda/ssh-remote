@@ -19,7 +19,7 @@ type N = { id: string; name: string; kind: string; children?: N[]; secret_ref?: 
 const disk = (page: Page) =>
   page.evaluate(() => JSON.parse(sessionStorage.getItem("__mock_state__") ?? "{}") as {
     roots: N[]; secrets: Record<string, string>;
-    settings?: { confirm_close_session: boolean; theme?: string; terminal_scheme?: string; terminal_font_size?: number; terminal_mouse?: string; command_empty_up?: boolean };
+    settings?: { confirm_close_session: boolean; theme?: string; terminal_scheme?: string; terminal_font_size?: number; terminal_mouse?: string; command_up_list?: boolean };
   });
 const find = (ns: N[], f: (n: N) => boolean): N | undefined => {
   for (const n of ns) { if (f(n)) return n; const r = n.children && find(n.children, f); if (r) return r; }
@@ -1560,6 +1560,15 @@ try {
   // ---- assistente de comandos (histórico, sugestão e escolha com ↑), tudo no cliente ----
   const ghost = (page: Page) => page.locator(".cmd-ghost");
   const choices = (page: Page) => page.locator(".assist-list");
+  const note = (page: Page) => page.locator(".assist-note");
+  const upListPref = async (page: Page) => {
+    await page.getByRole("button", { name: "Preferências" }).click();
+    const prefs = page.getByRole("dialog", { name: "Preferências" });
+    await prefs.getByLabel(/Prévia/).check();
+    await page.keyboard.press("Escape");
+    await expect(prefs).toHaveCount(0);
+  };
+
   const termText = (page: Page) => page.locator(".xterm-rows").last();
   const setAssist = async (page: Page, label: RegExp) => {
     await page.getByRole("button", { name: "Preferências" }).click();
@@ -1606,6 +1615,7 @@ try {
   });
 
   await scenario("assistente: ↑ escolhe entre os comandos com o mesmo começo; Enter executa o escolhido; Esc cancela", async (page) => {
+    await upListPref(page);
     await openSession(page, "web-01");
     for (const c of ["echo um", "echo dois", "echo tres", "ls"]) await run(page, c);
     await typeOnly(page, "echo");
@@ -1637,18 +1647,10 @@ try {
     await expect(ghost(page)).toHaveCount(0);
   });
 
-  const emptyUpPref = async (page: Page) => {
-    await page.getByRole("button", { name: "Preferências" }).click();
-    const prefs = page.getByRole("dialog", { name: "Preferências" });
-    await prefs.getByLabel(/Prévia/).check();
-    await page.keyboard.press("Escape");
-    await expect(prefs).toHaveCount(0);
-  };
-
-  await scenario("assistente (prévia): com a opção ligada, ↑ numa linha vazia escolhe entre os comandos lembrados e Enter executa", async (page) => {
+  await scenario("assistente (prévia): com a opção ligada, ↑ também numa linha vazia escolhe entre os comandos lembrados e Enter executa", async (page) => {
     await openSession(page, "web-01");
-    await emptyUpPref(page);
-    await expect.poll(async () => (await disk(page)).settings?.command_empty_up).toBe(true);
+    await upListPref(page);
+    await expect.poll(async () => (await disk(page)).settings?.command_up_list).toBe(true);
     await run(page, "echo um");
     await run(page, "echo dois");
     await page.locator(".xterm").last().click();
@@ -1660,7 +1662,17 @@ try {
     await expect(page.locator(".xterm-rows").last()).toContainText("um");
   });
 
-  await scenario("assistente (prévia): com a opção desligada (padrão) o ↑ numa linha vazia continua do shell", async (page) => {
+  await scenario("assistente (prévia): com a opção desligada (padrão) o ↑ nunca abre a lista, nem com algo digitado; a sugestão em cinza e o → seguem", async (page) => {
+    await openSession(page, "web-01");
+    await run(page, "echo um");
+    await typeOnly(page, "ech");
+    await expect(ghost(page)).toHaveCount(1);
+    await page.keyboard.press("ArrowUp");
+    await expect(choices(page)).toHaveCount(0);
+    await expect(note(page)).toHaveCount(0); // não é um problema do assistente: a opção está desligada
+  });
+
+  await scenario("assistente (prévia): com a opção desligada o ↑ numa linha vazia continua do shell", async (page) => {
     await openSession(page, "web-01");
     await page.getByRole("button", { name: "Preferências" }).click();
     await expect(page.getByRole("dialog", { name: "Preferências" }).getByLabel(/Prévia/)).not.toBeChecked();
@@ -1803,7 +1815,6 @@ try {
 
   // ---- assistente: prompts enfeitados e explicação quando ele não age ----
   const setPrompt = (page: Page, p: string) => page.evaluate((v) => (window as unknown as { __mock: { behavior(id: string, b: object): void } }).__mock.behavior("web-01", { prompt: v }), p);
-  const note = (page: Page) => page.locator(".assist-note");
   /** Abre web-01 (com o prompt já configurado) e espera o prompt aparecer. */
   const openWithPrompt = async (page: Page, mark: string) => {
     await treeRow(page, "web-01").dblclick();
@@ -1833,6 +1844,7 @@ try {
   });
 
   await scenario("assistente: prompts de pergunta ou de REPL não são tratados como shell", async (page) => {
+    await upListPref(page);
     await setPrompt(page, ">>> ");
     await openWithPrompt(page, ">>>");
     await typeOnly(page, "print");
@@ -1843,6 +1855,7 @@ try {
   });
 
   await scenario("assistente: ↑ com algo digitado e sem histórico explica o motivo (e o ↑ vai ao shell)", async (page) => {
+    await upListPref(page);
     await openSession(page, "web-01");
     await typeOnly(page, "xyz");
     await page.keyboard.press("ArrowUp");
@@ -1854,6 +1867,7 @@ try {
   });
 
   await scenario("assistente: depois de editar a linha com setas, o ↑ explica que o assistente pausou", async (page) => {
+    await upListPref(page);
     await openSession(page, "web-01");
     await run(page, "echo um");
     await typeOnly(page, "ech");
@@ -1864,6 +1878,7 @@ try {
   });
 
   await scenario("assistente: ↑ numa linha vazia é do shell e não mostra dica nenhuma", async (page) => {
+    await upListPref(page);
     await openSession(page, "web-01");
     await page.locator(".xterm").last().click();
     await page.keyboard.press("ArrowUp");
