@@ -122,6 +122,8 @@ export interface ImportPreview {
   needs_vault: boolean;
 }
 
+import type { TerminalMouseMode } from "./lib/terminal-mouse";
+
 export type ThemePref = "dark" | "light" | "system";
 
 /** Preferências do usuário (espelha `store::Settings` no backend). */
@@ -134,6 +136,8 @@ export interface Settings {
   terminal_scheme: string;
   /** Tamanho da fonte do terminal, em pontos. */
   terminal_font_size: number;
+  /** Mouse no terminal: menu, estilo PuTTY ou estilo Windows Terminal. */
+  terminal_mouse: TerminalMouseMode;
 }
 
 /** Comando salvo para enviar à sessão ativa. */

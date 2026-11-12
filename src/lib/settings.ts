@@ -1,5 +1,6 @@
 import type { Settings, ThemePref } from "../types";
 import { SCHEMES } from "./terminal-schemes";
+import { isMouseMode } from "./terminal-mouse";
 
 export const MIN_FONT_SIZE = 8;
 export const MAX_FONT_SIZE = 32;
@@ -9,6 +10,7 @@ export const DEFAULT_SETTINGS: Settings = {
   theme: "dark",
   terminal_scheme: "auto",
   terminal_font_size: 13,
+  terminal_mouse: "menu",
 };
 
 const THEMES: readonly ThemePref[] = ["dark", "light", "system"];
@@ -22,5 +24,6 @@ export function normalizeSettings(raw: unknown): Settings {
     theme: THEMES.includes(r.theme as ThemePref) ? (r.theme as ThemePref) : DEFAULT_SETTINGS.theme,
     terminal_scheme: r.terminal_scheme === "auto" || SCHEMES.some((s) => s.id === r.terminal_scheme) ? (r.terminal_scheme as string) : DEFAULT_SETTINGS.terminal_scheme,
     terminal_font_size: Math.min(MAX_FONT_SIZE, Math.max(MIN_FONT_SIZE, size)),
+    terminal_mouse: isMouseMode(r.terminal_mouse) ? r.terminal_mouse : DEFAULT_SETTINGS.terminal_mouse,
   };
 }

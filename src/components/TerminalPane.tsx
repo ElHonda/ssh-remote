@@ -19,6 +19,7 @@ import { SearchBar, type SearchState } from "./SearchBar";
 import { registerTerminal } from "../lib/terminal-registry";
 import { copyText, pasteText } from "../lib/clipboard";
 import { broadcast } from "../lib/broadcast";
+import { copiesOnSelect, rightClickAction } from "../lib/terminal-mouse";
 import { useAskPrompt } from "../lib/prompt-context";
 
 export interface TerminalParams {
@@ -41,6 +42,8 @@ export function TerminalPane({ params, api: panel }: IDockviewPanelProps<Termina
   const searchRef = useRef<SearchState | null>(null);
   searchRef.current = search;
   const initial = useRef({ scheme, size: settings.terminal_font_size });
+  const mouseRef = useRef(settings.terminal_mouse);
+  mouseRef.current = settings.terminal_mouse;
   const confirm = useConfirm();
   const confirmRef = useRef(confirm);
   confirmRef.current = confirm;
@@ -98,6 +101,15 @@ export function TerminalPane({ params, api: panel }: IDockviewPanelProps<Termina
     c.start();
 
     // Digitação e colagem: vão para esta sessão e, se ela está na transmissão, para as outras marcadas.
+    // Estilo PuTTY/mRemoteNG: ao terminar de selecionar (soltar o botão), a seleção já vai para a área de
+    // transferência. Copiar a cada mudança da seleção encheria a área de transferência durante o arrasto.
+    let selectionChanged = false;
+    const selSub = term.onSelectionChange(() => { selectionChanged = true; });
+    const onMouseUp = () => {
+      if (selectionChanged && copiesOnSelect(mouseRef.current) && term.hasSelection()) void copyText(term.getSelection());
+      selectionChanged = false;
+    };
+    window.addEventListener("mouseup", onMouseUp);
     const data = term.onData((d) => { c.input(d); broadcast.fanout(panel.id, d); });
     const stopReceiving = broadcast.registerReceiver(panel.id, (d) => c.inputFromBroadcast(d));
     const resize = term.onResize(({ cols, rows }) => c.resize(cols, rows));
@@ -107,6 +119,8 @@ export function TerminalPane({ params, api: panel }: IDockviewPanelProps<Termina
 
     return () => {
       abort.abort();
+      window.removeEventListener("mouseup", onMouseUp);
+      selSub.dispose();
       stopReceiving();
       broadcast.forget(panel.id);
       ro.disconnect(); data.dispose(); resize.dispose(); active.dispose(); searchSub.dispose();
@@ -130,6 +144,21 @@ export function TerminalPane({ params, api: panel }: IDockviewPanelProps<Termina
       return true;
     });
   }, [params.connId, panel]);
+
+  const pasteIntoTerminal = async () => {
+    const t = termRef.current;
+    const text = await pasteText();
+    if (t && text) t.term.paste(text); // `paste` respeita o modo de colagem entre colchetes do programa
+    t?.term.focus();
+  };
+
+  /** Copia a seleção e a limpa (como o Windows Terminal: o próximo botão direito cola). */
+  const copyAndClear = async () => {
+    const t = termRef.current;
+    if (t?.term.hasSelection()) await copyText(t.term.getSelection());
+    t?.term.clearSelection();
+    t?.term.focus();
+  };
 
   const searchOptions = (s: SearchState) => ({
     caseSensitive: s.caseSensitive,
@@ -203,7 +232,16 @@ export function TerminalPane({ params, api: panel }: IDockviewPanelProps<Termina
     <div
       className="pane" style={{ background: scheme.background }}
       // Captura: o xterm não chega a ver o clique direito (ele moveria o textarea escondido para baixo do ponteiro).
-      onContextMenuCapture={(e) => { e.preventDefault(); e.stopPropagation(); openTerminalMenu(panel.id, e.clientX, e.clientY); }}
+      onContextMenuCapture={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const t = termRef.current;
+        // Conforme a preferência "Mouse no terminal"; Shift + botão direito sempre abre o menu completo.
+        const action = rightClickAction(mouseRef.current, { hasSelection: !!t?.term.hasSelection(), shift: e.shiftKey });
+        if (action === "menu") openTerminalMenu(panel.id, e.clientX, e.clientY);
+        else if (action === "paste") void pasteIntoTerminal();
+        else void copyAndClear();
+      }}
     >
       <div ref={ref} className="terminal" style={{ background: scheme.background }} />
       {search && (
