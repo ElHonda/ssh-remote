@@ -4,7 +4,7 @@ import { useHelp } from "../lib/help-context";
 
 interface Props {
   /** De onde vem a importação (muda o título, o texto e o que o relatório mostra). */
-  source: "mremoteng" | "sshconfig";
+  source: "mremoteng" | "sshconfig" | "native";
   preview: ImportPreview;
   mode: MergeMode;
   busy: boolean;
@@ -18,7 +18,7 @@ export function ImportPreviewModal({ source, preview, mode, busy, onMode, onConf
   const help = useHelp();
   const lines = summaryLines(summary);
   const noop = isNoop(summary);
-  const title = source === "sshconfig" ? "Importar do ~/.ssh/config" : "Importar do mRemoteNG";
+  const title = source === "sshconfig" ? "Importar do ~/.ssh/config" : source === "native" ? "Importar conexões do SSH Remote" : "Importar do mRemoteNG";
   const warnings = report.warnings ?? [];
   return (
     <div className="modal-backdrop">
@@ -27,7 +27,9 @@ export function ImportPreviewModal({ source, preview, mode, busy, onMode, onConf
         <p className="hint">
           {source === "sshconfig"
             ? `O arquivo define ${plural(report.imported, "host (vira uma conexão)", "hosts (viram conexões)")}, agrupados na pasta “~/.ssh/config”`
-            : `O arquivo tem ${plural(report.imported, "conexão SSH", "conexões SSH")}`}
+            : source === "native"
+              ? `A exportação tem ${plural(report.imported, "conexão", "conexões")}. As senhas não vêm no arquivo: depois de importar, informe-as em Editar`
+              : `O arquivo tem ${plural(report.imported, "conexão SSH", "conexões SSH")}`}
           {report.skipped_non_ssh ? `; ${plural(report.skipped_non_ssh, "não-SSH ignorada", "não-SSH ignoradas")}` : ""}
           {report.unsupported_ssh1 ? `; ${plural(report.unsupported_ssh1, "SSH-1 (não conecta)", "SSH-1 (não conectam)")}` : ""}
           {report.folder_defaults ? `; ${plural(report.folder_defaults, "pasta com padrões herdáveis", "pastas com padrões herdáveis")}` : ""}.
@@ -68,7 +70,7 @@ export function ImportPreviewModal({ source, preview, mode, busy, onMode, onConf
         </div>
 
         <div className="actions">
-          <button type="button" className="link" onClick={() => help.openManual({ chapterId: source === "sshconfig" ? "importar-ssh-config" : "importar" })}>Como funciona?</button>
+          <button type="button" className="link" onClick={() => help.openManual({ chapterId: source === "sshconfig" ? "importar-ssh-config" : source === "native" ? "exportar" : "importar" })}>Como funciona?</button>
           <span className="spacer" />
           <button type="button" onClick={onCancel}>Cancelar</button>
           <button type="button" className="primary" disabled={busy || noop} onClick={onConfirm}>Importar</button>

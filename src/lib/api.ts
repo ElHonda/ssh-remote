@@ -43,6 +43,11 @@ export const api = {
     invoke<ImportPreview>("import_preview", { path, masterPassword, mode }),
   importMremoteng: (path: string, masterPassword: string | undefined, mode: MergeMode) =>
     invoke<ImportPreview>("import_mremoteng", { path, masterPassword, mode }),
+  /** Exporta as conexões (todas, ou só `nodeId` com o que há dentro) para um arquivo JSON, sem senhas. */
+  exportConnections: (path: string, nodeId: string | null) =>
+    invoke<{ connections: number; folders: number }>("export_connections", { path, nodeId }),
+  importNativePreview: (path: string, mode: MergeMode) => invoke<ImportPreview>("import_native_preview", { path, mode }),
+  importNative: (path: string, mode: MergeMode) => invoke<ImportPreview>("import_native", { path, mode }),
   /** Caminho do ~/.ssh/config, se existir. */
   defaultSshConfigPath: () => invoke<string | null>("default_ssh_config_path"),
   importSshconfigPreview: (path: string, mode: MergeMode) => invoke<ImportPreview>("import_sshconfig_preview", { path, mode }),
