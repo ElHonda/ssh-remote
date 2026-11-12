@@ -25,6 +25,7 @@ Versão 0.1.0. Este manual é gerado automaticamente (`mise run docs`): não edi
 19. [Digitar em várias sessões ao mesmo tempo](#19-digitar-em-varias-sessoes-ao-mesmo-tempo)
 20. [Snippets: comandos salvos](#20-snippets-comandos-salvos)
 21. [Lembrar e sugerir comandos](#21-lembrar-e-sugerir-comandos)
+22. [Arquivos (SFTP): enviar e baixar](#22-arquivos-sftp-enviar-e-baixar)
 
 ## 1. Conhecendo a tela
 
@@ -832,15 +833,19 @@ Use a **transmissão de digitação** (**Ctrl+Shift+B**): marque as sessões e o
 
 Crie **snippets** (**Ctrl+Shift+P**): comandos salvos que você envia à sessão ativa com dois toques, executando ou só colando no prompt. Veja o capítulo *Snippets: comandos salvos*.
 
-### 13.13 Posso levar uma sessão para outro monitor?
+### 13.13 Como envio ou baixo arquivos?
+
+Clique com o botão direito na conexão e escolha **Abrir arquivos (SFTP)**. O painel lista as pastas do servidor e deixa **enviar**, **baixar**, **criar pasta**, **renomear** e **apagar** (sempre com confirmação). Veja o capítulo *Arquivos (SFTP)*.
+
+### 13.14 Posso levar uma sessão para outro monitor?
 
 Sim (recurso experimental): **Abrir em janela separada**, no canto do painel, transforma o grupo de abas numa janela do sistema que você move para onde quiser. As sessões continuam conectadas e fechar a janela as traz de volta. Veja o capítulo *Sessões, abas e painéis*.
 
-### 13.14 O aplicativo lembra o que eu digito? E as senhas?
+### 13.15 O aplicativo lembra o que eu digito? E as senhas?
 
 Lembra **os comandos** (para sugerir e repetir), só **neste computador**, e nunca grava **senhas**: o que se digita depois de um pedido de senha, comandos com tokens ou senhas e linhas que começam com espaço ficam de fora. Dá para desligar, guardar só na memória ou apagar tudo em **Preferências > Assistente de comandos**. Veja o capítulo *Lembrar e sugerir comandos*.
 
-### 13.15 Atalhos e gestos úteis
+### 13.16 Atalhos e gestos úteis
 
 | Quero… | Faça |
 |---|---|
@@ -861,7 +866,7 @@ Lembra **os comandos** (para sugerir e repetir), só **neste computador**, e nun
 | Mover conexões entre pastas | **Arraste** e solte na pasta |
 | Ver o que vale numa conexão que herda | **Editar** na conexão |
 
-### 13.16 Atalhos de teclado
+### 13.17 Atalhos de teclado
 
 Os atalhos do aplicativo usam **Ctrl+Shift+…** para **não tomar** as teclas que os programas de terminal usam (Ctrl+C, Ctrl+D, Ctrl+W, Ctrl+F…).
 
@@ -883,7 +888,7 @@ Os atalhos do aplicativo usam **Ctrl+Shift+…** para **não tomar** as teclas q
 
 Com uma caixa de diálogo aberta, os atalhos ficam desativados.
 
-### 13.17 O que este aplicativo ainda não faz
+### 13.18 O que este aplicativo ainda não faz
 
 Hoje ele **não** faz transferência de arquivos (SFTP) nem redirecionamento de portas. Também não abre RDP ou VNC: é só SSH.
 
@@ -1263,3 +1268,47 @@ Em **Preferências > Assistente de comandos** você escolhe **lembrar neste comp
 > **Dica:** **Prévia:** o **↑** do assistente só funciona com **Preferências > Assistente de comandos > ↑ abre a lista de comandos lembrados** ligada (desligada, o padrão, o **↑** vai ao histórico do servidor, e a sugestão em cinza e o **→** continuam). Ligada, o **↑** também funciona com a **linha vazia** (logo após o prompt de um shell): mostra os comandos mais recentes.
 
 > **Dica:** O assistente só age quando tem **certeza** do que está na linha. Se você edita com as **setas**, **Home/End** ou **Tab**, ele deixa aquela linha de lado (não sugere e não grava), porque não vê o cursor do servidor (o aviso diz qual tecla causou isso). O app ignora as respostas automáticas do terminal (cores, posição do cursor), que não são teclas. Também fica **desligado** em programas de tela cheia (vim, less, htop) e em prompts que não são de shell (python, mysql…).
+
+## 22. Arquivos (SFTP): enviar e baixar
+
+O **painel de arquivos** mostra as pastas do servidor ao lado das suas sessões e deixa **enviar**, **baixar**, **criar pastas**, **renomear** e **apagar** sem sair do aplicativo. Ele usa o **SFTP** do próprio servidor, com a mesma autenticação da conexão (senha, chave, agente, 2FA e jump host).
+
+### 22.1 Abrindo o painel de arquivos
+
+Clique com o **botão direito** numa conexão e escolha **Abrir arquivos (SFTP)** (ou use o mesmo item no menu do terminal). Abre uma **nova aba** com a pasta inicial do seu usuário: **pastas primeiro**, depois os arquivos, com tamanho, data e permissões. **Dois cliques** numa pasta entram nela; a **trilha**, o botão **Pasta acima** (ou **Backspace**) e o campo **Caminho** levam a qualquer lugar.
+
+![Abrindo o painel de arquivos](img/22-painel.png)
+
+**Na imagem:**
+
+1. Digite um **caminho** e aperte Enter.
+2. **Dois cliques** abrem a pasta.
+3. **Enviar** arquivos para esta pasta.
+
+> **Dica:** Só **ver** as pastas não altera nada no servidor: abrir, listar e navegar são leitura. Nada é enviado, criado ou apagado sem uma ação sua.
+
+### 22.2 Enviar e baixar
+
+**Enviar** abre o seletor de arquivos do seu computador (dá para escolher **vários**). Para **baixar**, selecione os arquivos (**Ctrl** ou **Shift** para vários), clique em **Baixar** e escolha a pasta de destino. Cada transferência aparece embaixo com **barra de progresso** e um botão para **cancelar**; uma transferência cancelada ou com erro **não deixa arquivo pela metade**.
+
+![Enviar e baixar](img/22-transferencias.png)
+
+**Na imagem:**
+
+1. Progresso de cada transferência.
+
+> **Atenção:** Se o arquivo já existir no destino, o aplicativo **pergunta** antes de substituir; nunca sobrescreve em silêncio.
+
+> **Dica:** Por enquanto só **arquivos** são baixados (pastas inteiras não). Para enviar ou baixar uma pasta, compacte-a antes (por exemplo, em .tar.gz).
+
+### 22.3 Renomear, criar pasta e apagar
+
+O **botão direito** num item oferece **Baixar**, **Renomear** (ou **F2**) e **Apagar** (ou **Delete**). **Nova pasta** cria uma pasta na pasta atual. **Apagar sempre pede confirmação** e não pode ser desfeito; apagar uma **pasta** apaga **tudo o que há dentro dela**, e o aviso diz isso.
+
+![Renomear, criar pasta e apagar](img/22-menu.png)
+
+**Na imagem:**
+
+1. **Apagar** sempre confirma antes.
+
+> **Atenção:** O servidor precisa ter o **SFTP** habilitado (é o padrão do OpenSSH). Se não tiver, o painel avisa e você pode **tentar de novo** depois.
