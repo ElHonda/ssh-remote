@@ -1,6 +1,7 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
 import type { CmdError, Effective, FolderView, ImportPreview, MergeMode, Node, PromptRequest, Settings, Snippet } from "../types";
 import type { CloseInfo, SessionApi } from "./session";
+import type { SftpEntry } from "./sftp";
 
 export interface VaultStatus {
   exists: boolean;
@@ -73,6 +74,26 @@ export const api = {
   sessionResize: (sessionId: string, cols: number, rows: number) =>
     invoke<void>("session_resize", { sessionId, cols, rows }),
   sessionClose: (sessionId: string) => invoke<void>("session_close", { sessionId }),
+  /** SFTP (painel de arquivos): tudo por ação do usuário. Devolve a pasta inicial. */
+  sftpOpen: (id: string, sftpId: string, passphrase: string | undefined, askPrompt: AskPromptFn) =>
+    invoke<string>("sftp_open", { id, sftpId, passphrase, onPrompt: promptChannel(askPrompt) }),
+  sftpList: (sftpId: string, path: string) => invoke<SftpEntry[]>("sftp_list", { sftpId, path }),
+  sftpResolve: (sftpId: string, path: string) => invoke<string>("sftp_resolve", { sftpId, path }),
+  sftpMkdir: (sftpId: string, dir: string, name: string) => invoke<void>("sftp_mkdir", { sftpId, dir, name }),
+  sftpRename: (sftpId: string, dir: string, from: string, to: string) => invoke<void>("sftp_rename", { sftpId, dir, from, to }),
+  sftpRemove: (sftpId: string, dir: string, name: string, recursive: boolean) => invoke<void>("sftp_remove", { sftpId, dir, name, recursive }),
+  sftpDownload: (sftpId: string, transferId: string, dir: string, name: string, localDir: string, overwrite: boolean, onProgress: (done: number, total: number) => void) => {
+    const ch = new Channel<{ done: number; total: number }>();
+    ch.onmessage = (p) => onProgress(p.done, p.total);
+    return invoke<number>("sftp_download", { sftpId, transferId, dir, name, localDir, overwrite, onProgress: ch });
+  },
+  sftpUpload: (sftpId: string, transferId: string, local: string, dir: string, overwrite: boolean, onProgress: (done: number, total: number) => void) => {
+    const ch = new Channel<{ done: number; total: number }>();
+    ch.onmessage = (p) => onProgress(p.done, p.total);
+    return invoke<number>("sftp_upload", { sftpId, transferId, local, dir, overwrite, onProgress: ch });
+  },
+  sftpCancel: (transferId: string) => invoke<void>("sftp_cancel", { transferId }),
+  sftpClose: (sftpId: string) => invoke<void>("sftp_close", { sftpId }),
   sessionOpen: (
     id: string, sessionId: string, cols: number, rows: number, passphrase: string | undefined,
     onOutput: (b: Uint8Array) => void, onClose: (info: CloseInfo) => void, askPrompt: AskPromptFn,

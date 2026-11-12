@@ -36,6 +36,7 @@ import { commandHistory } from "./lib/history-store";
 import { findConnection, findNode } from "./lib/tree";
 import { ConnectionTree } from "./components/ConnectionTree";
 import { TerminalPane } from "./components/TerminalPane";
+import { SftpPane } from "./components/SftpPane";
 import { PasswordModal } from "./components/PasswordModal";
 import { Icon } from "./components/Icon";
 import {
@@ -65,7 +66,7 @@ function Watermark(_: IWatermarkPanelProps) {
   );
 }
 
-const components = { terminal: TerminalPane };
+const components = { terminal: TerminalPane, sftp: SftpPane };
 
 /** Onde um novo painel entra: ao lado/abaixo de um painel, ou relativo a um grupo (`within` = nova aba nele). */
 export type PanelPosition =
@@ -272,6 +273,20 @@ export default function App() {
     [],
   );
 
+  /** Abre o painel de arquivos (SFTP) da conexão como nova aba. */
+  const openFiles = useCallback(async (c: Connection) => {
+    if (c.protocol === "ssh1") { setStatus(`${c.name}: SSH-1 não é suportado`, "error"); return; }
+    if (needsVault(c) && !(await ensureVault())) {
+      setStatus("Cofre bloqueado: conexões com senha não abrem", "error");
+      return;
+    }
+    dock.current?.addPanel({
+      id: `files-${c.id}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      component: "sftp", title: `Arquivos · ${c.name}`,
+      params: { connId: c.id, host: c.host, port: c.port },
+    });
+  }, [needsVault, ensureVault]);
+
   const openNode = useCallback(async (n: Node, at?: PanelPosition) => {
     const conns = connectionsIn(n);
     if (conns.some(needsVault) && !(await ensureVault())) {
@@ -370,6 +385,7 @@ export default function App() {
     }
     return [
       { label: "Conectar", onSelect: () => void openNode(n) },
+      { label: "Abrir arquivos (SFTP)", onSelect: () => void openFiles(n) },
       { label: "Testar (só autentica)", onSelect: () => void testNode(n) },
       { label: "Duplicar", onSelect: () => void duplicateNode(n) },
       { label: "Editar", onSelect: () => void editNode(n) },
@@ -398,6 +414,7 @@ export default function App() {
       { label: "Selecionar tudo", onSelect: () => term?.selectAll() },
       { label: `Buscar no terminal (${shortcutKeys("search")})`, onSelect: () => term?.openSearch() },
       { label: "Duplicar sessão", disabled: !panel || !connId, onSelect: () => { if (panel && connId) dockActions.duplicateSession(connId, panel.group.id); } },
+      { label: "Abrir arquivos desta conexão", disabled: !connId, onSelect: () => { const c = connId ? lookup(connId) : undefined; if (c) void openFiles(c); } },
       {
         kind: "choices",
         label: "Mouse desta conexão",

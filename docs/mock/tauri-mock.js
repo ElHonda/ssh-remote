@@ -34,10 +34,29 @@
     sessions: new Map(),
     blackout: false,
     behavior: clone(seed.behavior) ?? {}, // connId -> { authFail, unknownHost, refuse }
-    dialogs: { ask: seed.askAnswer ?? "Yes", open: seed.openPath ?? "/home/usuario/exportacao-mremoteng.xml", save: seed.savePath ?? "/home/usuario/conexoes.json" },
+    dialogs: { dir: seed.openDir ?? "/home/usuario/Downloads", ask: seed.askAnswer ?? "Yes", open: seed.openPath ?? "/home/usuario/exportacao-mremoteng.xml", save: seed.savePath ?? "/home/usuario/conexoes.json" },
     exports: {}, // caminho -> conteúdo do arquivo exportado (o "disco" dos cenários de exportar/importar)
     log: [],
+    // SFTP: sessões abertas, sistema de arquivos falso por conexão, arquivos "locais", transferências e histórico de operações
+    sftps: new Map(), fsByConn: new Map(), sftpLog: [], localFiles: new Map(), localSizes: {}, transfers: new Map(), transferDelay: 30,
   };
+  const sftpFs = (connId) => {
+    if (!mem.fsByConn.has(connId)) {
+      const d = (modified) => ({ kind: "dir", modified });
+      const f = (size, modified) => ({ kind: "file", size, modified });
+      mem.fsByConn.set(connId, new Map([
+        ["/", d(1_700_000_000)], ["/home", d(1_700_000_000)], ["/home/deploy", d(1_731_000_000)],
+        ["/home/deploy/app", d(1_731_000_100)], ["/home/deploy/app/index.js", f(2048, 1_731_000_100)],
+        ["/home/deploy/logs", d(1_731_000_200)], ["/home/deploy/logs/access.log", f(12288, 1_731_000_200)], ["/home/deploy/logs/error.log", f(1536, 1_731_000_210)],
+        ["/home/deploy/backup.tar.gz", f(50331648, 1_730_900_000)], ["/home/deploy/notas.txt", f(1230, 1_731_000_300)],
+        ["/home/deploy/.bashrc", { kind: "file", size: 3771, modified: 1_700_000_000, mode: 0o644 }],
+        ["/home/deploy/atalho", { kind: "dir", symlink: true, modified: 1_731_000_000 }],
+      ]));
+    }
+    return mem.fsByConn.get(connId);
+  };
+  const sftpOf = (id) => { const s = mem.sftps.get(id); if (!s) throw { kind: "message", message: "sessão de arquivos encerrada" }; return s; };
+  const saveFs = () => {};
 
   // ---- callbacks / canais (contrato do @tauri-apps/api/core) ----
   const callbacks = new Map();
@@ -347,6 +366,91 @@
       if (b.authFail) throw typed("auth_failed");
       if (eff.auth.value.method === "interactive") await runInteractive(found, eff, onPrompt);
     },
+    // ---- SFTP: um sistema de arquivos falso por conexão (só na memória da página) ----
+    sftp_open: async ({ id, sftpId, onPrompt }) => {
+      const found = findConn(id);
+      if (!found) throw typed("message", { message: "conexão não encontrada" });
+      const b = mem.behavior[id] || {};
+      const eff = resolve(found.conn, found.path);
+      await sleep(60);
+      if (b.refuse || mem.blackout) throw typed("message", { message: "Connection refused (os error 111)" });
+      if (b.unknownHost && !disk.trusted.includes(`${found.conn.host}:${eff.port.value}`)) throw typed("host_key_unknown", { host: found.conn.host, port: eff.port.value, fingerprint: "SHA256:Lq8mVx3Dk2uJ0nR7sYw1bT9cZfA4eHgP6oXi5vKjNuE" });
+      if (eff.auth.value.method === "password" && !mem.unlocked) throw typed("vault_locked");
+      if (b.authFail) throw typed("auth_failed");
+      if (b.noSftp) throw typed("message", { message: "o servidor não oferece SFTP" });
+      if (eff.auth.value.method === "interactive") await runInteractive(found, eff, onPrompt);
+      mem.sftps.set(sftpId, { connId: id, fs: sftpFs(id) });
+      return "/home/deploy";
+    },
+    sftp_list: async ({ sftpId, path }) => {
+      const fs = sftpOf(sftpId).fs;
+      const node = fs.get(path);
+      if (!node || node.kind !== "dir") throw typed("message", { message: `não é uma pasta: ${path}` });
+      await sleep(10);
+      return [...fs.entries()]
+        .filter(([p]) => p !== path && p.startsWith(path === "/" ? "/" : path + "/") && !p.slice(path === "/" ? 1 : path.length + 1).includes("/"))
+        .map(([p, n]) => ({ name: p.slice(p.lastIndexOf("/") + 1), path: p, kind: n.kind, symlink: !!n.symlink, size: n.size ?? 0, modified: n.modified ?? 1_700_000_000, mode: n.mode ?? (n.kind === "dir" ? 0o755 : 0o644) }))
+        .sort((a, b) => (a.kind !== "dir") - (b.kind !== "dir") || a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
+    },
+    sftp_resolve: ({ sftpId, path }) => {
+      const fs = sftpOf(sftpId).fs;
+      const parts = []; for (const seg of String(path || "/").split("/")) { if (!seg || seg === ".") continue; if (seg === "..") parts.pop(); else parts.push(seg); }
+      const real = "/" + parts.join("/");
+      if (!fs.has(real)) throw typed("message", { message: `não existe: ${real}` });
+      return real;
+    },
+    sftp_mkdir: ({ sftpId, dir, name }) => {
+      const fs = sftpOf(sftpId).fs; const p = (dir === "/" ? "" : dir) + "/" + name;
+      if (fs.has(p)) throw typed("message", { message: `já existe: ${p}` });
+      fs.set(p, { kind: "dir", modified: Math.floor(Date.now() / 1000) }); saveFs();
+    },
+    sftp_rename: ({ sftpId, dir, from, to }) => {
+      const fs = sftpOf(sftpId).fs; const base = dir === "/" ? "" : dir;
+      const a = base + "/" + from, b = base + "/" + to;
+      if (fs.has(b)) throw typed("message", { message: `já existe: ${b}` });
+      for (const [p, n] of [...fs.entries()]) if (p === a || p.startsWith(a + "/")) { fs.delete(p); fs.set(b + p.slice(a.length), n); }
+      saveFs();
+    },
+    sftp_remove: ({ sftpId, dir, name, recursive }) => {
+      const fs = sftpOf(sftpId).fs; const p = (dir === "/" ? "" : dir) + "/" + name;
+      const kids = [...fs.keys()].filter((k) => k.startsWith(p + "/"));
+      if (fs.get(p)?.kind === "dir" && kids.length && !recursive) throw typed("message", { message: "a pasta não está vazia" });
+      fs.delete(p); for (const k of kids) fs.delete(k);
+      mem.sftpLog.push({ op: "remove", path: p, recursive: !!recursive }); saveFs();
+    },
+    sftp_download: async ({ sftpId, transferId, dir, name, localDir, overwrite, onProgress }) => {
+      const fs = sftpOf(sftpId).fs; const n = fs.get((dir === "/" ? "" : dir) + "/" + name);
+      if (!n || n.kind !== "file") throw typed("message", { message: "não é um arquivo" });
+      const dest = localDir + "/" + name;
+      if (mem.localFiles.has(dest) && !overwrite) throw typed("message", { message: `já existe: ${dest}` });
+      const total = n.size ?? 0; const flag = { cancelled: false }; mem.transfers.set(transferId, flag);
+      try {
+        for (let i = 1; i <= 5; i++) {
+          await sleep(mem.transferDelay ?? 30);
+          if (flag.cancelled) throw typed("message", { message: "cancelado" });
+          emit(onProgress, { done: Math.floor((total * i) / 5), total });
+        }
+        mem.localFiles.set(dest, total); mem.sftpLog.push({ op: "download", from: (dir === "/" ? "" : dir) + "/" + name, to: dest, overwrite: !!overwrite });
+        return total;
+      } finally { mem.transfers.delete(transferId); }
+    },
+    sftp_upload: async ({ sftpId, transferId, local, dir, overwrite, onProgress }) => {
+      const fs = sftpOf(sftpId).fs; const name = local.slice(Math.max(local.lastIndexOf("/"), local.lastIndexOf("\\")) + 1);
+      const p = (dir === "/" ? "" : dir) + "/" + name;
+      if (fs.has(p) && !overwrite) throw typed("message", { message: `já existe ou não pode ser criado: ${p}` });
+      const total = mem.localSizes[local] ?? 4096; const flag = { cancelled: false }; mem.transfers.set(transferId, flag);
+      try {
+        for (let i = 1; i <= 5; i++) {
+          await sleep(mem.transferDelay ?? 30);
+          if (flag.cancelled) throw typed("message", { message: "cancelado" });
+          emit(onProgress, { done: Math.floor((total * i) / 5), total });
+        }
+        fs.set(p, { kind: "file", size: total, modified: Math.floor(Date.now() / 1000) }); mem.sftpLog.push({ op: "upload", from: local, to: p, overwrite: !!overwrite }); saveFs();
+        return total;
+      } finally { mem.transfers.delete(transferId); }
+    },
+    sftp_cancel: ({ transferId }) => { const f = mem.transfers.get(transferId); if (f) f.cancelled = true; },
+    sftp_close: ({ sftpId }) => { mem.sftps.delete(sftpId); },
     session_answer: ({ promptId, answers }) => { const r = pendingPrompts.get(promptId); if (r) { pendingPrompts.delete(promptId); r(answers); } },
     load_history: () => clone(disk.history) ?? {},
     save_history: ({ history }) => { disk.history = clone(history); save(); },
@@ -366,7 +470,11 @@
     session_close: ({ sessionId }) => { const s = mem.sessions.get(sessionId); if (s) { s.alive = false; mem.sessions.delete(sessionId); } },
     // Plugin de diálogo: `ask` vira `message` com YesNo e espera "Yes"/"No".
     "plugin:dialog|message": () => mem.dialogs.ask,
-    "plugin:dialog|open": () => mem.dialogs.open,
+    "plugin:dialog|open": (a) => {
+      const o = (a && a.options) || {};
+      if (o.directory) return mem.dialogs.dir;
+      return o.multiple ? (Array.isArray(mem.dialogs.open) ? mem.dialogs.open : [mem.dialogs.open]) : mem.dialogs.open;
+    },
     "plugin:dialog|save": () => mem.dialogs.save,
     // Área de transferência (plugin do Tauri): guardada em memória para os cenários lerem.
     "plugin:clipboard-manager|write_text": ({ text }) => { mem.clipboard = text; },
@@ -407,5 +515,11 @@
     setSavePath(p) { mem.dialogs.save = p; },
     setClipboard(t) { mem.clipboard = t; },
     log: () => clone(mem.log),
+    sftpLog: () => clone(mem.sftpLog),
+    sftpFs: (connId) => [...sftpFs(connId).keys()],
+    setOpenDir(p) { mem.dialogs.dir = p; },
+    setLocalSize(path, size) { mem.localSizes[path] = size; },
+    setLocalFile(path, size = 1) { mem.localFiles.set(path, size); },
+    setTransferDelay(ms) { mem.transferDelay = ms; },
   };
 })();
