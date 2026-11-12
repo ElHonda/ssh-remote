@@ -22,6 +22,7 @@ Versão 0.1.0. Este manual é gerado automaticamente (`mise run docs`): não edi
 16. [Servidores com código de verificação (2FA)](#16-servidores-com-codigo-de-verificacao-2fa)
 17. [Importando do ~/.ssh/config](#17-importando-do-ssh-config)
 18. [Exportar e importar as suas conexões](#18-exportar-e-importar-as-suas-conexoes)
+19. [Digitar em várias sessões ao mesmo tempo](#19-digitar-em-varias-sessoes-ao-mesmo-tempo)
 
 ## 1. Conhecendo a tela
 
@@ -804,7 +805,11 @@ Sim. O botão **Importar do ~/.ssh/config** lê o arquivo (incluindo `Include`, 
 
 Use **Exportar conexões** e depois **Importar** no outro computador (capítulo *Exportar e importar as suas conexões*). As **senhas não vão** no arquivo: informe-as de novo depois de importar.
 
-### 13.11 Atalhos e gestos úteis
+### 13.11 Como rodo o mesmo comando em vários servidores?
+
+Use a **transmissão de digitação** (**Ctrl+Shift+B**): marque as sessões e o que você digitar vai para todas. Veja o capítulo *Digitar em várias sessões ao mesmo tempo*.
+
+### 13.12 Atalhos e gestos úteis
 
 | Quero… | Faça |
 |---|---|
@@ -825,7 +830,7 @@ Use **Exportar conexões** e depois **Importar** no outro computador (capítulo 
 | Mover conexões entre pastas | **Arraste** e solte na pasta |
 | Ver o que vale numa conexão que herda | **Editar** na conexão |
 
-### 13.12 Atalhos de teclado
+### 13.13 Atalhos de teclado
 
 Os atalhos do aplicativo usam **Ctrl+Shift+…** para **não tomar** as teclas que os programas de terminal usam (Ctrl+C, Ctrl+D, Ctrl+W, Ctrl+F…).
 
@@ -838,6 +843,7 @@ Os atalhos do aplicativo usam **Ctrl+Shift+…** para **não tomar** as teclas q
 | **Ctrl+Shift+Tab** | Aba anterior |
 | **Ctrl+Shift+L** | Ir para a busca da barra lateral |
 | **Ctrl+Shift+N** | Nova conexão |
+| **Ctrl+Shift+B** | Transmitir a digitação para várias sessões |
 | **Ctrl+,** | Preferências |
 | **Ctrl+Shift+C** | Copiar a seleção do terminal (Ctrl+C continua sendo o interrupt) |
 | **Ctrl+Shift+V** | Colar no terminal |
@@ -845,7 +851,7 @@ Os atalhos do aplicativo usam **Ctrl+Shift+…** para **não tomar** as teclas q
 
 Com uma caixa de diálogo aberta, os atalhos ficam desativados.
 
-### 13.13 O que este aplicativo ainda não faz
+### 13.14 O que este aplicativo ainda não faz
 
 Hoje ele **não** faz transferência de arquivos (SFTP) nem redirecionamento de portas. Também não abre RDP ou VNC: é só SSH.
 
@@ -1089,3 +1095,36 @@ O botão **Importar** (o mesmo do mRemoteNG) reconhece o arquivo exportado pelo 
 
 1. Lembrete: as senhas não estão no arquivo.
 2. Traz de volta só o que falta.
+
+## 19. Digitar em várias sessões ao mesmo tempo
+
+Para rodar o mesmo comando em vários servidores (atualizar pacotes, conferir um serviço, reiniciar um processo), use a **transmissão de digitação**: o que você digita (ou cola) numa sessão vai também para as outras que você marcou.
+
+### 19.1 Escolhendo as sessões
+
+Aperte **Ctrl+Shift+B** (ou clique no ícone de **antena** no canto do painel). A janela lista as **sessões conectadas**: marque as que vão receber a digitação. É preciso **pelo menos duas**. O aviso está ali por um motivo: tudo o que você digitar vai para **todas** as marcadas, **inclusive senhas e comandos destrutivos**.
+
+![Escolhendo as sessões](img/19-escolher.png)
+
+**Na imagem:**
+
+1. Sessões **marcadas** participam. A cor da conexão ajuda a não misturar ambientes.
+2. Começa a transmitir (aqui, para 2 sessões).
+
+> **Atenção:** Antes de começar, **confira os servidores** marcados. Use as **cores** das conexões (produção em vermelho, por exemplo) para não transmitir para o ambiente errado.
+
+### 19.2 Transmitindo
+
+Com a transmissão ligada, uma **faixa vermelha** avisa no topo e as abas participantes ganham o ícone de antena. O que você digita numa sessão marcada aparece **nas duas** (aqui, `whoami` rodou em web-01 e web-02). A sessão **db-01**, que ficou de fora, **não é tocada**, mesmo se você digitar nela.
+
+![Transmitindo](img/19-transmitindo.png)
+
+**Na imagem:**
+
+1. **Faixa de aviso** enquanto a transmissão está ligada.
+2. Aba **em transmissão** (ícone de antena).
+3. Fora da transmissão: não recebe nada.
+
+> **Dica:** **Colar** também é transmitido. Clique em **Parar** na faixa para encerrar; fechar sessões até restar **uma só** também encerra a transmissão.
+
+> **Atenção:** Só sessões **conectadas** recebem. Uma sessão que caiu fica de fora sem tentar reconectar sozinha, para um Enter transmitido não reabrir conexões por acidente.
