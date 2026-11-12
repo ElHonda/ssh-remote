@@ -21,6 +21,8 @@ import { RenameTabDialog } from "./components/RenameTabDialog";
 import { normalizeCustomTitle, shouldConfirmClose, tabTitle } from "./lib/tabs";
 import { sessionPhase } from "./lib/session-registry";
 import { displayColors } from "./lib/colors";
+import { cycle, shortcutFor, shortcutKeys, type ShortcutId } from "./lib/shortcuts";
+import { terminalCommands } from "./lib/terminal-registry";
 import { findConnection, findNode } from "./lib/tree";
 import { ConnectionTree } from "./components/ConnectionTree";
 import { TerminalPane } from "./components/TerminalPane";
@@ -155,6 +157,7 @@ export default function App() {
   }, []);
   const refreshEffective = useCallback(async () => setEffective(await api.resolveConnections()), []);
   const treeBox = useRef<HTMLDivElement>(null);
+  const searchInput = useRef<HTMLInputElement>(null);
   const setStatus = (text: string, tone: Tone = "info") => setStatusRaw({ text, tone });
 
   const refreshVault = useCallback(async () => setVault(await api.vaultStatus()), []);
@@ -583,6 +586,41 @@ export default function App() {
     return () => window.removeEventListener("contextmenu", onMenu);
   }, []);
 
+  // Atalhos globais (Ctrl+Shift+…). O manipulador lê o estado mais recente por ref: o listener nasce uma vez.
+  const runShortcut = useRef<(id: ShortcutId) => void>(() => undefined);
+  runShortcut.current = (id) => {
+    const d = dock.current;
+    const active = d?.activePanel;
+    const connOf = (p: typeof active) => (p?.params as { connId?: string } | undefined)?.connId;
+    switch (id) {
+      case "search": if (active) terminalCommands(active.id)?.openSearch(); break;
+      case "duplicate": { const c = connOf(active); if (active && c) dockActions.duplicateSession(c, active.group.id); break; }
+      case "close": if (active) closeTab(active.id); break;
+      case "nextTab":
+      case "prevTab": {
+        const next = d ? cycle(d.panels, active, id === "nextTab" ? 1 : -1) : undefined;
+        if (next) { next.api.setActive(); requestAnimationFrame(() => terminalCommands(next.id)?.focus()); }
+        break;
+      }
+      case "focusSidebar": searchInput.current?.focus(); searchInput.current?.select(); break;
+      case "newConnection": startNew("connection"); break;
+      case "preferences": setModal({ kind: "prefs" }); break;
+    }
+  };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const id = shortcutFor(e);
+      if (!id) return;
+      // Com uma caixa de diálogo aberta, o teclado é dela.
+      if (document.querySelector(".modal-backdrop")) return;
+      e.preventDefault();
+      e.stopPropagation();
+      runShortcut.current(id);
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, []);
+
   // F1 abre/fecha o manual. Em fase de captura, para chegar antes do terminal (o xterm trata F1 como tecla).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -636,7 +674,7 @@ export default function App() {
         </header>
 
         <div className="toolbar">
-          <button title="Nova conexão" onClick={() => startNew("connection")}><Icon name="plus" /></button>
+          <button title={`Nova conexão (${shortcutKeys("newConnection")})`} onClick={() => startNew("connection")}><Icon name="plus" /></button>
           <button title="Nova pasta" onClick={() => startNew("folder")}><Icon name="folderPlus" /></button>
           <button title="Importar do mRemoteNG" onClick={async () => {
             const p = await openFile({ filters: [{ name: "mRemoteNG", extensions: ["xml"] }] });
@@ -648,13 +686,14 @@ export default function App() {
           >
             <Icon name={theme === "dark" ? "sun" : "moon"} />
           </button>
-          <button title="Preferências" aria-label="Preferências" onClick={() => setModal({ kind: "prefs" })}><Icon name="settings" /></button>
+          <button title={`Preferências (${shortcutKeys("preferences")})`} aria-label="Preferências" onClick={() => setModal({ kind: "prefs" })}><Icon name="settings" /></button>
           <HelpMenu />
         </div>
 
         <label className="search">
           <Icon name="search" size={14} />
           <input
+            ref={searchInput}
             placeholder="Buscar ou conectar (user@host:porta)"
             value={search}
             onChange={(e) => setSearch(e.target.value)}

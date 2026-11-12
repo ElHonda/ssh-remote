@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { IDockviewHeaderActionsProps } from "dockview";
 import { Icon } from "./Icon";
 import { useDockActions } from "../lib/dock-actions-context";
+import { shortcutKeys } from "../lib/shortcuts";
 
 /** Botões no canto do cabeçalho de cada grupo de abas: duplicar a sessão e flutuar/encaixar o grupo. */
 export function GroupActions({ api, containerApi, group, activePanel }: IDockviewHeaderActionsProps) {
@@ -28,7 +29,7 @@ export function GroupActions({ api, containerApi, group, activePanel }: IDockvie
   return (
     <div className="group-actions">
       {connId && (
-        <button type="button" title="Duplicar sessão (nova aba no mesmo host)" onClick={() => duplicateSession(connId, group.id)}>
+        <button type="button" title={`Duplicar sessão (nova aba no mesmo host) — ${shortcutKeys("duplicate")}`} onClick={() => duplicateSession(connId, group.id)}>
           <Icon name="copy" size={14} />
         </button>
       )}
