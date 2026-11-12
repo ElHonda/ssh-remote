@@ -19,6 +19,7 @@ Versão 0.1.0. Este manual é gerado automaticamente (`mise run docs`): não edi
 13. [Dúvidas frequentes](#13-duvidas-frequentes)
 14. [Ajuda e manual dentro do aplicativo](#14-ajuda-e-manual-dentro-do-aplicativo)
 15. [Tema, cores do terminal e preferências](#15-tema-cores-do-terminal-e-preferencias)
+16. [Servidores com código de verificação (2FA)](#16-servidores-com-codigo-de-verificacao-2fa)
 
 ## 1. Conhecendo a tela
 
@@ -138,7 +139,7 @@ Clique em **＋** na barra lateral (ou em **Criar conexão**, quando a lista est
 2. **Host**: nome ou endereço IP do servidor.
 3. **Usuário** com que você entra.
 4. **Porta** do SSH (22 é a padrão).
-5. **Forma de autenticação**: senha, chave privada ou agente SSH.
+5. **Forma de autenticação**: senha, chave privada, agente SSH ou interativa (servidores com código de verificação).
 6. Marque para **abrir a sessão** assim que salvar.
 
 > **Dica:** Os campos com **Herdar da pasta** pegam o valor definido pela pasta. Veja o capítulo *Pastas que passam valores adiante*.
@@ -761,7 +762,11 @@ A faixa de reabertura aparece **depois de desbloquear o cofre**. Se você a igno
 
 Sim, e sem repetir: defina o usuário e a senha **na pasta** e marque **Herdar da pasta** nas conexões (capítulo *Pastas que passam valores adiante*).
 
-### 13.8 Atalhos e gestos úteis
+### 13.8 O servidor pede um código de verificação (2FA)
+
+Use a autenticação **Interativa** na conexão (capítulo *Servidores com código de verificação*). O aplicativo mostra as perguntas do servidor e envia as suas respostas; a senha guardada, se houver, responde sozinha ao pedido de senha.
+
+### 13.9 Atalhos e gestos úteis
 
 | Quero… | Faça |
 |---|---|
@@ -782,7 +787,7 @@ Sim, e sem repetir: defina o usuário e a senha **na pasta** e marque **Herdar d
 | Mover conexões entre pastas | **Arraste** e solte na pasta |
 | Ver o que vale numa conexão que herda | **Editar** na conexão |
 
-### 13.9 Atalhos de teclado
+### 13.10 Atalhos de teclado
 
 Os atalhos do aplicativo usam **Ctrl+Shift+…** para **não tomar** as teclas que os programas de terminal usam (Ctrl+C, Ctrl+D, Ctrl+W, Ctrl+F…).
 
@@ -802,7 +807,7 @@ Os atalhos do aplicativo usam **Ctrl+Shift+…** para **não tomar** as teclas q
 
 Com uma caixa de diálogo aberta, os atalhos ficam desativados.
 
-### 13.10 O que este aplicativo ainda não faz
+### 13.11 O que este aplicativo ainda não faz
 
 Hoje ele **não** faz transferência de arquivos (SFTP), redirecionamento de portas, nem exporta as conexões. Também não abre RDP ou VNC: é só SSH.
 
@@ -922,3 +927,56 @@ Ao fechar as Preferências, o terminal que já estava aberto aparece com o esque
 2. As conexões e suas cores continuam como estavam.
 
 > **Dica:** Quer que a interface acompanhe o computador? Em **Tema**, escolha **Sistema**: ao mudar do claro para o escuro no sistema, o aplicativo muda junto.
+
+## 16. Servidores com código de verificação (2FA)
+
+Alguns servidores não aceitam só a senha: depois dela pedem um **código de verificação** (aplicativo autenticador, token, SMS). É a autenticação **interativa** (*keyboard-interactive*, usada por PAM, Duo, Google Authenticator e outros). O aplicativo mostra as perguntas do servidor e envia as suas respostas.
+
+### 16.1 Escolhendo a autenticação interativa
+
+No diálogo da conexão, escolha **Interativa** em **Autenticação**. A senha é **opcional**: se você a guardar, o aplicativo a usa sozinho quando o servidor pedir a senha, e só pergunta o que sobrar (o código). Sem senha guardada, ele pergunta tudo a cada conexão.
+
+![Escolhendo a autenticação interativa](img/16-escolher.png)
+
+**Na imagem:**
+
+1. Forma de autenticação: **Interativa**.
+2. **Senha opcional**, guardada no cofre.
+
+> **Dica:** Também dá para definir **Interativa** como padrão de uma **pasta** (campo **Autenticação** em **Padrões da pasta**) e deixar as conexões herdarem.
+
+### 16.2 O servidor pergunta
+
+Ao abrir a conexão, uma janela mostra **o que o servidor pediu**: de qual servidor vem a pergunta, para qual usuário, e os campos. Campos de **senha** ficam ocultos; **códigos** de uso único aparecem enquanto você digita. Clique em **Enviar** (ou aperte **Enter**). **Cancelar** (ou **Esc**) interrompe a conexão.
+
+![O servidor pergunta](img/16-senha.png)
+
+**Na imagem:**
+
+1. A pergunta do servidor (aqui, a senha), com o texto dele.
+2. Envia a resposta ao servidor.
+
+### 16.3 O código de verificação
+
+Em seguida o servidor pede o **código**, geralmente com uma instrução (aqui, “abra o aplicativo autenticador”). Digite o código atual e envie. Se o código estiver errado, a conexão falha com **autenticação recusada** e **Tentar de novo** faz o servidor perguntar outra vez.
+
+![O código de verificação](img/16-codigo.png)
+
+**Na imagem:**
+
+1. Código de uso único (visível ao digitar).
+2. Instrução enviada pelo próprio servidor.
+
+### 16.4 Com a senha guardada, só o código
+
+A conexão **vpn-2fa** tem a senha no cofre: o aplicativo a enviou sozinho e perguntou **apenas o código**. O botão **Testar** também funciona com 2FA: confere que você consegue autenticar, **sem abrir terminal nem executar comandos**.
+
+![Com a senha guardada, só o código](img/16-so-codigo.png)
+
+**Na imagem:**
+
+1. Resultado do teste, depois de informar só o código.
+
+> **Atenção:** A senha guardada é enviada **uma única vez**. Se o servidor voltar a pedi-la (porque estava errada), a pergunta aparece para você, em vez de repetir a mesma senha.
+
+> **Dica:** Só **pedidos de senha** são respondidos sozinhos. Códigos, tokens e trocas de senha **sempre** são perguntados a você.

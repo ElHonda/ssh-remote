@@ -25,7 +25,7 @@ th{background:#f9fafb}
 code,kbd{font:.9em ui-monospace,Menlo,Consolas,monospace;background:#f3f4f6;border:1px solid var(--line);border-radius:4px;padding:1px 5px}
 @media print{.page{padding:0}h2{break-before:page;border-top:0}figure,.note,.legend,.shot{break-inside:avoid}nav.toc{break-after:page}a{color:inherit}}
 </style></head><body><div class="page"><h1>Manual do usuário — SSH Remote</h1><p class="version">Versão 0.1.0</p>
-<nav class="toc"><strong>Sumário</strong><ol><li><a href="#1-conhecendo-a-tela">Conhecendo a tela</a></li><li><a href="#2-cofre-de-senhas">Cofre de senhas</a></li><li><a href="#3-criando-conexoes">Criando conexões</a></li><li><a href="#4-conexao-rapida">Conexão rápida</a></li><li><a href="#5-organizando-com-pastas">Organizando com pastas</a></li><li><a href="#6-sessoes-abas-e-paineis">Sessões, abas e painéis</a></li><li><a href="#7-quedas-e-reconexao">Quedas e reconexão</a></li><li><a href="#8-reabrindo-a-ultima-sessao">Reabrindo a última sessão</a></li><li><a href="#9-pastas-que-passam-valores-adiante">Pastas que passam valores adiante</a></li><li><a href="#10-servidores-atras-de-um-bastiao-jump-host">Servidores atrás de um bastião (jump host)</a></li><li><a href="#11-importando-do-mremoteng">Importando do mRemoteNG</a></li><li><a href="#12-testes-de-conexao-e-seguranca">Testes de conexão e segurança</a></li><li><a href="#13-duvidas-frequentes">Dúvidas frequentes</a></li><li><a href="#14-ajuda-e-manual-dentro-do-aplicativo">Ajuda e manual dentro do aplicativo</a></li><li><a href="#15-tema-cores-do-terminal-e-preferencias">Tema, cores do terminal e preferências</a></li></ol></nav>
+<nav class="toc"><strong>Sumário</strong><ol><li><a href="#1-conhecendo-a-tela">Conhecendo a tela</a></li><li><a href="#2-cofre-de-senhas">Cofre de senhas</a></li><li><a href="#3-criando-conexoes">Criando conexões</a></li><li><a href="#4-conexao-rapida">Conexão rápida</a></li><li><a href="#5-organizando-com-pastas">Organizando com pastas</a></li><li><a href="#6-sessoes-abas-e-paineis">Sessões, abas e painéis</a></li><li><a href="#7-quedas-e-reconexao">Quedas e reconexão</a></li><li><a href="#8-reabrindo-a-ultima-sessao">Reabrindo a última sessão</a></li><li><a href="#9-pastas-que-passam-valores-adiante">Pastas que passam valores adiante</a></li><li><a href="#10-servidores-atras-de-um-bastiao-jump-host">Servidores atrás de um bastião (jump host)</a></li><li><a href="#11-importando-do-mremoteng">Importando do mRemoteNG</a></li><li><a href="#12-testes-de-conexao-e-seguranca">Testes de conexão e segurança</a></li><li><a href="#13-duvidas-frequentes">Dúvidas frequentes</a></li><li><a href="#14-ajuda-e-manual-dentro-do-aplicativo">Ajuda e manual dentro do aplicativo</a></li><li><a href="#15-tema-cores-do-terminal-e-preferencias">Tema, cores do terminal e preferências</a></li><li><a href="#16-servidores-com-codigo-de-verificacao-2fa">Servidores com código de verificação (2FA)</a></li></ol></nav>
 <section><h2 id="1-conhecendo-a-tela">1. Conhecendo a tela</h2><p>O SSH Remote reúne todas as suas conexões SSH numa árvore de pastas e abre cada uma em <strong>abas e painéis</strong> que você pode arrastar e dividir. Este capítulo mostra onde fica cada coisa.</p>
 
 <h3 id="1-1-a-janela-principal">1.1 A janela principal</h3><p>À esquerda fica a <strong>barra lateral</strong>, com as suas conexões. À direita fica a <strong>área de sessões</strong>, onde os terminais aparecem. Quando nenhuma sessão está aberta, a área mostra uma dica de como começar.</p>
@@ -62,7 +62,7 @@ code,kbd{font:.9em ui-monospace,Menlo,Consolas,monospace;background:#f3f4f6;bord
 
 <h3 id="3-1-o-dialogo-de-nova-conexao">3.1 O diálogo de nova conexão</h3><p>Clique em <strong>＋</strong> na barra lateral (ou em <strong>Criar conexão</strong>, quando a lista está vazia). Os campos obrigatórios são <strong>Nome</strong>, <strong>Host</strong> e <strong>Usuário</strong>.</p>
 
-<div class="shot"><figure><img src="img/03-dialogo.png" alt="O diálogo de nova conexão" loading="lazy"></figure><ol class="legend"><li><strong>Nome</strong> que aparece na árvore.</li><li><strong>Host</strong>: nome ou endereço IP do servidor.</li><li><strong>Usuário</strong> com que você entra.</li><li><strong>Porta</strong> do SSH (22 é a padrão).</li><li><strong>Forma de autenticação</strong>: senha, chave privada ou agente SSH.</li><li>Marque para <strong>abrir a sessão</strong> assim que salvar.</li></ol></div>
+<div class="shot"><figure><img src="img/03-dialogo.png" alt="O diálogo de nova conexão" loading="lazy"></figure><ol class="legend"><li><strong>Nome</strong> que aparece na árvore.</li><li><strong>Host</strong>: nome ou endereço IP do servidor.</li><li><strong>Usuário</strong> com que você entra.</li><li><strong>Porta</strong> do SSH (22 é a padrão).</li><li><strong>Forma de autenticação</strong>: senha, chave privada, agente SSH ou interativa (servidores com código de verificação).</li><li>Marque para <strong>abrir a sessão</strong> assim que salvar.</li></ol></div>
 <div class="note dica"><strong>Dica:</strong> Os campos com <strong>Herdar da pasta</strong> pegam o valor definido pela pasta. Veja o capítulo <em>Pastas que passam valores adiante</em>.</div>
 <h3 id="3-2-preenchendo-os-dados">3.2 Preenchendo os dados</h3><p>Preencha o nome, o host e o usuário. Em <strong>Senha</strong>, digite a senha do servidor: ela é guardada no <strong>cofre criptografado</strong> e nunca aparece em arquivos de configuração.</p>
 
@@ -306,7 +306,9 @@ code,kbd{font:.9em ui-monospace,Menlo,Consolas,monospace;background:#f3f4f6;bord
 
 <h3 id="13-7-posso-usar-a-mesma-senha-em-varias-conexoes">13.7 Posso usar a mesma senha em várias conexões?</h3><p>Sim, e sem repetir: defina o usuário e a senha <strong>na pasta</strong> e marque <strong>Herdar da pasta</strong> nas conexões (capítulo <em>Pastas que passam valores adiante</em>).</p>
 
-<h3 id="13-8-atalhos-e-gestos-uteis">13.8 Atalhos e gestos úteis</h3><table>
+<h3 id="13-8-o-servidor-pede-um-codigo-de-verificacao-2fa">13.8 O servidor pede um código de verificação (2FA)</h3><p>Use a autenticação <strong>Interativa</strong> na conexão (capítulo <em>Servidores com código de verificação</em>). O aplicativo mostra as perguntas do servidor e envia as suas respostas; a senha guardada, se houver, responde sozinha ao pedido de senha.</p>
+
+<h3 id="13-9-atalhos-e-gestos-uteis">13.9 Atalhos e gestos úteis</h3><table>
 <thead>
 <tr>
 <th>Quero…</th>
@@ -379,7 +381,7 @@ code,kbd{font:.9em ui-monospace,Menlo,Consolas,monospace;background:#f3f4f6;bord
 </tr>
 </tbody></table>
 
-<h3 id="13-9-atalhos-de-teclado">13.9 Atalhos de teclado</h3><p>Os atalhos do aplicativo usam <strong>Ctrl+Shift+…</strong> para <strong>não tomar</strong> as teclas que os programas de terminal usam (Ctrl+C, Ctrl+D, Ctrl+W, Ctrl+F…).</p>
+<h3 id="13-10-atalhos-de-teclado">13.10 Atalhos de teclado</h3><p>Os atalhos do aplicativo usam <strong>Ctrl+Shift+…</strong> para <strong>não tomar</strong> as teclas que os programas de terminal usam (Ctrl+C, Ctrl+D, Ctrl+W, Ctrl+F…).</p>
 <table>
 <thead>
 <tr>
@@ -434,7 +436,7 @@ code,kbd{font:.9em ui-monospace,Menlo,Consolas,monospace;background:#f3f4f6;bord
 </tbody></table>
 <p>Com uma caixa de diálogo aberta, os atalhos ficam desativados.</p>
 
-<h3 id="13-10-o-que-este-aplicativo-ainda-nao-faz">13.10 O que este aplicativo ainda não faz</h3><p>Hoje ele <strong>não</strong> faz transferência de arquivos (SFTP), redirecionamento de portas, nem exporta as conexões. Também não abre RDP ou VNC: é só SSH.</p>
+<h3 id="13-11-o-que-este-aplicativo-ainda-nao-faz">13.11 O que este aplicativo ainda não faz</h3><p>Hoje ele <strong>não</strong> faz transferência de arquivos (SFTP), redirecionamento de portas, nem exporta as conexões. Também não abre RDP ou VNC: é só SSH.</p>
 
 </section>
 <section><h2 id="14-ajuda-e-manual-dentro-do-aplicativo">14. Ajuda e manual dentro do aplicativo</h2><p>Este manual também está <strong>dentro do aplicativo</strong>, sempre à mão e <strong>sem precisar de internet</strong>. Ele acompanha a versão que você está usando: o que você lê aqui é o que o aplicativo faz.</p>
@@ -472,4 +474,22 @@ code,kbd{font:.9em ui-monospace,Menlo,Consolas,monospace;background:#f3f4f6;bord
 
 <div class="shot"><figure><img src="img/15-aplicado.png" alt="Valendo na sessão aberta" loading="lazy"></figure><ol class="legend"><li>O terminal <strong>já está</strong> com o esquema e a fonte novos.</li><li>As conexões e suas cores continuam como estavam.</li></ol></div>
 <div class="note dica"><strong>Dica:</strong> Quer que a interface acompanhe o computador? Em <strong>Tema</strong>, escolha <strong>Sistema</strong>: ao mudar do claro para o escuro no sistema, o aplicativo muda junto.</div>
+</section>
+<section><h2 id="16-servidores-com-codigo-de-verificacao-2fa">16. Servidores com código de verificação (2FA)</h2><p>Alguns servidores não aceitam só a senha: depois dela pedem um <strong>código de verificação</strong> (aplicativo autenticador, token, SMS). É a autenticação <strong>interativa</strong> (<em>keyboard-interactive</em>, usada por PAM, Duo, Google Authenticator e outros). O aplicativo mostra as perguntas do servidor e envia as suas respostas.</p>
+
+<h3 id="16-1-escolhendo-a-autenticacao-interativa">16.1 Escolhendo a autenticação interativa</h3><p>No diálogo da conexão, escolha <strong>Interativa</strong> em <strong>Autenticação</strong>. A senha é <strong>opcional</strong>: se você a guardar, o aplicativo a usa sozinho quando o servidor pedir a senha, e só pergunta o que sobrar (o código). Sem senha guardada, ele pergunta tudo a cada conexão.</p>
+
+<div class="shot"><figure><img src="img/16-escolher.png" alt="Escolhendo a autenticação interativa" loading="lazy"></figure><ol class="legend"><li>Forma de autenticação: <strong>Interativa</strong>.</li><li><strong>Senha opcional</strong>, guardada no cofre.</li></ol></div>
+<div class="note dica"><strong>Dica:</strong> Também dá para definir <strong>Interativa</strong> como padrão de uma <strong>pasta</strong> (campo <strong>Autenticação</strong> em <strong>Padrões da pasta</strong>) e deixar as conexões herdarem.</div>
+<h3 id="16-2-o-servidor-pergunta">16.2 O servidor pergunta</h3><p>Ao abrir a conexão, uma janela mostra <strong>o que o servidor pediu</strong>: de qual servidor vem a pergunta, para qual usuário, e os campos. Campos de <strong>senha</strong> ficam ocultos; <strong>códigos</strong> de uso único aparecem enquanto você digita. Clique em <strong>Enviar</strong> (ou aperte <strong>Enter</strong>). <strong>Cancelar</strong> (ou <strong>Esc</strong>) interrompe a conexão.</p>
+
+<div class="shot"><figure><img src="img/16-senha.png" alt="O servidor pergunta" loading="lazy"></figure><ol class="legend"><li>A pergunta do servidor (aqui, a senha), com o texto dele.</li><li>Envia a resposta ao servidor.</li></ol></div>
+<h3 id="16-3-o-codigo-de-verificacao">16.3 O código de verificação</h3><p>Em seguida o servidor pede o <strong>código</strong>, geralmente com uma instrução (aqui, “abra o aplicativo autenticador”). Digite o código atual e envie. Se o código estiver errado, a conexão falha com <strong>autenticação recusada</strong> e <strong>Tentar de novo</strong> faz o servidor perguntar outra vez.</p>
+
+<div class="shot"><figure><img src="img/16-codigo.png" alt="O código de verificação" loading="lazy"></figure><ol class="legend"><li>Código de uso único (visível ao digitar).</li><li>Instrução enviada pelo próprio servidor.</li></ol></div>
+<h3 id="16-4-com-a-senha-guardada-so-o-codigo">16.4 Com a senha guardada, só o código</h3><p>A conexão <strong>vpn-2fa</strong> tem a senha no cofre: o aplicativo a enviou sozinho e perguntou <strong>apenas o código</strong>. O botão <strong>Testar</strong> também funciona com 2FA: confere que você consegue autenticar, <strong>sem abrir terminal nem executar comandos</strong>.</p>
+
+<div class="shot"><figure><img src="img/16-so-codigo.png" alt="Com a senha guardada, só o código" loading="lazy"></figure><ol class="legend"><li>Resultado do teste, depois de informar só o código.</li></ol></div>
+<div class="note atencao"><strong>Atenção:</strong> A senha guardada é enviada <strong>uma única vez</strong>. Se o servidor voltar a pedi-la (porque estava errada), a pergunta aparece para você, em vez de repetir a mesma senha.</div>
+<div class="note dica"><strong>Dica:</strong> Só <strong>pedidos de senha</strong> são respondidos sozinhos. Códigos, tokens e trocas de senha <strong>sempre</strong> são perguntados a você.</div>
 </section></div></body></html>

@@ -1,0 +1,59 @@
+{
+  "id": "autenticacao-interativa",
+  "number": 16,
+  "title": "Servidores com código de verificação (2FA)",
+  "intro": "Alguns servidores não aceitam só a senha: depois dela pedem um **código de verificação** (aplicativo autenticador, token, SMS). É a autenticação **interativa** (*keyboard-interactive*, usada por PAM, Duo, Google Authenticator e outros). O aplicativo mostra as perguntas do servidor e envia as suas respostas.",
+  "steps": [
+    {
+      "title": "Escolhendo a autenticação interativa",
+      "text": "No diálogo da conexão, escolha **Interativa** em **Autenticação**. A senha é **opcional**: se você a guardar, o aplicativo a usa sozinho quando o servidor pedir a senha, e só pergunta o que sobrar (o código). Sem senha guardada, ele pergunta tudo a cada conexão.",
+      "notes": [
+        {
+          "kind": "dica",
+          "text": "Também dá para definir **Interativa** como padrão de uma **pasta** (campo **Autenticação** em **Padrões da pasta**) e deixar as conexões herdarem."
+        }
+      ],
+      "legend": [
+        "Forma de autenticação: **Interativa**.",
+        "**Senha opcional**, guardada no cofre."
+      ],
+      "image": "img/16-escolher.png"
+    },
+    {
+      "title": "O servidor pergunta",
+      "text": "Ao abrir a conexão, uma janela mostra **o que o servidor pediu**: de qual servidor vem a pergunta, para qual usuário, e os campos. Campos de **senha** ficam ocultos; **códigos** de uso único aparecem enquanto você digita. Clique em **Enviar** (ou aperte **Enter**). **Cancelar** (ou **Esc**) interrompe a conexão.",
+      "legend": [
+        "A pergunta do servidor (aqui, a senha), com o texto dele.",
+        "Envia a resposta ao servidor."
+      ],
+      "image": "img/16-senha.png"
+    },
+    {
+      "title": "O código de verificação",
+      "text": "Em seguida o servidor pede o **código**, geralmente com uma instrução (aqui, “abra o aplicativo autenticador”). Digite o código atual e envie. Se o código estiver errado, a conexão falha com **autenticação recusada** e **Tentar de novo** faz o servidor perguntar outra vez.",
+      "legend": [
+        "Código de uso único (visível ao digitar).",
+        "Instrução enviada pelo próprio servidor."
+      ],
+      "image": "img/16-codigo.png"
+    },
+    {
+      "title": "Com a senha guardada, só o código",
+      "text": "A conexão **vpn-2fa** tem a senha no cofre: o aplicativo a enviou sozinho e perguntou **apenas o código**. O botão **Testar** também funciona com 2FA: confere que você consegue autenticar, **sem abrir terminal nem executar comandos**.",
+      "notes": [
+        {
+          "kind": "atencao",
+          "text": "A senha guardada é enviada **uma única vez**. Se o servidor voltar a pedi-la (porque estava errada), a pergunta aparece para você, em vez de repetir a mesma senha."
+        },
+        {
+          "kind": "dica",
+          "text": "Só **pedidos de senha** são respondidos sozinhos. Códigos, tokens e trocas de senha **sempre** são perguntados a você."
+        }
+      ],
+      "legend": [
+        "Resultado do teste, depois de informar só o código."
+      ],
+      "image": "img/16-so-codigo.png"
+    }
+  ]
+}
