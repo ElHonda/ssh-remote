@@ -348,15 +348,17 @@ async fn authenticate_interactive(
     ))
 }
 
-#[cfg(unix)]
-async fn authenticate_with_agent(
+/// Tenta cada identidade do agente até uma ser aceita. Serve a qualquer transporte de agente
+/// (socket Unix, named pipe do Windows, Pageant).
+async fn authenticate_with_identities<S>(
     session: &mut client::Handle<Client>,
     user: &str,
-) -> Result<bool, SshError> {
-    use russh::keys::agent::{client::AgentClient, AgentIdentity};
-    let mut agent = AgentClient::connect_env()
-        .await
-        .map_err(|e| other(format!("agente SSH indisponível: {e}")))?;
+    agent: &mut russh::keys::agent::client::AgentClient<S>,
+) -> Result<bool, SshError>
+where
+    S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin + Send + 'static,
+{
+    use russh::keys::agent::AgentIdentity;
     let ids = agent.request_identities().await.map_err(other)?;
     if ids.is_empty() {
         return Err(other("o agente SSH não tem chaves carregadas"));
@@ -371,7 +373,7 @@ async fn authenticate_with_agent(
             .map_err(other)?
             .flatten();
         let res = session
-            .authenticate_publickey_with(user, key, hash, &mut agent)
+            .authenticate_publickey_with(user, key, hash, agent)
             .await
             .map_err(other)?;
         if res.success() {
@@ -381,7 +383,58 @@ async fn authenticate_with_agent(
     Ok(false)
 }
 
-#[cfg(not(unix))]
+#[cfg(unix)]
+async fn authenticate_with_agent(
+    session: &mut client::Handle<Client>,
+    user: &str,
+) -> Result<bool, SshError> {
+    use russh::keys::agent::client::AgentClient;
+    let mut agent = AgentClient::connect_env()
+        .await
+        .map_err(|e| other(format!("agente SSH indisponível: {e}")))?;
+    authenticate_with_identities(session, user, &mut agent).await
+}
+
+/// Pipe do serviço "OpenSSH Authentication Agent" do Windows.
+#[cfg_attr(not(windows), allow(dead_code))]
+const WINDOWS_OPENSSH_PIPE: &str = r"\\.\pipe\openssh-ssh-agent";
+
+/// Qual pipe usar no Windows: o de `SSH_AUTH_SOCK`, se ele apontar para um pipe, senão o padrão.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn windows_agent_pipe(ssh_auth_sock: Option<&str>) -> String {
+    match ssh_auth_sock {
+        Some(p) if p.starts_with(r"\\.\pipe\") => p.to_string(),
+        _ => WINDOWS_OPENSSH_PIPE.to_string(),
+    }
+}
+
+/// No Windows há dois agentes comuns: o serviço OpenSSH (named pipe) e o Pageant (do PuTTY).
+/// Tenta o pipe primeiro e, se não houver, o Pageant.
+#[cfg(windows)]
+async fn authenticate_with_agent(
+    session: &mut client::Handle<Client>,
+    user: &str,
+) -> Result<bool, SshError> {
+    use russh::keys::agent::client::AgentClient;
+    const WAIT: Duration = Duration::from_secs(5);
+    let pipe = windows_agent_pipe(std::env::var("SSH_AUTH_SOCK").ok().as_deref());
+    let pipe_error = match tokio::time::timeout(WAIT, AgentClient::connect_named_pipe(&pipe)).await
+    {
+        Ok(Ok(mut agent)) => return authenticate_with_identities(session, user, &mut agent).await,
+        Ok(Err(e)) => e.to_string(),
+        Err(_) => "tempo esgotado".to_string(),
+    };
+    match tokio::time::timeout(WAIT, AgentClient::connect_pageant()).await {
+        Ok(Ok(mut agent)) => authenticate_with_identities(session, user, &mut agent).await,
+        Ok(Err(e)) => Err(other(format!(
+            "agente SSH indisponível (OpenSSH: {pipe_error}; Pageant: {e}). \
+             Inicie o serviço \u{201c}OpenSSH Authentication Agent\u{201d} ou o Pageant e carregue a chave."
+        ))),
+        Err(_) => Err(other("agente SSH indisponível: o Pageant não respondeu")),
+    }
+}
+
+#[cfg(not(any(unix, windows)))]
 async fn authenticate_with_agent(
     _session: &mut client::Handle<Client>,
     _user: &str,
@@ -597,5 +650,25 @@ mod interactive_tests {
         );
         // Rodada vazia (só banner).
         assert_eq!(auto_answers(&[], pw, false), None);
+    }
+}
+
+#[cfg(test)]
+mod agent_path_tests {
+    use super::*;
+
+    #[test]
+    fn windows_agent_pipe_follows_ssh_auth_sock_only_when_it_is_a_pipe() {
+        assert_eq!(windows_agent_pipe(None), WINDOWS_OPENSSH_PIPE);
+        assert_eq!(windows_agent_pipe(Some("")), WINDOWS_OPENSSH_PIPE);
+        // Um socket Unix (WSL, Git Bash) não serve ao Windows nativo.
+        assert_eq!(
+            windows_agent_pipe(Some("/tmp/ssh-XXXX/agent.1")),
+            WINDOWS_OPENSSH_PIPE
+        );
+        assert_eq!(
+            windows_agent_pipe(Some(r"\\.\pipe\meu-agente")),
+            r"\\.\pipe\meu-agente"
+        );
     }
 }
