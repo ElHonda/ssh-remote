@@ -167,6 +167,11 @@ code,kbd{font:.9em ui-monospace,Menlo,Consolas,monospace;background:#f3f4f6;bord
 <div class="shot"><figure><img src="img/06-menu-terminal.png" alt="Menu do terminal: copiar e colar" loading="lazy"></figure><ol class="legend"><li><strong>Copiar</strong> a seleção (dê dois cliques numa palavra para selecioná-la).</li><li><strong>Colar</strong> o que está na área de transferência.</li></ol></div>
 <div class="note dica"><strong>Dica:</strong> Prefere <strong>selecionar para copiar</strong> e <strong>botão direito para colar</strong> (como no mRemoteNG/PuTTY ou no Windows Terminal)? Mude em <strong>Preferências &gt; Terminal &gt; Mouse no terminal</strong>; <strong>Shift + botão direito</strong> sempre abre este menu.</div>
 <div class="note dica"><strong>Dica:</strong> Fora de campos de texto e do terminal, o clique direito <strong>não abre nada</strong> onde o aplicativo não tem uma ação a oferecer: não aparece o menu do navegador (Voltar, Atualizar, Imprimir…).</div>
+<h3 id="6-12-janela-separada-experimental">6.12 Janela separada (experimental)</h3><p>Para levar uma sessão <strong>para fora da janela principal</strong> (por exemplo, para <strong>outro monitor</strong>), clique em <strong>Abrir em janela separada</strong> (o ícone de seta para fora, no canto do painel). O grupo de abas vira uma <strong>janela do sistema</strong>, com as mesmas abas, o mesmo terminal e os mesmos botões. As sessões <strong>continuam conectadas</strong>: elas não são reabertas. Para trazer de volta, clique em <strong>Devolver à janela principal</strong> ou simplesmente <strong>feche a janela</strong>.</p>
+
+<div class="shot"><figure><img src="img/06-janela-separada.png" alt="Janela separada (experimental)" loading="lazy"></figure><ol class="legend"><li><strong>Devolver à janela principal</strong> (fechar a janela faz o mesmo).</li><li>A aba e a sessão vieram junto, ainda conectadas.</li></ol></div>
+<div class="note atencao"><strong>Atenção:</strong> É um recurso <strong>experimental</strong>. As janelas separadas <strong>não são reabertas</strong> ao reiniciar o aplicativo (as sessões voltam, como sempre, pela opção <em>Reabrir</em>, na janela principal), e <strong>caixas de diálogo</strong> (confirmações, preferências…) abrem na janela principal.</div>
+<div class="note dica"><strong>Dica:</strong> Quer só destacar um painel <strong>dentro</strong> da janela? Use <strong>Destacar como painel flutuante</strong>: ele fica por cima da tela, mas <strong>não sai</strong> da janela principal.</div>
 </section>
 <section><h2 id="7-quedas-e-reconexao">7. Quedas e reconexão</h2><p>Redes falham e servidores reiniciam. Quando uma sessão cai, o aplicativo avisa o motivo e oferece reconectar, <strong>sem perder o histórico</strong> da tela. Para conexões importantes, ele pode reconectar sozinho.</p>
 
@@ -326,7 +331,9 @@ code,kbd{font:.9em ui-monospace,Menlo,Consolas,monospace;background:#f3f4f6;bord
 
 <h3 id="13-12-como-guardo-comandos-que-uso-sempre">13.12 Como guardo comandos que uso sempre?</h3><p>Crie <strong>snippets</strong> (<strong>Ctrl+Shift+P</strong>): comandos salvos que você envia à sessão ativa com dois toques, executando ou só colando no prompt. Veja o capítulo <em>Snippets: comandos salvos</em>.</p>
 
-<h3 id="13-13-atalhos-e-gestos-uteis">13.13 Atalhos e gestos úteis</h3><table>
+<h3 id="13-13-posso-levar-uma-sessao-para-outro-monitor">13.13 Posso levar uma sessão para outro monitor?</h3><p>Sim (recurso experimental): <strong>Abrir em janela separada</strong>, no canto do painel, transforma o grupo de abas numa janela do sistema que você move para onde quiser. As sessões continuam conectadas e fechar a janela as traz de volta. Veja o capítulo <em>Sessões, abas e painéis</em>.</p>
+
+<h3 id="13-14-atalhos-e-gestos-uteis">13.14 Atalhos e gestos úteis</h3><table>
 <thead>
 <tr>
 <th>Quero…</th>
@@ -399,7 +406,7 @@ code,kbd{font:.9em ui-monospace,Menlo,Consolas,monospace;background:#f3f4f6;bord
 </tr>
 </tbody></table>
 
-<h3 id="13-14-atalhos-de-teclado">13.14 Atalhos de teclado</h3><p>Os atalhos do aplicativo usam <strong>Ctrl+Shift+…</strong> para <strong>não tomar</strong> as teclas que os programas de terminal usam (Ctrl+C, Ctrl+D, Ctrl+W, Ctrl+F…).</p>
+<h3 id="13-15-atalhos-de-teclado">13.15 Atalhos de teclado</h3><p>Os atalhos do aplicativo usam <strong>Ctrl+Shift+…</strong> para <strong>não tomar</strong> as teclas que os programas de terminal usam (Ctrl+C, Ctrl+D, Ctrl+W, Ctrl+F…).</p>
 <table>
 <thead>
 <tr>
@@ -462,7 +469,7 @@ code,kbd{font:.9em ui-monospace,Menlo,Consolas,monospace;background:#f3f4f6;bord
 </tbody></table>
 <p>Com uma caixa de diálogo aberta, os atalhos ficam desativados.</p>
 
-<h3 id="13-15-o-que-este-aplicativo-ainda-nao-faz">13.15 O que este aplicativo ainda não faz</h3><p>Hoje ele <strong>não</strong> faz transferência de arquivos (SFTP) nem redirecionamento de portas. Também não abre RDP ou VNC: é só SSH.</p>
+<h3 id="13-16-o-que-este-aplicativo-ainda-nao-faz">13.16 O que este aplicativo ainda não faz</h3><p>Hoje ele <strong>não</strong> faz transferência de arquivos (SFTP) nem redirecionamento de portas. Também não abre RDP ou VNC: é só SSH.</p>
 
 </section>
 <section><h2 id="14-ajuda-e-manual-dentro-do-aplicativo">14. Ajuda e manual dentro do aplicativo</h2><p>Este manual também está <strong>dentro do aplicativo</strong>, sempre à mão e <strong>sem precisar de internet</strong>. Ele acompanha a versão que você está usando: o que você lê aqui é o que o aplicativo faz.</p>

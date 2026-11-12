@@ -193,6 +193,32 @@ const chapter: Chapter = {
       notes: [{ kind: "dica", text: "Prefere **selecionar para copiar** e **botão direito para colar** (como no mRemoteNG/PuTTY ou no Windows Terminal)? Mude em **Preferências > Terminal > Mouse no terminal**; **Shift + botão direito** sempre abre este menu." }, { kind: "dica", text: "Fora de campos de texto e do terminal, o clique direito **não abre nada** onde o aplicativo não tem uma ação a oferecer: não aparece o menu do navegador (Voltar, Atualizar, Imprimir…)." }],
     });
     await page5.keyboard.press("Escape");
+
+    // Janela separada (experimental).
+    const page6 = await m.open(labSeed());
+    await ready(page6);
+    await openSession(page6, "web-01");
+    const [popup] = await Promise.all([
+      page6.waitForEvent("popup"),
+      page6.getByRole("button", { name: "Abrir em janela separada" }).click(),
+    ]);
+    await popup.waitForLoadState();
+    await expect(popup.locator(".dv-tab", { hasText: "web-01" })).toBeVisible();
+    await expect(popup.locator(".xterm-rows")).toContainText(":~$");
+    await m.step(popup, {
+      title: "Janela separada (experimental)",
+      text: `Para levar uma sessão **para fora da janela principal** (por exemplo, para **outro monitor**), clique em **Abrir em janela separada** (o ícone de seta para fora, no canto do painel). O grupo de abas vira uma **janela do sistema**, com as mesmas abas, o mesmo terminal e os mesmos botões. As sessões **continuam conectadas**: elas não são reabertas. Para trazer de volta, clique em **Devolver à janela principal** ou simplesmente **feche a janela**.`,
+      shot: "janela-separada",
+      callouts: [
+        { target: popup.getByRole("button", { name: "Devolver à janela principal" }), at: "bl", label: "**Devolver à janela principal** (fechar a janela faz o mesmo)." },
+        { target: popup.locator(".dv-tab", { hasText: "web-01" }).first(), at: "bl", label: "A aba e a sessão vieram junto, ainda conectadas." },
+      ],
+      notes: [
+        { kind: "atencao", text: "É um recurso **experimental**. As janelas separadas **não são reabertas** ao reiniciar o aplicativo (as sessões voltam, como sempre, pela opção *Reabrir*, na janela principal), e **caixas de diálogo** (confirmações, preferências…) abrem na janela principal." },
+        { kind: "dica", text: "Quer só destacar um painel **dentro** da janela? Use **Destacar como painel flutuante**: ele fica por cima da tela, mas **não sai** da janela principal." },
+      ],
+    });
+    await popup.close({ runBeforeUnload: true });
   },
 };
 export default chapter;

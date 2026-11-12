@@ -145,6 +145,25 @@
         "**Colar** o que está na área de transferência."
       ],
       "image": "img/06-menu-terminal.png"
+    },
+    {
+      "title": "Janela separada (experimental)",
+      "text": "Para levar uma sessão **para fora da janela principal** (por exemplo, para **outro monitor**), clique em **Abrir em janela separada** (o ícone de seta para fora, no canto do painel). O grupo de abas vira uma **janela do sistema**, com as mesmas abas, o mesmo terminal e os mesmos botões. As sessões **continuam conectadas**: elas não são reabertas. Para trazer de volta, clique em **Devolver à janela principal** ou simplesmente **feche a janela**.",
+      "notes": [
+        {
+          "kind": "atencao",
+          "text": "É um recurso **experimental**. As janelas separadas **não são reabertas** ao reiniciar o aplicativo (as sessões voltam, como sempre, pela opção *Reabrir*, na janela principal), e **caixas de diálogo** (confirmações, preferências…) abrem na janela principal."
+        },
+        {
+          "kind": "dica",
+          "text": "Quer só destacar um painel **dentro** da janela? Use **Destacar como painel flutuante**: ele fica por cima da tela, mas **não sai** da janela principal."
+        }
+      ],
+      "legend": [
+        "**Devolver à janela principal** (fechar a janela faz o mesmo).",
+        "A aba e a sessão vieram junto, ainda conectadas."
+      ],
+      "image": "img/06-janela-separada.png"
     }
   ]
 }
