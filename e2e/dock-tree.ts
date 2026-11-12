@@ -1367,6 +1367,69 @@ try {
     await page.keyboard.press("Escape");
   });
 
+  // ---- mouse por conexão (U16) ----
+  const puttyConn = (o: Record<string, unknown> = {}) => ({
+    kind: "connection", id: "db-putty", name: "db-putty", host: "10.20.0.77", port: 22, user: "admin", protocol: "ssh2", description: "", panel: "",
+    secret_ref: null, key_path: null, use_agent: false, interactive: false, jump_host: null, auto_reconnect: false, inherit: { ...NO_INHERIT }, terminal_mouse: "putty", ...o,
+  });
+  const choose = async (page: Page, label: string) => {
+    await rightClick(page, true); // Shift abre o menu em qualquer modo
+    await page.getByRole("radio", { name: label, exact: true }).click();
+    await expect(page.getByRole("menu")).toHaveCount(0);
+  };
+
+  await scenario("mouse por conexão: a conexão com modo próprio ignora o global (menu) e a outra segue o global", async (page) => {
+    await openSession(page, "db-putty");
+    await page.locator(".xterm-rows").last().dblclick({ position: { x: 8, y: 6 } });
+    await expect.poll(() => clip(page)).toBe("Welcome"); // modo PuTTY próprio: selecionar copia
+    await rightClick(page);
+    await expect(page.getByRole("menu")).toHaveCount(0);
+    await openSession(page, "web-01");
+    await rightClick(page); // o global é Menu
+    await expect(page.getByRole("menu")).toBeVisible();
+    await page.keyboard.press("Escape");
+  }, { roots: [puttyConn()] });
+
+  await scenario("mouse por conexão: mudar o global não afeta quem tem modo próprio", async (page) => {
+    await openSession(page, "db-putty");
+    await setMouse(page, "Windows Terminal");
+    await rightClick(page);
+    await expect(page.getByRole("menu")).toHaveCount(0); // continua PuTTY: botão direito cola, sem menu
+    await setClip(page, "x");
+    await selectFirstWord(page);
+    await expect.poll(() => clip(page)).toBe("Welcome"); // PuTTY copia ao selecionar; Windows Terminal não copiaria
+  }, { roots: [puttyConn()] });
+
+  await scenario("mouse por conexão: o menu do terminal mostra o modo da conexão e troca na hora, com persistência", async (page) => {
+    await openSession(page, "web-01");
+    await rightClick(page, true);
+    await expect(page.getByRole("radio", { name: "Global", exact: true })).toHaveAttribute("aria-checked", "true");
+    await page.keyboard.press("Escape");
+    await choose(page, "PuTTY");
+    await expect.poll(async () => find((await disk(page)).roots, (n) => n.id === "web-01")).toMatchObject({ terminal_mouse: "putty" });
+    await rightClick(page); // vale na hora, na sessão já aberta
+    await expect(page.getByRole("menu")).toHaveCount(0);
+    await rightClick(page, true);
+    await expect(page.getByRole("radio", { name: "PuTTY", exact: true })).toHaveAttribute("aria-checked", "true");
+    await page.keyboard.press("Escape");
+    await choose(page, "Global"); // volta a seguir o global (Menu)
+    await expect.poll(async () => (find((await disk(page)).roots, (n) => n.id === "web-01") as { terminal_mouse?: string | null }).terminal_mouse ?? null).toBeNull();
+    await rightClick(page);
+    await expect(page.getByRole("menu")).toBeVisible();
+    await page.keyboard.press("Escape");
+  });
+
+  await scenario("mouse por conexão: o diálogo da conexão tem o campo e grava", async (page) => {
+    await treeRow(page, "web-01").hover();
+    await treeRow(page, "web-01").getByTitle("Editar").click();
+    const dlg = page.locator(".modal").first();
+    const sel = dlg.getByLabel("Mouse no terminal desta conexão");
+    await expect(sel).toHaveValue("");
+    await sel.selectOption("windows");
+    await dlg.getByRole("button", { name: "Salvar" }).click();
+    await expect.poll(async () => find((await disk(page)).roots, (n) => n.id === "web-01")).toMatchObject({ terminal_mouse: "windows" });
+  });
+
   // ---- janela separada (pop-out, experimental) ----
   async function popOut(page: Page) {
     const [popup] = await Promise.all([page.waitForEvent("popup"), page.getByRole("button", { name: "Abrir em janela separada" }).first().click()]);
