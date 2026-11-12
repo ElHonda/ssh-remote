@@ -474,6 +474,21 @@ Clique com o **botão direito** no terminal para abrir o menu: **Copiar** (ativo
 
 > **Dica:** Fora de campos de texto e do terminal, o clique direito **não abre nada** onde o aplicativo não tem uma ação a oferecer: não aparece o menu do navegador (Voltar, Atualizar, Imprimir…).
 
+### 6.12 Janela separada (experimental)
+
+Para levar uma sessão **para fora da janela principal** (por exemplo, para **outro monitor**), clique em **Abrir em janela separada** (o ícone de seta para fora, no canto do painel). O grupo de abas vira uma **janela do sistema**, com as mesmas abas, o mesmo terminal e os mesmos botões. As sessões **continuam conectadas**: elas não são reabertas. Para trazer de volta, clique em **Devolver à janela principal** ou simplesmente **feche a janela**.
+
+![Janela separada (experimental)](img/06-janela-separada.png)
+
+**Na imagem:**
+
+1. **Devolver à janela principal** (fechar a janela faz o mesmo).
+2. A aba e a sessão vieram junto, ainda conectadas.
+
+> **Atenção:** É um recurso **experimental**. As janelas separadas **não são reabertas** ao reiniciar o aplicativo (as sessões voltam, como sempre, pela opção *Reabrir*, na janela principal), e **caixas de diálogo** (confirmações, preferências…) abrem na janela principal.
+
+> **Dica:** Quer só destacar um painel **dentro** da janela? Use **Destacar como painel flutuante**: ele fica por cima da tela, mas **não sai** da janela principal.
+
 ## 7. Quedas e reconexão
 
 Redes falham e servidores reiniciam. Quando uma sessão cai, o aplicativo avisa o motivo e oferece reconectar, **sem perder o histórico** da tela. Para conexões importantes, ele pode reconectar sozinho.
@@ -816,7 +831,11 @@ Use a **transmissão de digitação** (**Ctrl+Shift+B**): marque as sessões e o
 
 Crie **snippets** (**Ctrl+Shift+P**): comandos salvos que você envia à sessão ativa com dois toques, executando ou só colando no prompt. Veja o capítulo *Snippets: comandos salvos*.
 
-### 13.13 Atalhos e gestos úteis
+### 13.13 Posso levar uma sessão para outro monitor?
+
+Sim (recurso experimental): **Abrir em janela separada**, no canto do painel, transforma o grupo de abas numa janela do sistema que você move para onde quiser. As sessões continuam conectadas e fechar a janela as traz de volta. Veja o capítulo *Sessões, abas e painéis*.
+
+### 13.14 Atalhos e gestos úteis
 
 | Quero… | Faça |
 |---|---|
@@ -837,7 +856,7 @@ Crie **snippets** (**Ctrl+Shift+P**): comandos salvos que você envia à sessão
 | Mover conexões entre pastas | **Arraste** e solte na pasta |
 | Ver o que vale numa conexão que herda | **Editar** na conexão |
 
-### 13.14 Atalhos de teclado
+### 13.15 Atalhos de teclado
 
 Os atalhos do aplicativo usam **Ctrl+Shift+…** para **não tomar** as teclas que os programas de terminal usam (Ctrl+C, Ctrl+D, Ctrl+W, Ctrl+F…).
 
@@ -859,7 +878,7 @@ Os atalhos do aplicativo usam **Ctrl+Shift+…** para **não tomar** as teclas q
 
 Com uma caixa de diálogo aberta, os atalhos ficam desativados.
 
-### 13.15 O que este aplicativo ainda não faz
+### 13.16 O que este aplicativo ainda não faz
 
 Hoje ele **não** faz transferência de arquivos (SFTP) nem redirecionamento de portas. Também não abre RDP ou VNC: é só SSH.
 
