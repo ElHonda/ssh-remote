@@ -137,15 +137,18 @@ function FolderForm({ target, onSave, onCancel, connections }: Props & { target:
             <label className="check"><input type="checkbox" checked={f.authOn} onChange={(e) => set("authOn", e.target.checked)} /> Autenticação</label>
             <div className="stack">
               <div className={"seg" + (f.authOn ? "" : " off")}>
-                {(["password", "key", "agent"] as AuthMethod[]).map((m) => (
+                {(["password", "key", "agent", "interactive"] as AuthMethod[]).map((m) => (
                   <button key={m} type="button" disabled={!f.authOn} className={f.authMethod === m ? "on" : ""} onClick={() => set("authMethod", m)}>
-                    {m === "password" ? "Senha" : m === "key" ? "Chave" : "Agente"}
+                    {m === "password" ? "Senha" : m === "key" ? "Chave" : m === "agent" ? "Agente" : "Interativa"}
                   </button>
                 ))}
               </div>
-              {f.authOn && f.authMethod === "password" && (
+              {f.authOn && (f.authMethod === "password" || f.authMethod === "interactive") && (
                 <input type="password" value={f.password} onChange={(e) => set("password", e.target.value)}
-                  placeholder={target.hasSecret ? "•••••• (em branco mantém a atual)" : "Senha da pasta"} />
+                  placeholder={target.hasSecret ? "•••••• (em branco mantém a atual)" : f.authMethod === "interactive" ? "Senha da pasta (opcional)" : "Senha da pasta"} />
+              )}
+              {f.authOn && f.authMethod === "interactive" && (
+                <p className="hint">O servidor pergunta (senha, código do 2FA…). A senha guardada, se houver, responde sozinha ao pedido de senha.</p>
               )}
               {f.authOn && f.authMethod === "key" && (
                 <div className="grid2 keyrow">
@@ -190,7 +193,7 @@ function ConnectionForm({ target, onSave, onCancel, connections }: Props & { tar
   const [c, setC] = useState<Connection>(target.value);
   const [parentId, setParentId] = useState(target.parentId);
   const [connectAfter, setConnectAfter] = useState(target.connectAfter ?? false);
-  const [method, setMethod] = useState<AuthMethod>(target.value.use_agent ? "agent" : target.value.key_path ? "key" : "password");
+  const [method, setMethod] = useState<AuthMethod>(target.value.use_agent ? "agent" : target.value.interactive ? "interactive" : target.value.key_path ? "key" : "password");
   const useKey = method === "key";
   const [password, setPassword] = useState("");
   const [clearPassword, setClearPassword] = useState(false);
@@ -211,14 +214,14 @@ function ConnectionForm({ target, onSave, onCancel, connections }: Props & { tar
     e.preventDefault();
     const next: Connection = {
       ...c, name: c.name.trim(), host: c.host.trim(), user: c.user.trim(), inherit: inh,
-      key_path: useKey ? c.key_path || null : null, use_agent: method === "agent", jump_host: c.jump_host || null,
+      key_path: useKey ? c.key_path || null : null, use_agent: method === "agent", interactive: method === "interactive", jump_host: c.jump_host || null,
     };
     if (!inh.auth && useKey && !next.key_path) return setError("Escolha o arquivo da chave privada");
     const err = validateConnection(next, inh.user && !!viewField(view, "user"));
     if (err) return setError(err);
     let pw: string | undefined;
     if (!inh.auth) {
-      if (method !== "password" || clearPassword) pw = "";
+      if ((method !== "password" && method !== "interactive") || clearPassword) pw = "";
       else if (password) pw = password;
     }
     // pw undefined = senha atual mantida; "" = removida; texto = nova senha no cofre.
@@ -269,6 +272,7 @@ function ConnectionForm({ target, onSave, onCancel, connections }: Props & { tar
               <button type="button" className={method === "password" ? "on" : ""} onClick={() => setMethod("password")}>Senha</button>
               <button type="button" className={method === "key" ? "on" : ""} onClick={() => setMethod("key")}>Chave privada</button>
               <button type="button" className={method === "agent" ? "on" : ""} onClick={() => setMethod("agent")}>Agente SSH</button>
+              <button type="button" className={method === "interactive" ? "on" : ""} onClick={() => setMethod("interactive")}>Interativa</button>
             </div>
             {method === "agent" ? (
               <p className="hint">Usa as chaves carregadas no agente (SSH_AUTH_SOCK). Disponível em Linux/macOS.</p>
@@ -282,14 +286,18 @@ function ConnectionForm({ target, onSave, onCancel, connections }: Props & { tar
               </div>
             ) : (
               <>
-                <label>Senha
+                <label>{method === "interactive" ? "Senha (opcional)" : "Senha"}
                   <input type="password" value={password} disabled={clearPassword} onChange={(e) => setPassword(e.target.value)}
                     placeholder={target.hasSecret ? "•••••• (em branco mantém a atual)" : ""} />
                 </label>
                 {target.hasSecret && (
                   <label className="check"><input type="checkbox" checked={clearPassword} onChange={(e) => setClearPassword(e.target.checked)} /> Remover senha salva</label>
                 )}
-                <p className="hint">Guardada no cofre criptografado.</p>
+                <p className="hint">
+                  {method === "interactive"
+                    ? "O servidor pergunta (senha, código do 2FA…). A senha guardada, se houver, responde sozinha ao pedido de senha; o resto é perguntado a cada conexão."
+                    : "Guardada no cofre criptografado."}
+                </p>
               </>
             )}
           </>

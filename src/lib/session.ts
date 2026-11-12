@@ -1,4 +1,4 @@
-import type { CmdError } from "../types";
+import type { CmdError, PromptRequest } from "../types";
 
 /** Por que a sessão terminou (espelha `CloseInfo` do backend). */
 export type CloseInfo =
@@ -20,6 +20,7 @@ export interface SessionApi {
   open(
     connId: string, sessionId: string, cols: number, rows: number, passphrase: string | undefined,
     onOutput: (data: Uint8Array) => void, onClose: (info: CloseInfo) => void,
+    askPrompt: (request: PromptRequest) => Promise<string[] | null>,
   ): Promise<void>;
   write(sessionId: string, data: Uint8Array): void;
   resize(sessionId: string, cols: number, rows: number): void;
@@ -33,6 +34,8 @@ export interface SessionUi {
   size(): { cols: number; rows: number };
   confirmTrust(host: string, port: number, fingerprint: string): Promise<boolean>;
   askPassphrase(path: string): Promise<string | null>;
+  /** Pergunta do servidor na autenticação interativa (senha, código do 2FA…). `null` = cancelou. */
+  askPrompt(request: PromptRequest): Promise<string[] | null>;
   onState(state: SessionState): void;
 }
 
@@ -195,6 +198,7 @@ export class SessionController {
             if (opened) this.handleClose(gen, info);
             else earlyClose = info; // o fim chegou antes da resposta do `open`
           },
+          (request) => this.ui.askPrompt(request),
         );
         opened = true;
         if (!this.isCurrent(gen)) {
@@ -244,6 +248,9 @@ export class SessionController {
         return this.fail("cofre bloqueado: desbloqueie-o e reconecte", true);
       case "auth_failed":
         return this.fail("autenticação recusada", true);
+      case "auth_cancelled":
+        // Quem cancelou a pergunta do servidor não quer ser perguntado de novo sozinho: sem reconexão automática.
+        return this.fail("autenticação cancelada", true);
       case "message":
         // Falha transitória (rede, recusada, timeout): vale tentar de novo se o usuário pediu.
         return this.retryOrFail(gen, e.message);

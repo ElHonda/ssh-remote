@@ -6,6 +6,7 @@ import {
 import "dockview/dist/styles/dockview.css";
 import { open as openFile } from "@tauri-apps/plugin-dialog";
 import { useConfirm } from "./lib/confirm-context";
+import { useAskPrompt } from "./lib/prompt-context";
 import { api, asCmdError } from "./lib/api";
 import { addNode, cloneNode, connectionsIn, defaultParent, deleteNode, foldersIn, insertAfter, listFolders, moveNode, parentOf, updateNode } from "./lib/tree";
 import { looksLikeQuickConnect, parseQuickConnect } from "./lib/quick";
@@ -113,6 +114,7 @@ export default function App() {
   }), []);
   const dock = useRef<DockviewApi | null>(null);
   const confirm = useConfirm();
+  const askPrompt = useAskPrompt();
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
@@ -334,7 +336,7 @@ export default function App() {
     // Repete após o usuário confiar num host ou informar a passphrase.
     for (let attempt = 0; attempt < 6; attempt++) {
       try {
-        await api.testConnection(n.id, passphrase);
+        await api.testConnection(n.id, passphrase, (req) => askPrompt(req));
         setStatus(`${n.name}: autenticação OK`, "ok");
         return;
       } catch (raw) {
@@ -363,13 +365,16 @@ export default function App() {
         } else if (e.kind === "auth_failed") {
           setStatus(`${n.name}: autenticação recusada`, "error");
           return;
+        } else if (e.kind === "auth_cancelled") {
+          setStatus(`${n.name}: autenticação cancelada`, "error");
+          return;
         } else {
           setStatus(`${n.name}: ${e.message}`, "error");
           return;
         }
       }
     }
-  }, [ensureVault, confirm]);
+  }, [ensureVault, confirm, askPrompt]);
 
   const editNode = useCallback(async (n: Node) => {
     const parentId = parentOf(nodes, n.id) ?? null;

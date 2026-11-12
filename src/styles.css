@@ -380,3 +380,8 @@ button.primary.warn-solid { background: var(--warn); color: var(--on-warn); }
 .search-bar button.toggle.on { background: var(--accent-bg); color: var(--accent); }
 .search-bar .rot-up { display: grid; transform: rotate(-90deg); }
 .search-bar .rot-down { display: grid; transform: rotate(90deg); }
+
+/* Autenticação interativa */
+.ki-field { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
+.ki-field input { font-size: 14px; letter-spacing: .5px; }
+.ki-instructions { margin: 0; padding: 6px 10px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; color: var(--muted); font-size: 12px; white-space: pre-wrap; }

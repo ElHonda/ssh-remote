@@ -47,7 +47,8 @@ export function defaultsFromForm(f: DefaultsForm, folderId: string, hasSecret: b
       ? { method: "key", key_path: f.keyPath.trim() || null, secret_ref: null }
       : f.authMethod === "agent"
         ? { method: "agent", key_path: null, secret_ref: null }
-        : { method: "password", key_path: null, secret_ref: f.password !== "" || hasSecret ? folderId : null };
+        // Interativo também guarda a senha (opcional): ela responde sozinha ao pedido de senha do servidor.
+        : { method: f.authMethod === "interactive" ? "interactive" : "password", key_path: null, secret_ref: f.password !== "" || hasSecret ? folderId : null };
   }
   return {
     user: f.userOn ? f.user.trim() : null,
@@ -60,10 +61,10 @@ export function defaultsFromForm(f: DefaultsForm, folderId: string, hasSecret: b
 
 /**
  * O que fazer com a senha da pasta no cofre: undefined = manter, "" = remover, texto = nova.
- * Só vale para autenticação por senha; qualquer outra escolha (ou campo desligado) remove a senha.
+ * Vale para autenticação por senha e interativa; qualquer outra escolha (ou campo desligado) remove a senha.
  */
 export function folderPasswordAction(f: DefaultsForm): string | undefined {
-  if (!f.authOn || f.authMethod !== "password") return "";
+  if (!f.authOn || (f.authMethod !== "password" && f.authMethod !== "interactive")) return "";
   return f.password === "" ? undefined : f.password;
 }
 
@@ -76,7 +77,7 @@ export function validateDefaultsForm(f: DefaultsForm): string | null {
 }
 
 export const authSummary = (a: AuthDefaults | null | undefined): string =>
-  !a ? "—" : a.method === "agent" ? "Agente SSH" : a.method === "key" ? `Chave ${a.key_path ?? ""}`.trim() : "Senha";
+  !a ? "—" : a.method === "agent" ? "Agente SSH" : a.method === "interactive" ? "Interativa (o servidor pergunta)" : a.method === "key" ? `Chave ${a.key_path ?? ""}`.trim() : "Senha";
 
 /** Texto de origem de um valor herdado, para exibir sob o campo. */
 export function inheritedHint<T>(view: Resolved<T> | null | undefined, show: (v: T) => string): string {

@@ -17,6 +17,7 @@ import { PasswordModal } from "./PasswordModal";
 import { SessionBar } from "./SessionBar";
 import { SearchBar, type SearchState } from "./SearchBar";
 import { registerTerminal } from "../lib/terminal-registry";
+import { useAskPrompt } from "../lib/prompt-context";
 
 export interface TerminalParams {
   connId: string;
@@ -41,6 +42,9 @@ export function TerminalPane({ params, api: panel }: IDockviewPanelProps<Termina
   const confirm = useConfirm();
   const confirmRef = useRef(confirm);
   confirmRef.current = confirm;
+  const askPrompt = useAskPrompt();
+  const askPromptRef = useRef(askPrompt);
+  askPromptRef.current = askPrompt;
   const lookup = useConnectionLookup();
   const lookupRef = useRef(lookup);
   lookupRef.current = lookup;
@@ -66,6 +70,8 @@ export function TerminalPane({ params, api: panel }: IDockviewPanelProps<Termina
     fit.fit();
     termRef.current = { term, fit, search: searchAddon };
 
+    // Fechar a aba com uma pergunta do servidor aberta cancela a pergunta (e a conexão em curso).
+    const abort = new AbortController();
     const c = new SessionController(
       sessionApi,
       {
@@ -80,6 +86,7 @@ export function TerminalPane({ params, api: panel }: IDockviewPanelProps<Termina
             confirmLabel: "Confiar e continuar",
           })).ok,
         askPassphrase: (path) => new Promise<string | null>((resolve) => setPassphraseAsk({ path, resolve })),
+        askPrompt: (req) => askPromptRef.current(req, abort.signal),
         onState: setState,
       },
       // Lido a cada queda: editar a conexão passa a valer sem reabrir a aba.
@@ -95,6 +102,7 @@ export function TerminalPane({ params, api: panel }: IDockviewPanelProps<Termina
     const active = panel.onDidActiveChange(() => fit.fit());
 
     return () => {
+      abort.abort();
       ro.disconnect(); data.dispose(); resize.dispose(); active.dispose(); searchSub.dispose();
       c.dispose();
       controller.current = null;
