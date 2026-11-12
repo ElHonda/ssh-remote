@@ -25,7 +25,7 @@ th{background:#f9fafb}
 code,kbd{font:.9em ui-monospace,Menlo,Consolas,monospace;background:#f3f4f6;border:1px solid var(--line);border-radius:4px;padding:1px 5px}
 @media print{.page{padding:0}h2{break-before:page;border-top:0}figure,.note,.legend,.shot{break-inside:avoid}nav.toc{break-after:page}a{color:inherit}}
 </style></head><body><div class="page"><h1>Manual do usuário — SSH Remote</h1><p class="version">Versão 0.1.0</p>
-<nav class="toc"><strong>Sumário</strong><ol><li><a href="#1-conhecendo-a-tela">Conhecendo a tela</a></li><li><a href="#2-cofre-de-senhas">Cofre de senhas</a></li><li><a href="#3-criando-conexoes">Criando conexões</a></li><li><a href="#4-conexao-rapida">Conexão rápida</a></li><li><a href="#5-organizando-com-pastas">Organizando com pastas</a></li><li><a href="#6-sessoes-abas-e-paineis">Sessões, abas e painéis</a></li><li><a href="#7-quedas-e-reconexao">Quedas e reconexão</a></li><li><a href="#8-reabrindo-a-ultima-sessao">Reabrindo a última sessão</a></li><li><a href="#9-pastas-que-passam-valores-adiante">Pastas que passam valores adiante</a></li><li><a href="#10-servidores-atras-de-um-bastiao-jump-host">Servidores atrás de um bastião (jump host)</a></li><li><a href="#11-importando-do-mremoteng">Importando do mRemoteNG</a></li><li><a href="#12-testes-de-conexao-e-seguranca">Testes de conexão e segurança</a></li><li><a href="#13-duvidas-frequentes">Dúvidas frequentes</a></li><li><a href="#14-ajuda-e-manual-dentro-do-aplicativo">Ajuda e manual dentro do aplicativo</a></li><li><a href="#15-tema-cores-do-terminal-e-preferencias">Tema, cores do terminal e preferências</a></li><li><a href="#16-servidores-com-codigo-de-verificacao-2fa">Servidores com código de verificação (2FA)</a></li><li><a href="#17-importando-do-ssh-config">Importando do ~/.ssh/config</a></li><li><a href="#18-exportar-e-importar-as-suas-conexoes">Exportar e importar as suas conexões</a></li></ol></nav>
+<nav class="toc"><strong>Sumário</strong><ol><li><a href="#1-conhecendo-a-tela">Conhecendo a tela</a></li><li><a href="#2-cofre-de-senhas">Cofre de senhas</a></li><li><a href="#3-criando-conexoes">Criando conexões</a></li><li><a href="#4-conexao-rapida">Conexão rápida</a></li><li><a href="#5-organizando-com-pastas">Organizando com pastas</a></li><li><a href="#6-sessoes-abas-e-paineis">Sessões, abas e painéis</a></li><li><a href="#7-quedas-e-reconexao">Quedas e reconexão</a></li><li><a href="#8-reabrindo-a-ultima-sessao">Reabrindo a última sessão</a></li><li><a href="#9-pastas-que-passam-valores-adiante">Pastas que passam valores adiante</a></li><li><a href="#10-servidores-atras-de-um-bastiao-jump-host">Servidores atrás de um bastião (jump host)</a></li><li><a href="#11-importando-do-mremoteng">Importando do mRemoteNG</a></li><li><a href="#12-testes-de-conexao-e-seguranca">Testes de conexão e segurança</a></li><li><a href="#13-duvidas-frequentes">Dúvidas frequentes</a></li><li><a href="#14-ajuda-e-manual-dentro-do-aplicativo">Ajuda e manual dentro do aplicativo</a></li><li><a href="#15-tema-cores-do-terminal-e-preferencias">Tema, cores do terminal e preferências</a></li><li><a href="#16-servidores-com-codigo-de-verificacao-2fa">Servidores com código de verificação (2FA)</a></li><li><a href="#17-importando-do-ssh-config">Importando do ~/.ssh/config</a></li><li><a href="#18-exportar-e-importar-as-suas-conexoes">Exportar e importar as suas conexões</a></li><li><a href="#19-digitar-em-varias-sessoes-ao-mesmo-tempo">Digitar em várias sessões ao mesmo tempo</a></li></ol></nav>
 <section><h2 id="1-conhecendo-a-tela">1. Conhecendo a tela</h2><p>O SSH Remote reúne todas as suas conexões SSH numa árvore de pastas e abre cada uma em <strong>abas e painéis</strong> que você pode arrastar e dividir. Este capítulo mostra onde fica cada coisa.</p>
 
 <h3 id="1-1-a-janela-principal">1.1 A janela principal</h3><p>À esquerda fica a <strong>barra lateral</strong>, com as suas conexões. À direita fica a <strong>área de sessões</strong>, onde os terminais aparecem. Quando nenhuma sessão está aberta, a área mostra uma dica de como começar.</p>
@@ -321,7 +321,9 @@ code,kbd{font:.9em ui-monospace,Menlo,Consolas,monospace;background:#f3f4f6;bord
 
 <h3 id="13-10-como-faco-backup-ou-levo-as-conexoes-para-outro-computador">13.10 Como faço backup ou levo as conexões para outro computador?</h3><p>Use <strong>Exportar conexões</strong> e depois <strong>Importar</strong> no outro computador (capítulo <em>Exportar e importar as suas conexões</em>). As <strong>senhas não vão</strong> no arquivo: informe-as de novo depois de importar.</p>
 
-<h3 id="13-11-atalhos-e-gestos-uteis">13.11 Atalhos e gestos úteis</h3><table>
+<h3 id="13-11-como-rodo-o-mesmo-comando-em-varios-servidores">13.11 Como rodo o mesmo comando em vários servidores?</h3><p>Use a <strong>transmissão de digitação</strong> (<strong>Ctrl+Shift+B</strong>): marque as sessões e o que você digitar vai para todas. Veja o capítulo <em>Digitar em várias sessões ao mesmo tempo</em>.</p>
+
+<h3 id="13-12-atalhos-e-gestos-uteis">13.12 Atalhos e gestos úteis</h3><table>
 <thead>
 <tr>
 <th>Quero…</th>
@@ -394,7 +396,7 @@ code,kbd{font:.9em ui-monospace,Menlo,Consolas,monospace;background:#f3f4f6;bord
 </tr>
 </tbody></table>
 
-<h3 id="13-12-atalhos-de-teclado">13.12 Atalhos de teclado</h3><p>Os atalhos do aplicativo usam <strong>Ctrl+Shift+…</strong> para <strong>não tomar</strong> as teclas que os programas de terminal usam (Ctrl+C, Ctrl+D, Ctrl+W, Ctrl+F…).</p>
+<h3 id="13-13-atalhos-de-teclado">13.13 Atalhos de teclado</h3><p>Os atalhos do aplicativo usam <strong>Ctrl+Shift+…</strong> para <strong>não tomar</strong> as teclas que os programas de terminal usam (Ctrl+C, Ctrl+D, Ctrl+W, Ctrl+F…).</p>
 <table>
 <thead>
 <tr>
@@ -431,6 +433,10 @@ code,kbd{font:.9em ui-monospace,Menlo,Consolas,monospace;background:#f3f4f6;bord
 <td>Nova conexão</td>
 </tr>
 <tr>
+<td><strong>Ctrl+Shift+B</strong></td>
+<td>Transmitir a digitação para várias sessões</td>
+</tr>
+<tr>
 <td><strong>Ctrl+,</strong></td>
 <td>Preferências</td>
 </tr>
@@ -449,7 +455,7 @@ code,kbd{font:.9em ui-monospace,Menlo,Consolas,monospace;background:#f3f4f6;bord
 </tbody></table>
 <p>Com uma caixa de diálogo aberta, os atalhos ficam desativados.</p>
 
-<h3 id="13-13-o-que-este-aplicativo-ainda-nao-faz">13.13 O que este aplicativo ainda não faz</h3><p>Hoje ele <strong>não</strong> faz transferência de arquivos (SFTP) nem redirecionamento de portas. Também não abre RDP ou VNC: é só SSH.</p>
+<h3 id="13-14-o-que-este-aplicativo-ainda-nao-faz">13.14 O que este aplicativo ainda não faz</h3><p>Hoje ele <strong>não</strong> faz transferência de arquivos (SFTP) nem redirecionamento de portas. Também não abre RDP ou VNC: é só SSH.</p>
 
 </section>
 <section><h2 id="14-ajuda-e-manual-dentro-do-aplicativo">14. Ajuda e manual dentro do aplicativo</h2><p>Este manual também está <strong>dentro do aplicativo</strong>, sempre à mão e <strong>sem precisar de internet</strong>. Ele acompanha a versão que você está usando: o que você lê aqui é o que o aplicativo faz.</p>
@@ -530,4 +536,16 @@ code,kbd{font:.9em ui-monospace,Menlo,Consolas,monospace;background:#f3f4f6;bord
 <h3 id="18-3-importando-o-arquivo-de-volta">18.3 Importando o arquivo de volta</h3><p>O botão <strong>Importar</strong> (o mesmo do mRemoteNG) reconhece o arquivo exportado pelo aplicativo e mostra a <strong>prévia</strong>: aqui, só a conexão que você apagou é <strong>nova</strong>; o resto <strong>já existe</strong> e não é duplicado. Como o arquivo não tem senhas, o aplicativo avisa que elas devem ser informadas depois.</p>
 
 <div class="shot"><figure><img src="img/18-importar.png" alt="Importando o arquivo de volta" loading="lazy"></figure><ol class="legend"><li>Lembrete: as senhas não estão no arquivo.</li><li>Traz de volta só o que falta.</li></ol></div>
+</section>
+<section><h2 id="19-digitar-em-varias-sessoes-ao-mesmo-tempo">19. Digitar em várias sessões ao mesmo tempo</h2><p>Para rodar o mesmo comando em vários servidores (atualizar pacotes, conferir um serviço, reiniciar um processo), use a <strong>transmissão de digitação</strong>: o que você digita (ou cola) numa sessão vai também para as outras que você marcou.</p>
+
+<h3 id="19-1-escolhendo-as-sessoes">19.1 Escolhendo as sessões</h3><p>Aperte <strong>Ctrl+Shift+B</strong> (ou clique no ícone de <strong>antena</strong> no canto do painel). A janela lista as <strong>sessões conectadas</strong>: marque as que vão receber a digitação. É preciso <strong>pelo menos duas</strong>. O aviso está ali por um motivo: tudo o que você digitar vai para <strong>todas</strong> as marcadas, <strong>inclusive senhas e comandos destrutivos</strong>.</p>
+
+<div class="shot"><figure><img src="img/19-escolher.png" alt="Escolhendo as sessões" loading="lazy"></figure><ol class="legend"><li>Sessões <strong>marcadas</strong> participam. A cor da conexão ajuda a não misturar ambientes.</li><li>Começa a transmitir (aqui, para 2 sessões).</li></ol></div>
+<div class="note atencao"><strong>Atenção:</strong> Antes de começar, <strong>confira os servidores</strong> marcados. Use as <strong>cores</strong> das conexões (produção em vermelho, por exemplo) para não transmitir para o ambiente errado.</div>
+<h3 id="19-2-transmitindo">19.2 Transmitindo</h3><p>Com a transmissão ligada, uma <strong>faixa vermelha</strong> avisa no topo e as abas participantes ganham o ícone de antena. O que você digita numa sessão marcada aparece <strong>nas duas</strong> (aqui, <code>whoami</code> rodou em web-01 e web-02). A sessão <strong>db-01</strong>, que ficou de fora, <strong>não é tocada</strong>, mesmo se você digitar nela.</p>
+
+<div class="shot"><figure><img src="img/19-transmitindo.png" alt="Transmitindo" loading="lazy"></figure><ol class="legend"><li><strong>Faixa de aviso</strong> enquanto a transmissão está ligada.</li><li>Aba <strong>em transmissão</strong> (ícone de antena).</li><li>Fora da transmissão: não recebe nada.</li></ol></div>
+<div class="note dica"><strong>Dica:</strong> <strong>Colar</strong> também é transmitido. Clique em <strong>Parar</strong> na faixa para encerrar; fechar sessões até restar <strong>uma só</strong> também encerra a transmissão.</div>
+<div class="note atencao"><strong>Atenção:</strong> Só sessões <strong>conectadas</strong> recebem. Uma sessão que caiu fica de fora sem tentar reconectar sozinha, para um Enter transmitido não reabrir conexões por acidente.</div>
 </section></div></body></html>

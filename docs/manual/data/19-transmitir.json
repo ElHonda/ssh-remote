@@ -1,0 +1,43 @@
+{
+  "id": "transmitir",
+  "number": 19,
+  "title": "Digitar em várias sessões ao mesmo tempo",
+  "intro": "Para rodar o mesmo comando em vários servidores (atualizar pacotes, conferir um serviço, reiniciar um processo), use a **transmissão de digitação**: o que você digita (ou cola) numa sessão vai também para as outras que você marcou.",
+  "steps": [
+    {
+      "title": "Escolhendo as sessões",
+      "text": "Aperte **Ctrl+Shift+B** (ou clique no ícone de **antena** no canto do painel). A janela lista as **sessões conectadas**: marque as que vão receber a digitação. É preciso **pelo menos duas**. O aviso está ali por um motivo: tudo o que você digitar vai para **todas** as marcadas, **inclusive senhas e comandos destrutivos**.",
+      "notes": [
+        {
+          "kind": "atencao",
+          "text": "Antes de começar, **confira os servidores** marcados. Use as **cores** das conexões (produção em vermelho, por exemplo) para não transmitir para o ambiente errado."
+        }
+      ],
+      "legend": [
+        "Sessões **marcadas** participam. A cor da conexão ajuda a não misturar ambientes.",
+        "Começa a transmitir (aqui, para 2 sessões)."
+      ],
+      "image": "img/19-escolher.png"
+    },
+    {
+      "title": "Transmitindo",
+      "text": "Com a transmissão ligada, uma **faixa vermelha** avisa no topo e as abas participantes ganham o ícone de antena. O que você digita numa sessão marcada aparece **nas duas** (aqui, `whoami` rodou em web-01 e web-02). A sessão **db-01**, que ficou de fora, **não é tocada**, mesmo se você digitar nela.",
+      "notes": [
+        {
+          "kind": "dica",
+          "text": "**Colar** também é transmitido. Clique em **Parar** na faixa para encerrar; fechar sessões até restar **uma só** também encerra a transmissão."
+        },
+        {
+          "kind": "atencao",
+          "text": "Só sessões **conectadas** recebem. Uma sessão que caiu fica de fora sem tentar reconectar sozinha, para um Enter transmitido não reabrir conexões por acidente."
+        }
+      ],
+      "legend": [
+        "**Faixa de aviso** enquanto a transmissão está ligada.",
+        "Aba **em transmissão** (ícone de antena).",
+        "Fora da transmissão: não recebe nada."
+      ],
+      "image": "img/19-transmitindo.png"
+    }
+  ]
+}
