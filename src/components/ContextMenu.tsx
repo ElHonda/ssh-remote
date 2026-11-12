@@ -16,9 +16,19 @@ export interface MenuColors {
   onPick: (id: string | null) => void;
 }
 
-export type MenuItem = MenuAction | MenuColors;
+/** Linha com uma escolha única entre poucas opções (ex.: o mouse desta conexão); escolher fecha o menu. */
+export interface MenuChoices {
+  kind: "choices";
+  label: string;
+  value: string;
+  options: { id: string; label: string; title?: string }[];
+  onPick: (id: string) => void;
+}
+
+export type MenuItem = MenuAction | MenuColors | MenuChoices;
 
 const isColors = (i: MenuItem): i is MenuColors => "kind" in i && i.kind === "colors";
+const isChoices = (i: MenuItem): i is MenuChoices => "kind" in i && i.kind === "choices";
 
 interface Props {
   x: number;
@@ -70,7 +80,21 @@ export function ContextMenu({ x, y, items, onClose, doc = document }: Props) {
   return createPortal(
     <div ref={ref} className="ctx-menu" role="menu" style={pos} onContextMenu={(e) => e.preventDefault()}>
       {items.map((it, i) =>
-        isColors(it) ? (
+        isChoices(it) ? (
+          <div key={`choices-${i}`} className="ctx-choices">
+            <span>{it.label}</span>
+            <div role="radiogroup" aria-label={it.label}>
+              {it.options.map((o) => (
+                <button
+                  key={o.id} type="button" role="radio" aria-checked={it.value === o.id} title={o.title ?? o.label}
+                  className={it.value === o.id ? "on" : ""} onClick={() => { onClose(); it.onPick(o.id); }}
+                >
+                  {o.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : isColors(it) ? (
           <div key={`colors-${i}`} className="ctx-colors">
             <span>Cor</span>
             <ColorSwatches value={it.value} onPick={(id) => { onClose(); it.onPick(id); }} />

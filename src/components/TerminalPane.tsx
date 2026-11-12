@@ -19,7 +19,7 @@ import { SearchBar, type SearchState } from "./SearchBar";
 import { registerTerminal } from "../lib/terminal-registry";
 import { copyText, pasteText } from "../lib/clipboard";
 import { broadcast } from "../lib/broadcast";
-import { copiesOnSelect, rightClickAction } from "../lib/terminal-mouse";
+import { copiesOnSelect, effectiveMouseMode, rightClickAction } from "../lib/terminal-mouse";
 import { TerminalAssist, type AssistView } from "../lib/terminal-assist";
 import { commandHistory } from "../lib/history-store";
 import { AssistList } from "./AssistList";
@@ -45,8 +45,8 @@ export function TerminalPane({ params, api: panel }: IDockviewPanelProps<Termina
   const searchRef = useRef<SearchState | null>(null);
   searchRef.current = search;
   const initial = useRef({ scheme, size: settings.terminal_font_size });
-  const mouseRef = useRef(settings.terminal_mouse);
-  mouseRef.current = settings.terminal_mouse;
+  const globalMouseRef = useRef(settings.terminal_mouse);
+  globalMouseRef.current = settings.terminal_mouse;
   const assistModeRef = useRef(settings.command_assist);
   assistModeRef.current = settings.command_assist;
   const assistScopeRef = useRef(settings.command_scope);
@@ -63,6 +63,8 @@ export function TerminalPane({ params, api: panel }: IDockviewPanelProps<Termina
   const lookup = useConnectionLookup();
   const lookupRef = useRef(lookup);
   lookupRef.current = lookup;
+  /** O mouse que vale agora: o da conexão deste terminal, se ela escolheu um, senão o global. Lido a cada evento (editar a conexão vale na hora). */
+  const mouseNow = () => effectiveMouseMode(lookupRef.current(params.connId)?.terminal_mouse, globalMouseRef.current);
 
   // A aba consulta a fase da sessão para decidir se pede confirmação ao fechar.
   useEffect(() => registerSession(panel.id, () => controller.current?.phase ?? "connecting"), [panel.id]);
@@ -127,7 +129,7 @@ export function TerminalPane({ params, api: panel }: IDockviewPanelProps<Termina
     let selectionChanged = false;
     const selSub = term.onSelectionChange(() => { selectionChanged = true; });
     const onMouseUp = () => {
-      if (selectionChanged && copiesOnSelect(mouseRef.current) && term.hasSelection()) void copyText(term.getSelection());
+      if (selectionChanged && copiesOnSelect(mouseNow()) && term.hasSelection()) void copyText(term.getSelection());
       selectionChanged = false;
     };
     window.addEventListener("mouseup", onMouseUp);
@@ -277,7 +279,7 @@ export function TerminalPane({ params, api: panel }: IDockviewPanelProps<Termina
         e.stopPropagation();
         const t = termRef.current;
         // Conforme a preferência "Mouse no terminal"; Shift + botão direito sempre abre o menu completo.
-        const action = rightClickAction(mouseRef.current, { hasSelection: !!t?.term.hasSelection(), shift: e.shiftKey });
+        const action = rightClickAction(mouseNow(), { hasSelection: !!t?.term.hasSelection(), shift: e.shiftKey });
         if (action === "menu") openTerminalMenu(panel.id, e.clientX, e.clientY, e.currentTarget.ownerDocument);
         else if (action === "paste") void pasteIntoTerminal();
         else void copyAndClear();

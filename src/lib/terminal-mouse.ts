@@ -9,6 +9,14 @@ export const MOUSE_MODES: readonly { id: TerminalMouseMode; label: string; hint:
 
 export const isMouseMode = (v: unknown): v is TerminalMouseMode => v === "menu" || v === "putty" || v === "windows";
 
+/**
+ * O modo que vale para um terminal: o da **própria conexão** se ela tiver escolhido um; senão o global.
+ * Um valor desconhecido (arquivo de uma versão futura) cai no global.
+ */
+export function effectiveMouseMode(own: unknown, global: TerminalMouseMode): TerminalMouseMode {
+  return isMouseMode(own) ? own : global;
+}
+
 export type RightClickAction = "menu" | "paste" | "copy";
 
 /**
