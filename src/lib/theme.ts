@@ -29,8 +29,21 @@ export function cacheTheme(theme: ResolvedTheme): void {
   }
 }
 
-export function applyTheme(theme: ResolvedTheme): void {
-  document.documentElement.dataset.theme = theme;
+export function applyTheme(theme: ResolvedTheme, doc: Document = document): void {
+  doc.documentElement.dataset.theme = theme;
+}
+
+/**
+ * O dockview só copia para a janela separada a classe do tema que ele conhece; a nossa
+ * (`dockview-theme-sshr`, com as cores do app) fica de fora. Aplica as classes ao contêiner da janela
+ * separada e o tema ao <html> dela. Sem o contêiner ainda (a página não terminou de carregar), não faz nada.
+ */
+export function decoratePopoutDocument(doc: Document, theme: ResolvedTheme): void {
+  doc.documentElement.dataset.theme = theme;
+  const box = doc.getElementById("dv-popout-window");
+  if (!box) return;
+  box.classList.remove("dockview-theme-dark", "dockview-theme-light");
+  box.classList.add("dockview-theme-sshr", `dockview-theme-${theme}`);
 }
 
 /** Alterna entre escuro e claro a partir do que está sendo exibido agora (nunca volta a "system"). */

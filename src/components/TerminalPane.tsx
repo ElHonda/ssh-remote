@@ -71,7 +71,16 @@ export function TerminalPane({ params, api: panel }: IDockviewPanelProps<Termina
     const searchAddon = new SearchAddon();
     term.loadAddon(searchAddon);
     const searchSub = searchAddon.onDidChangeResults((r) => setResults({ index: r.resultIndex, count: r.resultCount }));
-    term.open(el);
+    // O xterm guarda a janela (window) em que foi aberto e usa o requestAnimationFrame e os temporizadores
+    // dela. Se o painel nasce dentro de uma janela separada e essa janela fecha, o terminal ficaria
+    // morto. Por isso ele é SEMPRE aberto no documento da janela principal (num elemento fora da tela) e
+    // só então movido para onde o painel está (principal ou janela separada, tanto faz depois disso).
+    const host = document.createElement("div");
+    host.style.cssText = "position:absolute;left:-9999px;top:0;width:800px;height:480px";
+    document.body.appendChild(host);
+    term.open(host);
+    host.style.cssText = "width:100%;height:100%";
+    el.appendChild(host);
     fit.fit();
     termRef.current = { term, fit, search: searchAddon };
 
@@ -116,6 +125,11 @@ export function TerminalPane({ params, api: panel }: IDockviewPanelProps<Termina
     const ro = new ResizeObserver(() => fit.fit());
     ro.observe(el);
     const active = panel.onDidActiveChange(() => fit.fit());
+    // Mudar de janela (principal <-> janela separada) move o elemento do terminal para outro documento:
+    // o xterm precisa recalcular o tamanho e repintar, senão fica em branco até a próxima escrita.
+    const moved = panel.onDidLocationChange(() => {
+      requestAnimationFrame(() => { fit.fit(); term.refresh(0, term.rows - 1); });
+    });
 
     return () => {
       abort.abort();
@@ -123,11 +137,12 @@ export function TerminalPane({ params, api: panel }: IDockviewPanelProps<Termina
       selSub.dispose();
       stopReceiving();
       broadcast.forget(panel.id);
-      ro.disconnect(); data.dispose(); resize.dispose(); active.dispose(); searchSub.dispose();
+      ro.disconnect(); data.dispose(); resize.dispose(); active.dispose(); moved.dispose(); searchSub.dispose();
       c.dispose();
       controller.current = null;
       termRef.current = null;
       term.dispose();
+      host.remove();
     };
   }, [params.connId, panel]);
 
@@ -238,7 +253,7 @@ export function TerminalPane({ params, api: panel }: IDockviewPanelProps<Termina
         const t = termRef.current;
         // Conforme a preferência "Mouse no terminal"; Shift + botão direito sempre abre o menu completo.
         const action = rightClickAction(mouseRef.current, { hasSelection: !!t?.term.hasSelection(), shift: e.shiftKey });
-        if (action === "menu") openTerminalMenu(panel.id, e.clientX, e.clientY);
+        if (action === "menu") openTerminalMenu(panel.id, e.clientX, e.clientY, e.currentTarget.ownerDocument);
         else if (action === "paste") void pasteIntoTerminal();
         else void copyAndClear();
       }}

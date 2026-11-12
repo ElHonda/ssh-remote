@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { ColorSwatches } from "./ColorSwatches";
 
 export interface MenuAction {
@@ -24,10 +25,13 @@ interface Props {
   y: number;
   items: MenuItem[];
   onClose: () => void;
+  /** Documento onde o clique aconteceu (uma janela separada tem o seu). O menu aparece nele. */
+  doc?: Document;
 }
 
 /** Menu de contexto genérico: abre no ponteiro, fica dentro da janela e fecha com Esc, clique fora ou rolagem. */
-export function ContextMenu({ x, y, items, onClose }: Props) {
+export function ContextMenu({ x, y, items, onClose, doc = document }: Props) {
+  const win = doc.defaultView ?? window;
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState({ left: x, top: y });
 
@@ -36,8 +40,8 @@ export function ContextMenu({ x, y, items, onClose }: Props) {
     if (!el) return;
     const { width, height } = el.getBoundingClientRect();
     setPos({
-      left: Math.max(4, Math.min(x, window.innerWidth - width - 4)),
-      top: Math.max(4, Math.min(y, window.innerHeight - height - 4)),
+      left: Math.max(4, Math.min(x, win.innerWidth - width - 4)),
+      top: Math.max(4, Math.min(y, win.innerHeight - height - 4)),
     });
   }, [x, y, items.length]);
 
@@ -49,21 +53,21 @@ export function ContextMenu({ x, y, items, onClose }: Props) {
       if (e.key === "Escape") { e.preventDefault(); onClose(); }
     };
     // Captura: o clique fora fecha antes de qualquer outro tratamento (inclusive de outra aba).
-    document.addEventListener("mousedown", away, true);
-    document.addEventListener("contextmenu", away, true);
-    document.addEventListener("keydown", key, true);
-    window.addEventListener("blur", onClose);
-    window.addEventListener("wheel", onClose, true);
+    doc.addEventListener("mousedown", away, true);
+    doc.addEventListener("contextmenu", away, true);
+    doc.addEventListener("keydown", key, true);
+    win.addEventListener("blur", onClose);
+    win.addEventListener("wheel", onClose, true);
     return () => {
-      document.removeEventListener("mousedown", away, true);
-      document.removeEventListener("contextmenu", away, true);
-      document.removeEventListener("keydown", key, true);
-      window.removeEventListener("blur", onClose);
-      window.removeEventListener("wheel", onClose, true);
+      doc.removeEventListener("mousedown", away, true);
+      doc.removeEventListener("contextmenu", away, true);
+      doc.removeEventListener("keydown", key, true);
+      win.removeEventListener("blur", onClose);
+      win.removeEventListener("wheel", onClose, true);
     };
-  }, [onClose]);
+  }, [onClose, doc, win]);
 
-  return (
+  return createPortal(
     <div ref={ref} className="ctx-menu" role="menu" style={pos} onContextMenu={(e) => e.preventDefault()}>
       {items.map((it, i) =>
         isColors(it) ? (
@@ -81,6 +85,7 @@ export function ContextMenu({ x, y, items, onClose }: Props) {
           </button>
         ),
       )}
-    </div>
+    </div>,
+    doc.body,
   );
 }

@@ -35,3 +35,20 @@ export function connectionUsage(raw: unknown): Map<string, number> {
   for (const p of parseLayout(raw) ?? []) m.set(p.connId, (m.get(p.connId) ?? 0) + 1);
   return m;
 }
+
+/**
+ * Layout para gravar: sem as janelas separadas (pop-outs). Uma janela filha não sobrevive a reiniciar
+ * o app, então os painéis dela não são guardados (as sessões também não voltariam conectadas). Remove
+ * os grupos em `popoutGroups` e os painéis que só existiam neles, para o layout restaurado ficar coerente.
+ */
+export function withoutPopouts<T>(layout: T): T {
+  if (!isObj(layout) || !Array.isArray(layout.popoutGroups) || layout.popoutGroups.length === 0) return layout;
+  const gone = new Set<string>();
+  for (const g of layout.popoutGroups) {
+    const views = isObj(g) && isObj(g.data) && Array.isArray(g.data.views) ? g.data.views : [];
+    for (const v of views) if (typeof v === "string") gone.add(v);
+  }
+  const panels = isObj(layout.panels) ? Object.fromEntries(Object.entries(layout.panels).filter(([id]) => !gone.has(id))) : layout.panels;
+  const { popoutGroups: _dropped, ...rest } = layout;
+  return { ...rest, panels } as T;
+}
