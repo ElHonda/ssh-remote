@@ -207,3 +207,38 @@ describe("segredos e programas que não são shell", () => {
     expect(t.secret).toBe(false);
   });
 });
+
+describe("dirty (algo foi digitado, mesmo sem confiança)", () => {
+  it("fica verdadeiro ao digitar e volta a falso na linha seguinte", () => {
+    const t = new LineTracker();
+    expect(t.dirty).toBe(false);
+    typeChars(t, "ec");
+    expect(t.dirty).toBe(true);
+    t.feed("\r");
+    expect(t.dirty).toBe(false);
+  });
+
+  it("continua verdadeiro mesmo quando a linha deixou de ser confiável (para explicar o motivo ao usuário)", () => {
+    const t = new LineTracker();
+    typeChars(t, "ech");
+    t.feed("\x1b[D");
+    typeChars(t, "x");
+    expect(t.trusted).toBe(false);
+    expect(t.dirty).toBe(true);
+  });
+
+  it("teclas de controle sozinhas não sujam a linha, e Ctrl+C limpa", () => {
+    const t = new LineTracker();
+    t.feed("\x1b[A");
+    expect(t.dirty).toBe(false);
+    typeChars(t, "a");
+    t.feed("\x03");
+    expect(t.dirty).toBe(false);
+  });
+
+  it("colar texto suja a linha", () => {
+    const t = new LineTracker();
+    t.feed("\x1b[200~colado\x1b[201~");
+    expect(t.dirty).toBe(true);
+  });
+});

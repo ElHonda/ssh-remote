@@ -1703,6 +1703,76 @@ try {
     await expect(prefs.getByLabel("Histórico usado nas sugestões")).toHaveValue("connection");
     await expect(prefs).toContainText("nunca escreve nada no servidor");
   });
+
+  // ---- assistente: prompts enfeitados e explicação quando ele não age ----
+  const setPrompt = (page: Page, p: string) => page.evaluate((v) => (window as unknown as { __mock: { behavior(id: string, b: object): void } }).__mock.behavior("web-01", { prompt: v }), p);
+  const note = (page: Page) => page.locator(".assist-note");
+  /** Abre web-01 (com o prompt já configurado) e espera o prompt aparecer. */
+  const openWithPrompt = async (page: Page, mark: string) => {
+    await treeRow(page, "web-01").dblclick();
+    await expect(page.locator(".dv-tab", { hasText: "web-01" }).first()).toBeVisible();
+    await expect(termText(page)).toContainText(mark);
+  };
+  const runWith = async (page: Page, line: string, promptMark: string) => {
+    await page.locator(".xterm").last().click();
+    await page.keyboard.type(line, { delay: 8 });
+    await page.keyboard.press("Enter");
+    await expect(termText(page)).toContainText(promptMark);
+  };
+
+  await scenario("assistente: reconhece prompts enfeitados (oh-my-zsh, git, venv), não só os que terminam em $", async (page) => {
+    for (const prompt of ["➜  ~ ", "➜  projeto git:(main) ✗ ", "(venv) ana@pc:~/src ", "[root@srv ~]# "]) {
+      await setPrompt(page, prompt);
+      const mark = prompt.trim().split(/\s+/)[0];
+      await openWithPrompt(page, mark);
+      await runWith(page, "uptime", mark);
+      await typeOnly(page, "u");
+      await expect(ghost(page), prompt).toHaveAttribute("data-ghost", "ptime");
+      await page.keyboard.press("Backspace");
+      await page.locator(".dv-tab", { hasText: "web-01" }).first().click({ button: "middle" }); // fecha (a confirmação aparece: segue)
+      await page.getByRole("alertdialog").getByRole("button", { name: "Fechar sessão" }).click();
+      await expect(page.locator(".dv-tab")).toHaveCount(0);
+    }
+  });
+
+  await scenario("assistente: prompts de pergunta ou de REPL não são tratados como shell", async (page) => {
+    await setPrompt(page, ">>> ");
+    await openWithPrompt(page, ">>>");
+    await typeOnly(page, "print");
+    await expect(ghost(page)).toHaveCount(0);
+    await page.keyboard.press("ArrowUp");
+    await expect(note(page)).toContainText("não parece o de um shell");
+    await expect(note(page)).toContainText(">>>"); // mostra o prompt que ele leu, para ajudar a diagnosticar
+  });
+
+  await scenario("assistente: ↑ com algo digitado e sem histórico explica o motivo (e o ↑ vai ao shell)", async (page) => {
+    await openSession(page, "web-01");
+    await typeOnly(page, "xyz");
+    await page.keyboard.press("ArrowUp");
+    await expect(note(page)).toContainText("Nenhum comando lembrado começa com «xyz»");
+    await expect(note(page)).toContainText("o histórico do servidor não é lido");
+    await expect(choices(page)).toHaveCount(0);
+    await page.keyboard.type("a"); // digitar dispensa a dica
+    await expect(note(page)).toHaveCount(0);
+  });
+
+  await scenario("assistente: depois de editar a linha com setas, o ↑ explica que o assistente pausou", async (page) => {
+    await openSession(page, "web-01");
+    await run(page, "echo um");
+    await typeOnly(page, "ech");
+    await page.keyboard.press("ArrowLeft");
+    await page.keyboard.press("ArrowUp");
+    await expect(note(page)).toContainText("setas, Tab ou atalhos de edição");
+    await expect(note(page)).toContainText("Ctrl+C");
+  });
+
+  await scenario("assistente: ↑ numa linha vazia é do shell e não mostra dica nenhuma", async (page) => {
+    await openSession(page, "web-01");
+    await page.locator(".xterm").last().click();
+    await page.keyboard.press("ArrowUp");
+    await expect(note(page)).toHaveCount(0);
+    await expect(choices(page)).toHaveCount(0);
+  });
 } finally {
   await browser.close();
   await server.close();

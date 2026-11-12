@@ -35,7 +35,7 @@ const chapter: Chapter = {
       shot: "escolha",
       crop: page.locator(".pane"),
       callouts: [{ target: page.locator(".assist-list"), at: "tr", label: "Comandos com o mesmo começo. O escolhido fica em destaque." }],
-      notes: [{ kind: "dica", text: "O histórico é **por conexão** (o de produção não aparece em homologação), mas você pode usar o de **todas** as conexões nas Preferências." }],
+      notes: [{ kind: "atencao", text: "O assistente só conhece **o que você digitou neste aplicativo**: no começo o histórico está **vazio** e, sem correspondência, o **↑** vai para o histórico do próprio servidor, como num terminal comum. O aplicativo **não lê** o histórico do servidor (isso exigiria executar comandos lá). Quando o **↑** não age, uma **dica** aparece dizendo o motivo." }, { kind: "dica", text: "O histórico é **por conexão** (o de produção não aparece em homologação), mas você pode usar o de **todas** as conexões nas Preferências." }],
     });
     await page.keyboard.press("Escape");
 

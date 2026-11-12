@@ -53,14 +53,18 @@ export function endsWithSecretPrompt(tail: string): boolean {
 }
 
 /**
- * O texto da linha do cursor antes de digitar parece o prompt de um shell? (e não de um programa
- * como python, mysql, psql ou um pedido qualquer, onde o que se digita não é um comando de shell.)
+ * O texto da linha do cursor antes de digitar parece o prompt de um shell? Em vez de exigir um
+ * formato (`$`, `#`, `%`…), que recusaria prompts enfeitados como o do oh-my-zsh (`➜  ~ `), só
+ * **exclui** o que claramente não é shell: perguntas e pedidos de dado (terminam em `:` ou `?`,
+ * ou têm `[Y/n]`) e prompts de REPL (python `>>>`, mysql `mysql>`, psql `db=>`, irb…).
  */
 export function looksLikeShellPrompt(rowText: string): boolean {
   const t = rowText.replace(/\s+$/, "");
   if (!t) return false;
-  if (/[$#%❯➜λ→»]$/.test(t)) return !/^\s*(>>>|\.\.\.)/.test(t);
-  // `>` só conta se o resto tem cara de prompt de shell (usuário@host, caminho ou ~), não "mysql>" nem ">>>".
-  if (/(?<!>)>$/.test(t)) return /[@~/\\]/.test(t) && !/>>>$/.test(t);
-  return false;
+  if (/[:?]$/.test(t)) return false; // "Password:", "Continue?", "Enter name:"
+  if (/\[[YyNn]\/[YyNn]\]/.test(t)) return false; // "[Y/n]"
+  if (/(^|\s)(>>>|\.\.\.)$/.test(t)) return false; // python
+  // Termina em `>`: shell só se parecer caminho ou usuário (`user@host ~>`, `C:\>`); "mysql>", "db=>" e "irb(main):001:0>" não.
+  if (/>$/.test(t)) return /[@~/\\]/.test(t);
+  return true;
 }

@@ -80,16 +80,21 @@ describe("endsWithSecretPrompt", () => {
 });
 
 describe("looksLikeShellPrompt", () => {
-  it("aceita prompts de shell comuns", () => {
-    for (const p of ["web-01:~$ ", "user@host:/var/www# ", "~ %", "❯ ", "➜  projeto ", "[deploy@web-01 ~]$ ", "C:\\Users\\ana>", "user@host ~> "]) {
-      // "➜  projeto " termina em palavra: não é reconhecido de propósito (conservador).
-      if (p.startsWith("➜")) continue;
-      expect(looksLikeShellPrompt(p), p).toBe(true);
+  it("aceita prompts de shell, inclusive os enfeitados (oh-my-zsh, git, venv, powerline)", () => {
+    for (const p of [
+      "web-01:~$ ", "user@host:/var/www# ", "~ %", "❯ ", "[deploy@web-01 ~]$ ", "[root@srv ~]# ", "C:\\Users\\ana>", "user@host ~> ",
+      "➜  ~ ", "➜  projeto git:(main) ✗ ", "(venv) ana@pc:~/src$ ", "ana@pc ~/projetos/app (main)", "ana@pc:~$ ", " ~/src ", "$ ", "# ",
+      "┌──(kali㉿kali)-[~]\n└─$ ".split("\n")[1],
+    ]) {
+      expect(looksLikeShellPrompt(p), JSON.stringify(p)).toBe(true);
     }
   });
 
-  it("recusa prompts de outros programas e linhas que não são prompt", () => {
-    for (const p of [">>> ", "... ", "mysql> ", "postgres=> ", "irb(main):001:0> ", "Do you want to continue? [Y/n] ", "", "   ", "Enter file name: "]) {
+  it("recusa REPLs, perguntas e pedidos de dado", () => {
+    for (const p of [
+      ">>> ", "... ", "mysql> ", "    -> ", "postgres=> ", "irb(main):001:0> ", "Do you want to continue? [Y/n] ", "Continue?", "Password: ",
+      "Enter file name: ", "", "   ", "Proceed [y/N] ",
+    ]) {
       expect(looksLikeShellPrompt(p), JSON.stringify(p)).toBe(false);
     }
   });

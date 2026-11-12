@@ -1241,6 +1241,8 @@ Digitou o começo de um comando? Aperte **↑** para ver os **últimos comandos 
 
 1. Comandos com o mesmo começo. O escolhido fica em destaque.
 
+> **Atenção:** O assistente só conhece **o que você digitou neste aplicativo**: no começo o histórico está **vazio** e, sem correspondência, o **↑** vai para o histórico do próprio servidor, como num terminal comum. O aplicativo **não lê** o histórico do servidor (isso exigiria executar comandos lá). Quando o **↑** não age, uma **dica** aparece dizendo o motivo.
+
 > **Dica:** O histórico é **por conexão** (o de produção não aparece em homologação), mas você pode usar o de **todas** as conexões nas Preferências.
 
 ### 21.3 Preferências do assistente

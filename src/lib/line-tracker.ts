@@ -14,6 +14,8 @@ export class LineTracker {
   secret = false;
   /** Em um programa que não é um shell (python, mysql, tela cheia…): nada é gravado. */
   foreign = false;
+  /** Algo foi digitado nesta linha (mesmo que o app tenha perdido o controle dela). */
+  dirty = false;
 
   /** O que vale para gravar e sugerir agora. */
   get active(): boolean {
@@ -31,6 +33,7 @@ export class LineTracker {
   }
 
   reset(): void {
+    this.dirty = false;
     this.text = "";
     this.trusted = true;
     this.secret = false;
@@ -76,6 +79,7 @@ export class LineTracker {
           if (ch === "\n" && data[i - 1] === "\r") continue; // CRLF conta uma vez
           commit();
         } else if (code >= 0x20 && code !== 0x7f) {
+          this.dirty = true;
           if (this.trusted) this.text += ch;
         }
         continue;
@@ -93,8 +97,9 @@ export class LineTracker {
         // Ctrl+K (cursor no fim: nada) e Ctrl+L (limpa a tela, a linha continua): sem efeito.
       } else if (code < 0x20) {
         this.trusted = false; // Tab, Ctrl+A/E/R/W/D/T/Y…: o shell muda a linha de um jeito que o app não acompanha
-      } else if (this.trusted) {
-        this.text += ch;
+      } else {
+        this.dirty = true;
+        if (this.trusted) this.text += ch;
       }
     }
     return committed;

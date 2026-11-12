@@ -26,6 +26,8 @@ export interface AssistOptions {
   history: CommandHistory;
   /** A lista de escolha mudou (null = fechada). */
   onView: (view: AssistView | null) => void;
+  /** Uma dica explicando por que o assistente não agiu (null = some). */
+  onNote: (note: string | null) => void;
 }
 
 /** Quantas linhas de saída lemos do fim para reconhecer um pedido de senha. */
@@ -46,6 +48,9 @@ export class TerminalAssist implements IDisposable {
   private deco: IDecoration | undefined;
   private marker: IMarker | undefined;
   private raf = 0;
+  private noteTimer: ReturnType<typeof setTimeout> | undefined;
+  /** O que havia antes do cursor quando a linha começou (para explicar um prompt não reconhecido). */
+  private promptSeen = "";
   private readonly subs: IDisposable[] = [];
   private readonly decoder = new TextDecoder();
 
@@ -75,10 +80,16 @@ export class TerminalAssist implements IDisposable {
   onInput(data: string, fromAssist = false): void {
     if (!this.enabled) { this.tracker.reset(); this.clear(); return; }
     if (this.alternate) { this.tracker.reset(); this.clear(); return; } // vim, less, htop…: não é um shell
-    if (!fromAssist) this.setCycling(false, 0);
+    if (!fromAssist) {
+      this.setCycling(false, 0);
+      // A dica some quando você digita de verdade; o próprio ↑ (uma sequência de escape) não a apaga.
+      // eslint-disable-next-line no-control-regex
+      if (/[^\x00-\x1f\x7f]/.test(data.replace(/\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b./g, ""))) this.note(null);
+    }
     // No começo de uma linha, o que está antes do cursor precisa parecer o prompt de um shell.
     if (this.tracker.text === "" && /[^\r\n\x00-\x1f\x7f]/.test(data)) {
-      this.tracker.markForeign(!looksLikeShellPrompt(this.promptText()));
+      this.promptSeen = this.promptText();
+      this.tracker.markForeign(!looksLikeShellPrompt(this.promptSeen));
     }
     for (const cmd of this.tracker.feed(data)) this.opts.history.add(this.opts.scope(), cmd);
     this.recompute();
@@ -101,7 +112,12 @@ export class TerminalAssist implements IDisposable {
       matches: this.matches, cycling: this.cycling, index: this.index,
     });
     this.setCycling(d.cycling, d.index);
-    if (!d.consume) { this.schedule(); return true; }
+    if (!d.consume) {
+      // ↑ com algo digitado e o assistente sem agir: diz por quê (em vez de o ↑ "não funcionar" sem explicação).
+      if (e.key === "ArrowUp" && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey && this.tracker.dirty) this.explainPassThrough();
+      this.schedule();
+      return true;
+    }
     e.preventDefault();
     if (d.send) this.opts.send(d.send);
     this.schedule();
@@ -121,6 +137,24 @@ export class TerminalAssist implements IDisposable {
 
   private view(): AssistView | null {
     return this.cycling ? { matches: this.matches, index: this.index, anchor: this.anchor() } : null;
+  }
+
+  /** Mostra por que o ↑ foi para o shell, com o que o app enxergou. */
+  private explainPassThrough() {
+    const t = this.tracker;
+    const clip = (s: string, n = 40) => (s.length > n ? `…${s.slice(-n)}` : s);
+    let why: string | null = null;
+    if (t.secret) why = "Assistente pausado: esta linha é a resposta a um pedido de senha.";
+    else if (t.foreign) why = `Assistente pausado nesta linha: o prompt «${clip(this.promptSeen.trim())}» não parece o de um shell.`;
+    else if (!t.trusted) why = "Assistente pausado nesta linha: você usou setas, Tab ou atalhos de edição e o app não vê o cursor do servidor. Apague a linha (Ctrl+C) para voltar.";
+    else if (this.matches.length === 0) why = `Nenhum comando lembrado começa com «${clip(t.text)}». O assistente só conhece o que você digitou neste aplicativo; o histórico do servidor não é lido.`;
+    this.note(why);
+  }
+
+  private note(text: string | null) {
+    clearTimeout(this.noteTimer);
+    this.opts.onNote(text);
+    if (text) this.noteTimer = setTimeout(() => this.opts.onNote(null), 7000);
   }
 
   private setCycling(cycling: boolean, index: number) {
@@ -178,6 +212,7 @@ export class TerminalAssist implements IDisposable {
   }
 
   dispose(): void {
+    clearTimeout(this.noteTimer);
     if (this.raf) cancelAnimationFrame(this.raf);
     this.clear();
     for (const s of this.subs) s.dispose();

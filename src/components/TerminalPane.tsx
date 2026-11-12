@@ -53,6 +53,7 @@ export function TerminalPane({ params, api: panel }: IDockviewPanelProps<Termina
   assistScopeRef.current = settings.command_scope;
   const assistRef = useRef<TerminalAssist | null>(null);
   const [assistView, setAssistView] = useState<AssistView | null>(null);
+  const [assistNote, setAssistNote] = useState<string | null>(null);
   const confirm = useConfirm();
   const confirmRef = useRef(confirm);
   confirmRef.current = confirm;
@@ -138,6 +139,7 @@ export function TerminalPane({ params, api: panel }: IDockviewPanelProps<Termina
       send: (d) => { c.input(d); broadcast.fanout(panel.id, d); assist?.onInput(d, true); },
       history: commandHistory,
       onView: setAssistView,
+      onNote: setAssistNote,
     });
     assistRef.current = assist;
     const data = term.onData((d) => { assist?.onInput(d); c.input(d); broadcast.fanout(panel.id, d); });
@@ -283,6 +285,7 @@ export function TerminalPane({ params, api: panel }: IDockviewPanelProps<Termina
     >
       <div ref={ref} className="terminal" style={{ background: scheme.background }} />
       {assistView && <AssistList view={assistView} />}
+      {assistNote && <div className="assist-note" role="status">{assistNote}</div>}
       {search && (
         <SearchBar
           state={search} results={results}

@@ -227,7 +227,8 @@
       if (r.expect && JSON.stringify(answers) !== JSON.stringify(r.expect)) throw typed("auth_failed");
     }
   };
-  const banner = (s) => `Welcome to Alpine!\r\n\r\nThe Alpine Wiki contains a large amount of how-to guides and general\r\ninformation about administrating Alpine systems.\r\n\r\n${s.host}:~$ `;
+  const promptOf = (s) => s.prompt ?? `${s.host}:~$ `;
+  const banner = (s) => `Welcome to Alpine!\r\n\r\nThe Alpine Wiki contains a large amount of how-to guides and general\r\ninformation about administrating Alpine systems.\r\n\r\n${promptOf(s)}`;
 
   const openSession = async (a) => {
     const found = findConn(a.id);
@@ -243,7 +244,7 @@
     if (needsPw && !mem.unlocked) throw typed("vault_locked");
     if (b.authFail) throw typed("auth_failed");
     if (eff.auth.value.method === "interactive") await runInteractive(found, eff, a.onPrompt);
-    const s = { id: a.sessionId, host: hostnameOf(found.conn), user: eff.user.value || "usuario", line: "", out: a.onOutput, close: a.onClose, alive: true, connId: a.id };
+    const s = { prompt: b.prompt, id: a.sessionId, host: hostnameOf(found.conn), user: eff.user.value || "usuario", line: "", out: a.onOutput, close: a.onClose, alive: true, connId: a.id };
     mem.sessions.set(a.sessionId, s);
     setTimeout(() => s.alive && emit(s.out, bytes(banner(s))), 30);
   };
@@ -255,7 +256,7 @@
     for (const ch of text) {
       // Simula um pedido de senha (`askpass`): o que se digita a seguir não tem eco e termina no Enter.
       if (s.secret) {
-        if (ch === "\r" || ch === "\n") { s.secret = false; out += `\r\nok\r\n${s.host}:~$ `; }
+        if (ch === "\r" || ch === "\n") { s.secret = false; out += `\r\nok\r\n${promptOf(s)}`; }
         continue;
       }
       if ((ch === "\r" || ch === "\n") && s.line.trim() === "askpass") { s.line = ""; s.secret = true; out += "\r\nPassword: "; continue; }
@@ -263,7 +264,7 @@
         const res = runLine(s, s.line);
         s.line = "";
         if (res === null) { out += "\r\nlogout\r\n"; emit(s.out, bytes(out)); s.alive = false; mem.sessions.delete(s.id); emit(s.close, typed("exited", { code: 0 })); return; }
-        out += "\r\n" + (res ? res + "\r\n" : "") + `${s.host}:~$ `;
+        out += "\r\n" + (res ? res + "\r\n" : "") + promptOf(s);
       } else if (ch === "\x7f") {
         if (s.line.length) { s.line = s.line.slice(0, -1); out += "\b \b"; }
       } else if (ch >= " ") { s.line += ch; out += ch; }
