@@ -31,6 +31,8 @@ interface Extra {
   secrets?: Record<string, string>;
   /** Mensagem de erro do cofre do sistema (simula Secret Service indisponível). */
   keyringFails?: string;
+  /** Snippets já salvos. */
+  snippets?: unknown[];
 }
 
 /** Conexão de teste que usa autenticação interativa (o servidor simulado pede senha e código 2FA). */
@@ -45,7 +47,7 @@ async function open(extra: Extra = {}): Promise<Page> {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   (page as Page & { __errors: string[] }).__errors = errors;
-  await page.addInitScript(`window.__MOCK_SEED__ = ${JSON.stringify({ roots: [...LAB_ROOTS, ...(extra.roots ?? [])], secrets: { ...LAB_SECRETS, ...(extra.secrets ?? {}) }, vaultExists: true, vaultPassword: VAULT_PASSWORD, ...(extra.keyringFails ? { keyringFails: extra.keyringFails } : {}) })};`);
+  await page.addInitScript(`window.__MOCK_SEED__ = ${JSON.stringify({ roots: [...LAB_ROOTS, ...(extra.roots ?? [])], secrets: { ...LAB_SECRETS, ...(extra.secrets ?? {}) }, vaultExists: true, vaultPassword: VAULT_PASSWORD, ...(extra.keyringFails ? { keyringFails: extra.keyringFails } : {}), ...(extra.snippets ? { snippets: extra.snippets } : {}) })};`);
   await page.addInitScript({ content: MOCK_JS });
   await page.goto(server.url);
   await page.waitForSelector(".sidebar");
@@ -1160,6 +1162,116 @@ try {
     await paneOf(page, "web-01").locator(".xterm-rows").click({ button: "right", position: { x: 30, y: 8 } });
     await page.getByRole("menuitem", { name: "Colar" }).click();
     for (const n of ["web-01", "web-02", "db-01"]) await expect(paneText(page, n)).toContainText("echo ola");
+  });
+
+  // ---- snippets (comandos salvos) ----
+  const palette = (page: Page) => page.getByRole("dialog", { name: "Snippets" });
+  const snip = (name: string, command: string, run = true) => ({ id: `s-${name}`, name, command, run });
+  const savedSnippets = async (page: Page) => (await page.evaluate(() => JSON.parse(sessionStorage.getItem("__mock_state__") ?? "{}").snippets ?? [])) as { name: string; command: string; run: boolean }[];
+  const termLines = (page: Page) => page.locator(".xterm-rows").last().evaluate((el) => [...el.children].map((r) => (r.textContent ?? "").replace(/\u00a0/g, " ").trimEnd()));
+  const openPalette = async (page: Page) => { await page.keyboard.press("Control+Shift+P"); await expect(palette(page)).toBeVisible(); };
+
+  await scenario("paleta vazia: criar o primeiro snippet valida nome e comando e grava no disco", async (page) => {
+    await page.keyboard.press("Control+Shift+P");
+    await expect(palette(page)).toContainText("Nenhum snippet ainda");
+    await palette(page).getByRole("button", { name: "Criar o primeiro" }).click();
+    const form = page.getByRole("dialog", { name: "Novo snippet" });
+    await form.getByRole("button", { name: "Salvar" }).click();
+    await expect(form).toContainText("Dê um nome ao snippet");
+    await form.getByLabel("Nome").fill("Uptime");
+    await form.getByRole("button", { name: "Salvar" }).click();
+    await expect(form).toContainText("Escreva o comando");
+    await form.getByLabel("Comando").fill("uptime");
+    await form.getByRole("button", { name: "Salvar" }).click();
+    await expect(palette(page)).toContainText("Uptime");
+    expect(await savedSnippets(page)).toEqual([expect.objectContaining({ name: "Uptime", command: "uptime", run: true })]);
+    await page.reload();
+    await ready(page);
+    await openPalette(page);
+    await expect(palette(page)).toContainText("Uptime"); // sobreviveu a reiniciar
+  });
+
+  await scenario("filtrar, Enter envia e executa na sessão ativa; Esc devolve o foco ao terminal", async (page) => {
+    await openSession(page, "web-01");
+    await page.locator(".xterm").last().click();
+    await openPalette(page);
+    await page.keyboard.type("upt");
+    await expect(palette(page).getByRole("option")).toHaveCount(1);
+    await page.keyboard.press("Enter");
+    await expect(palette(page)).toHaveCount(0);
+    await expect(page.locator(".xterm-rows").last()).toContainText("load average"); // uptime executou
+    await expect(statusText(page)).toContainText("“Uptime” enviado e executado");
+    expect(await page.evaluate(() => !!document.activeElement?.closest(".xterm"))).toBe(true);
+    await openPalette(page);
+    await page.keyboard.press("Escape");
+    await expect(palette(page)).toHaveCount(0);
+    expect(await page.evaluate(() => !!document.activeElement?.closest(".xterm"))).toBe(true);
+  }, { snippets: [snip("Uptime", "uptime"), snip("Listar", "ls", false)] });
+
+  await scenario("snippet sem Enter só cola no prompt: nada executa até você apertar Enter", async (page) => {
+    await openSession(page, "web-01");
+    await openPalette(page);
+    await page.keyboard.type("listar");
+    await page.keyboard.press("Enter");
+    await expect(statusText(page)).toContainText("colado no prompt");
+    await expect(page.locator(".xterm-rows").last()).toContainText("web-01:~$ ls");
+    await expect(page.locator(".xterm-rows").last()).not.toContainText("backup.tar.gz"); // não executou
+    await page.keyboard.press("Enter");
+    await expect(page.locator(".xterm-rows").last()).toContainText("backup.tar.gz"); // agora sim
+  }, { snippets: [snip("Uptime", "uptime"), snip("Listar", "ls", false)] });
+
+  await scenario("setas escolhem outro item e comandos de várias linhas rodam em sequência", async (page) => {
+    await openSession(page, "web-01");
+    await openPalette(page);
+    await expect(palette(page).getByRole("option").first()).toHaveAttribute("aria-selected", "true");
+    await page.keyboard.press("ArrowDown");
+    await expect(palette(page).getByRole("option").nth(1)).toHaveAttribute("aria-selected", "true");
+    await page.keyboard.press("Enter");
+    await expect.poll(async () => (await termLines(page)).filter((l) => l === "um" || l === "dois")).toEqual(["um", "dois"]);
+  }, { snippets: [snip("Primeiro", "uptime"), snip("Dois ecos", "echo um\necho dois")] });
+
+  await scenario("sem sessão aberta a paleta avisa em vez de enviar para o nada", async (page) => {
+    await openPalette(page);
+    await expect(palette(page)).toContainText("Abra uma sessão para enviar");
+    await page.keyboard.press("Enter");
+    await expect(statusText(page)).toContainText("Abra uma sessão conectada para enviar o snippet");
+    await expect(palette(page)).toHaveCount(0);
+  }, { snippets: [snip("Uptime", "uptime")] });
+
+  await scenario("editar e excluir pela paleta persistem", async (page) => {
+    await openPalette(page);
+    await palette(page).getByRole("button", { name: "Editar Uptime" }).click();
+    const form = page.getByRole("dialog", { name: "Editar snippet" });
+    await form.getByLabel("Nome").fill("Tempo ligado");
+    await page.keyboard.press("Escape"); // Esc volta à lista sem fechar tudo e sem salvar
+    await expect(palette(page)).toBeVisible();
+    await expect(palette(page)).toContainText("Uptime");
+    await palette(page).getByRole("button", { name: "Editar Uptime" }).click();
+    await page.getByRole("dialog", { name: "Editar snippet" }).getByLabel("Nome").fill("Tempo ligado");
+    await page.getByRole("dialog", { name: "Editar snippet" }).getByRole("button", { name: "Salvar" }).click();
+    await expect(palette(page)).toContainText("Tempo ligado");
+    expect((await savedSnippets(page)).map((s) => s.name)).toEqual(["Tempo ligado", "Listar"]);
+    await palette(page).getByRole("option", { name: /Listar/ }).hover(); // as ações aparecem com o mouse sobre a linha
+    await palette(page).getByRole("button", { name: "Excluir Listar" }).click();
+    await expect(palette(page)).not.toContainText("Listar");
+    expect((await savedSnippets(page)).map((s) => s.name)).toEqual(["Tempo ligado"]);
+  }, { snippets: [snip("Uptime", "uptime"), snip("Listar", "ls")] });
+
+  await scenario("o snippet vai também às outras sessões quando há transmissão ligada", async (page) => {
+    await openGrid(page);
+    await startBroadcast(page, ["db-01"]);
+    await paneOf(page, "web-01").locator(".xterm").click();
+    await openPalette(page);
+    await page.keyboard.press("Enter");
+    await expect(paneText(page, "web-01")).toContainText("load average");
+    await expect(paneText(page, "web-02")).toContainText("load average");
+    await expect(paneText(page, "db-01")).not.toContainText("load average");
+  }, { snippets: [snip("Uptime", "uptime")] });
+
+  await scenario("a paleta do menu do painel: o botão de snippets abre a mesma janela", async (page) => {
+    await openSession(page, "web-01");
+    await page.getByRole("button", { name: "Snippets" }).first().click();
+    await expect(palette(page)).toBeVisible();
   });
 } finally {
   await browser.close();
