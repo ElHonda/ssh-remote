@@ -109,3 +109,30 @@ describe("outras teclas", () => {
     expect(decideKey(key("ArrowDown"), ctx({ cycling: true, index: 99 })).index).toBe(0);
   });
 });
+
+describe("prévia: ↑ numa linha vazia", () => {
+  const empty = (o: Partial<AssistContext> = {}) => ctx({ text: "", matches: ["ls -la", "pwd"], emptyUp: true, ...o });
+  it("desligada, o ↑ vai ao shell como sempre", () => {
+    expect(decideKey(key("ArrowUp"), empty({ emptyUp: false })).consume).toBe(false);
+    expect(decideKey(key("ArrowUp"), empty({ emptyUp: undefined })).consume).toBe(false);
+  });
+  it("ligada, o ↑ abre a escolha pelo mais recente e continua com ↑/↓", () => {
+    const a = decideKey(key("ArrowUp"), empty());
+    expect(a).toMatchObject({ consume: true, cycling: true, index: 0 });
+    expect(decideKey(key("ArrowUp"), empty({ cycling: true, index: 0 }))).toMatchObject({ consume: true, index: 1 });
+    expect(decideKey(key("ArrowDown"), empty({ cycling: true, index: 1 }))).toMatchObject({ consume: true, index: 0 });
+  });
+  it("durante a escolha mostra o comando inteiro; Enter executa e Esc cancela", () => {
+    expect(ghostSuffix(empty({ cycling: true, index: 1 }))).toBe("pwd");
+    expect(decideKey(key("Enter"), empty({ cycling: true, index: 1 })).send).toBe("pwd\r");
+    expect(decideKey(key("Escape"), empty({ cycling: true })).cycling).toBe(false);
+  });
+  it("sem a escolha aberta, as outras teclas e o ghost não agem na linha vazia", () => {
+    expect(ghostSuffix(empty())).toBe("");
+    for (const k of ["ArrowRight", "Enter", "Escape", "ArrowDown"]) expect(decideKey(key(k), empty()).consume).toBe(false);
+  });
+  it("sem histórico ou em linha não confiável, o ↑ vai ao shell", () => {
+    expect(decideKey(key("ArrowUp"), empty({ matches: [] })).consume).toBe(false);
+    expect(decideKey(key("ArrowUp"), empty({ active: false })).consume).toBe(false);
+  });
+});

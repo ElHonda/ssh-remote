@@ -25,6 +25,8 @@ export interface AssistContext {
   cycling: boolean;
   /** Item escolhido em `matches` (só vale com `cycling`). */
   index: number;
+  /** Prévia: ↑ também age numa linha vazia (mostra os comandos mais recentes). */
+  emptyUp?: boolean;
 }
 
 export interface KeyDecision {
@@ -41,14 +43,14 @@ const MODIFIER_KEYS = new Set(["Shift", "Control", "Alt", "Meta", "CapsLock", "A
 
 /** O que mostrar em texto fantasma depois do cursor (o complemento do comando escolhido), ou "" se nada. */
 export function ghostSuffix(ctx: Pick<AssistContext, "enabled" | "active" | "text" | "matches" | "cycling" | "index">): string {
-  if (!ctx.enabled || !ctx.active || ctx.text === "") return "";
+  if (!ctx.enabled || !ctx.active || (ctx.text === "" && !ctx.cycling)) return "";
   const candidate = ctx.matches[ctx.cycling ? ctx.index : 0];
   return candidate !== undefined && candidate.startsWith(ctx.text) ? candidate.slice(ctx.text.length) : "";
 }
 
 export function decideKey(k: KeyLike, ctx: AssistContext): KeyDecision {
   const pass = (cycling = ctx.cycling, index = ctx.index): KeyDecision => ({ consume: false, cycling, index });
-  if (!ctx.enabled || !ctx.active || ctx.text === "" || ctx.matches.length === 0) return pass(false, 0);
+  if (!ctx.enabled || !ctx.active || (ctx.text === "" && !ctx.emptyUp) || ctx.matches.length === 0) return pass(false, 0);
   if (MODIFIER_KEYS.has(k.key)) return pass(); // Shift, Ctrl… sozinhos não encerram a escolha
   if (k.ctrlKey || k.altKey || k.metaKey) return pass(false, 0); // atalhos do shell/do app: a escolha termina
   const last = ctx.matches.length - 1;

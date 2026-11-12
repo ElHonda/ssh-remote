@@ -21,6 +21,8 @@ export interface AssistOptions {
   scope: () => string;
   /** Sugerir a partir de todas as conexões (não só desta)? */
   global: () => boolean;
+  /** Prévia: ↑ numa linha vazia mostra o histórico do assistente. */
+  emptyUp: () => boolean;
   /** Envia teclas à sessão (e à transmissão): o mesmo caminho da digitação. */
   send: (data: string) => void;
   history: CommandHistory;
@@ -109,7 +111,7 @@ export class TerminalAssist implements IDisposable {
     if (e.type !== "keydown" || !this.enabled || this.alternate) return true;
     const d = decideKey(e, {
       enabled: true, active: this.tracker.active, text: this.tracker.text,
-      matches: this.matches, cycling: this.cycling, index: this.index,
+      matches: this.matches, cycling: this.cycling, index: this.index, emptyUp: this.emptyUpNow(),
     });
     this.setCycling(d.cycling, d.index);
     if (!d.consume) {
@@ -163,10 +165,17 @@ export class TerminalAssist implements IDisposable {
     this.opts.onView(this.view());
   }
 
+  /** Prévia ligada, linha vazia e o que está antes do cursor parece um prompt de shell. */
+  private emptyUpNow(): boolean {
+    return this.opts.emptyUp() && this.tracker.text === "" && looksLikeShellPrompt(this.promptText());
+  }
+
   private recompute() {
-    this.matches = !this.tracker.active ? []
-      : this.opts.global() ? this.opts.history.matchesAll(this.tracker.text)
-      : this.opts.history.matches(this.opts.scope(), this.tracker.text);
+    const empty = this.tracker.text === "";
+    const allow = empty && this.emptyUpNow();
+    this.matches = !this.tracker.active || (empty && !allow) ? []
+      : this.opts.global() ? this.opts.history.matchesAll(this.tracker.text, 20, allow)
+      : this.opts.history.matches(this.opts.scope(), this.tracker.text, 20, allow);
     if (this.matches.length === 0 && this.cycling) this.setCycling(false, 0);
     else if (this.cycling) this.index = Math.min(this.index, this.matches.length - 1);
   }
