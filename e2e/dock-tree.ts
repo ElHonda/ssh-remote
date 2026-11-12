@@ -1493,6 +1493,216 @@ try {
     await expect(popup.getByRole("search")).toHaveCount(0);
     await popup.close({ runBeforeUnload: true });
   });
+
+  // ---- assistente de comandos (histórico, sugestão e escolha com ↑), tudo no cliente ----
+  const ghost = (page: Page) => page.locator(".cmd-ghost");
+  const choices = (page: Page) => page.locator(".assist-list");
+  const termText = (page: Page) => page.locator(".xterm-rows").last();
+  const setAssist = async (page: Page, label: RegExp) => {
+    await page.getByRole("button", { name: "Preferências" }).click();
+    await page.getByRole("dialog", { name: "Preferências" }).getByRole("radio", { name: label }).check();
+    await page.keyboard.press("Escape");
+  };
+  /** Digita uma linha completa (e Enter) no terminal ativo. */
+  const run = async (page: Page, line: string) => {
+    await page.locator(".xterm").last().click();
+    await page.keyboard.type(line, { delay: 8 });
+    await page.keyboard.press("Enter");
+    await expect(termText(page)).toContainText(":~$");
+  };
+  const typeOnly = async (page: Page, text: string) => {
+    await page.locator(".xterm").last().click();
+    await page.keyboard.type(text, { delay: 8 });
+  };
+  const promptLine = async (page: Page) => (await termLines(page)).filter((l) => l.includes(":~$")).at(-1) ?? "";
+  const savedHistory = (page: Page) => page.evaluate(() => JSON.parse(sessionStorage.getItem("__mock_state__") ?? "{}").history ?? null) as Promise<Record<string, { c: string }[]> | null>;
+
+  await scenario("assistente: lembra o que você digita e sugere o complemento em cinza; → completa sem executar", async (page) => {
+    await openSession(page, "web-01");
+    await run(page, "uptime");
+    await run(page, "ls");
+    await typeOnly(page, "u");
+    await expect(ghost(page)).toHaveAttribute("data-ghost", "ptime"); // o complemento do comando mais recente com "u"
+    await page.keyboard.press("ArrowRight");
+    await expect.poll(() => promptLine(page)).toContain("web-01:~$ uptime"); // completou a linha...
+    await expect(ghost(page)).toHaveCount(0);
+    const runs = () => termLines(page).then((ls) => ls.filter((l) => l.includes("load average")).length);
+    expect(await runs()).toBe(1); // ...mas não executou
+    await page.keyboard.press("Enter");
+    await expect.poll(runs).toBe(2);
+  });
+
+  await scenario("assistente: a sugestão em cinza nunca é executada sozinha (Enter manda só o que foi digitado)", async (page) => {
+    await openSession(page, "web-01");
+    await run(page, "uptime");
+    await typeOnly(page, "u");
+    await expect(ghost(page)).toHaveCount(1);
+    await page.keyboard.press("Enter");
+    await expect(termText(page)).toContainText("sh: u: not found"); // rodou "u", não "uptime"
+    expect((await termLines(page)).filter((l) => l.includes("load average")).length).toBe(1);
+  });
+
+  await scenario("assistente: ↑ escolhe entre os comandos com o mesmo começo; Enter executa o escolhido; Esc cancela", async (page) => {
+    await openSession(page, "web-01");
+    for (const c of ["echo um", "echo dois", "echo tres", "ls"]) await run(page, c);
+    await typeOnly(page, "echo");
+    await page.keyboard.press("ArrowUp");
+    await expect(choices(page)).toBeVisible();
+    await expect(choices(page).getByRole("option")).toHaveText(["echo tres", "echo dois", "echo um"]); // do mais recente ao mais antigo
+    await expect(choices(page).getByRole("option", { selected: true })).toHaveText("echo tres");
+    await page.keyboard.press("ArrowUp");
+    await expect(choices(page).getByRole("option", { selected: true })).toHaveText("echo dois");
+    await page.keyboard.press("ArrowDown");
+    await expect(choices(page).getByRole("option", { selected: true })).toHaveText("echo tres");
+    await page.keyboard.press("Escape");
+    await expect(choices(page)).toHaveCount(0); // cancelou, a linha continua só "echo"
+    expect(await promptLine(page)).toMatch(/web-01:~\$ echo$/);
+    await page.keyboard.press("ArrowUp");
+    await page.keyboard.press("ArrowUp");
+    await page.keyboard.press("Enter"); // executa "echo dois"
+    // "dois" aparece duas vezes: a do histórico (primeira execução) e a desta escolha.
+    await expect.poll(async () => (await termLines(page)).filter((l) => l === "dois").length).toBe(2);
+    await expect(choices(page)).toHaveCount(0);
+  });
+
+  await scenario("assistente: sem prefixo digitado, ↑ é do shell (a lista não aparece)", async (page) => {
+    await openSession(page, "web-01");
+    await run(page, "echo um");
+    await page.locator(".xterm").last().click();
+    await page.keyboard.press("ArrowUp");
+    await expect(choices(page)).toHaveCount(0);
+    await expect(ghost(page)).toHaveCount(0);
+  });
+
+  await scenario("assistente: editar a linha com setas ou Tab a torna não confiável (sem sugestão e sem gravar)", async (page) => {
+    await openSession(page, "web-01");
+    await run(page, "echo um");
+    await typeOnly(page, "ech");
+    await expect(ghost(page)).toHaveCount(1);
+    await page.keyboard.press("ArrowLeft"); // o app não sabe onde ficou o cursor do shell
+    await expect(ghost(page)).toHaveCount(0);
+    await page.keyboard.type("x");
+    await page.keyboard.press("Enter");
+    await expect(termText(page)).toContainText(":~$");
+    await typeOnly(page, "ech");
+    expect(await ghost(page).count()).toBe(1);
+    await expect(ghost(page)).toHaveAttribute("data-ghost", "o um"); // só "echo um" foi lembrado; a linha editada, não
+  });
+
+  await scenario("assistente: segredos e linhas com espaço no início nunca são lembrados", async (page) => {
+    await openSession(page, "web-01");
+    for (const c of ["export API_TOKEN=abc123", "curl -u admin:s3nha http://x", " ls escondido", "mysql -u root -pSegredo"]) await run(page, c);
+    for (const prefix of ["export", "curl", "mysql"]) {
+      await typeOnly(page, prefix);
+      await expect(ghost(page)).toHaveCount(0);
+      for (let k = 0; k < prefix.length; k++) await page.keyboard.press("Backspace"); // o simulador não limpa a linha no Ctrl+C
+    }
+    await typeOnly(page, "ls");
+    await expect(ghost(page)).toHaveCount(0); // " ls escondido" não entrou
+    await page.waitForTimeout(2000); // o salvamento tem atraso de 1,5 s
+    const saved = JSON.stringify(await savedHistory(page));
+    for (const secret of ["abc123", "s3nha", "Segredo", "escondido"]) expect(saved).not.toContain(secret);
+  });
+
+  await scenario("assistente: o que se digita num pedido de senha (sem eco) não é lembrado nem sugerido", async (page) => {
+    await openSession(page, "web-01");
+    await run(page, "askpass");
+    await expect(termText(page)).toContainText("Password:");
+    await page.locator(".xterm").last().click();
+    await page.keyboard.type("hunter2", { delay: 8 });
+    await expect(ghost(page)).toHaveCount(0);
+    await page.keyboard.press("Enter");
+    await expect(termText(page)).toContainText("ok");
+    await typeOnly(page, "h");
+    await expect(ghost(page)).toHaveCount(0); // "hunter2" não virou sugestão
+    await page.waitForTimeout(2000);
+    expect(JSON.stringify(await savedHistory(page))).not.toContain("hunter2");
+  });
+
+  await scenario("assistente: o histórico da conexão não aparece em outra (a menos que o escopo seja global)", async (page) => {
+    await openSession(page, "web-01");
+    await run(page, "uptime");
+    await openSession(page, "web-02");
+    await typeOnly(page, "u");
+    await expect(ghost(page)).toHaveCount(0); // outra conexão: sem sugestão
+    await page.keyboard.press("Backspace");
+    await page.getByRole("button", { name: "Preferências" }).click();
+    await page.getByRole("dialog", { name: "Preferências" }).getByLabel("Histórico usado nas sugestões").selectOption("global");
+    await page.keyboard.press("Escape");
+    await typeOnly(page, "u");
+    await expect(ghost(page)).toHaveAttribute("data-ghost", "ptime"); // agora vem do histórico global
+  });
+
+  await scenario("assistente: guardado neste computador, o histórico sobrevive a reiniciar o app", async (page) => {
+    await openSession(page, "web-01");
+    await run(page, "uptime");
+    await expect.poll(async () => JSON.stringify(await savedHistory(page)), { timeout: 8000 }).toContain("uptime");
+    await page.reload();
+    await ready(page);
+    await openSession(page, "web-01");
+    await typeOnly(page, "u");
+    await expect(ghost(page)).toHaveAttribute("data-ghost", "ptime");
+  });
+
+  await scenario("assistente: 'só enquanto aberto' não grava em disco e 'desligado' não sugere nem lembra", async (page) => {
+    await setAssist(page, /Só enquanto o aplicativo/);
+    await openSession(page, "web-01");
+    await run(page, "uptime");
+    await typeOnly(page, "u");
+    await expect(ghost(page)).toHaveAttribute("data-ghost", "ptime"); // funciona na memória
+    await page.waitForTimeout(2200);
+    expect(await savedHistory(page)).toBeNull(); // nada no disco
+    await page.keyboard.press("Backspace");
+    await setAssist(page, /Desligado/);
+    await typeOnly(page, "u");
+    await expect(ghost(page)).toHaveCount(0);
+    await page.keyboard.press("Backspace");
+    await run(page, "pwd");
+    await page.waitForTimeout(2200);
+    expect(await savedHistory(page)).toBeNull();
+  });
+
+  await scenario("assistente: Apagar histórico pede confirmação, limpa a memória e o disco", async (page) => {
+    await openSession(page, "web-01");
+    await run(page, "uptime");
+    await expect.poll(async () => JSON.stringify(await savedHistory(page)), { timeout: 8000 }).toContain("uptime");
+    await page.getByRole("button", { name: "Preferências" }).click();
+    const prefs = page.getByRole("dialog", { name: "Preferências" });
+    await expect(prefs).toContainText("1 comando lembrado");
+    await prefs.getByRole("button", { name: "Apagar histórico" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Cancelar" }).click(); // pede confirmação: cancelar não apaga
+    await expect(prefs).toContainText("1 comando lembrado");
+    await prefs.getByRole("button", { name: "Apagar histórico" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Apagar" }).click();
+    await expect(prefs).toContainText("Nenhum comando lembrado");
+    expect(await savedHistory(page)).toBeNull();
+    await page.keyboard.press("Escape");
+    await typeOnly(page, "u");
+    await expect(ghost(page)).toHaveCount(0);
+  });
+
+  await scenario("assistente: completar com → também vale para as sessões em transmissão", async (page) => {
+    await openGrid(page);
+    await startBroadcast(page, ["db-01"]);
+    await typeIn(page, "web-01", "echo ola"); // roda nas duas e entra no histórico da web-01
+    await expect(paneText(page, "web-02")).toContainText("ola");
+    await paneOf(page, "web-01").locator(".xterm").click();
+    await page.keyboard.type("ech", { delay: 8 });
+    await expect(page.locator(".cmd-ghost").first()).toHaveAttribute("data-ghost", "o ola");
+    await page.keyboard.press("ArrowRight");
+    const lastPrompt = async (name: string) => (await paneText(page, name).evaluate((el) => [...el.children].map((r) => (r.textContent ?? "").replace(/\u00a0/g, " ")).filter((l) => l.includes(":~$")).at(-1))) ?? "";
+    await expect.poll(() => lastPrompt("web-01")).toMatch(/echo ola\s*$/);
+    await expect.poll(() => lastPrompt("web-02")).toMatch(/echo ola\s*$/); // o complemento foi enviado também à outra sessão
+    await expect.poll(() => lastPrompt("db-01")).not.toContain("echo"); // a que ficou de fora não recebeu nada
+  });
+
+  await scenario("assistente: Preferências mostra o padrão (lembrar, por conexão) e o aviso de privacidade", async (page) => {
+    await page.getByRole("button", { name: "Preferências" }).click();
+    const prefs = page.getByRole("dialog", { name: "Preferências" });
+    await expect(prefs.getByRole("radio", { name: /Lembrar neste computador/ })).toBeChecked();
+    await expect(prefs.getByLabel("Histórico usado nas sugestões")).toHaveValue("connection");
+    await expect(prefs).toContainText("nunca escreve nada no servidor");
+  });
 } finally {
   await browser.close();
   await server.close();
