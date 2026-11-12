@@ -2,6 +2,7 @@ pub mod commands;
 pub mod import;
 pub mod keystore;
 pub mod model;
+pub mod popout;
 pub mod resolve;
 pub mod sessions;
 pub mod snippets;
@@ -15,6 +16,11 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_clipboard_manager::init())
         .manage(commands::AppState::default())
+        // A janela principal é criada aqui (e não pelo tauri.conf.json) para tratar `window.open`.
+        .setup(|app| {
+            popout::create_main_window(app.handle())?;
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             commands::vault_status,
             commands::vault_unlock,
