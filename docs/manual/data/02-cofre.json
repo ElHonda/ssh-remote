@@ -38,9 +38,10 @@
     },
     {
       "title": "Desbloqueando nas próximas vezes",
-      "text": "A cada vez que você abre o aplicativo, ele pede a senha mestra para **desbloquear** o cofre.",
+      "text": "A cada vez que você abre o aplicativo, ele pede a senha mestra para **desbloquear** o cofre. Se preferir não digitá-la sempre, marque **Lembrar neste computador** (veja o próximo passo).",
       "legend": [
-        "Confirma a senha mestra."
+        "Confirma a senha mestra.",
+        "**Lembrar neste computador**: guarda a senha mestra no cofre do sistema."
       ],
       "image": "img/02-desbloquear.png"
     },
@@ -59,6 +60,24 @@
         "Indicador do cofre: **Bloqueado** (clique para desbloquear)."
       ],
       "image": "img/02-cofre-bloqueado.png"
+    },
+    {
+      "title": "Abrindo sozinho com a senha lembrada",
+      "text": "Com **Lembrar neste computador** marcado, a senha mestra fica guardada no **cofre do sistema** (Credential Manager no Windows, Keychain no macOS, Secret Service no Linux), protegida pela sua conta. Na próxima abertura o cofre **abre sozinho**, sem pedir nada. As **senhas das conexões** continuam no arquivo criptografado do aplicativo; o sistema guarda só a chave que o abre.",
+      "notes": [
+        {
+          "kind": "atencao",
+          "text": "Quem usa o seu computador **já logado na sua conta** consegue abrir o cofre. Use esta opção só em máquinas que são suas."
+        },
+        {
+          "kind": "dica",
+          "text": "Para voltar a digitar a senha, abra **Preferências** > **Segurança** e clique em **Esquecer a senha guardada**. Se o sistema não tiver cofre disponível, o aplicativo avisa e continua pedindo a senha normalmente."
+        }
+      ],
+      "legend": [
+        "O cofre já abriu **sozinho** ao iniciar."
+      ],
+      "image": "img/02-lembrada.png"
     }
   ]
 }

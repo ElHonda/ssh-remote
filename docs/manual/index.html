@@ -48,15 +48,20 @@ code,kbd{font:.9em ui-monospace,Menlo,Consolas,monospace;background:#f3f4f6;bord
 <h3 id="2-3-cofre-aberto">2.3 Cofre aberto</h3><p>Com o cofre criado, o indicador no topo muda para <strong>Aberto</strong> (em verde). Enquanto ele estiver aberto, as senhas salvas são usadas automaticamente.</p>
 
 <div class="shot"><figure><img src="img/02-cofre-aberto.png" alt="Cofre aberto" loading="lazy"></figure><ol class="legend"><li>Indicador do cofre: <strong>Aberto</strong>.</li></ol></div>
-<h3 id="2-4-desbloqueando-nas-proximas-vezes">2.4 Desbloqueando nas próximas vezes</h3><p>A cada vez que você abre o aplicativo, ele pede a senha mestra para <strong>desbloquear</strong> o cofre.</p>
+<h3 id="2-4-desbloqueando-nas-proximas-vezes">2.4 Desbloqueando nas próximas vezes</h3><p>A cada vez que você abre o aplicativo, ele pede a senha mestra para <strong>desbloquear</strong> o cofre. Se preferir não digitá-la sempre, marque <strong>Lembrar neste computador</strong> (veja o próximo passo).</p>
 
-<div class="shot"><figure><img src="img/02-desbloquear.png" alt="Desbloqueando nas próximas vezes" loading="lazy"></figure><ol class="legend"><li>Confirma a senha mestra.</li></ol></div>
+<div class="shot"><figure><img src="img/02-desbloquear.png" alt="Desbloqueando nas próximas vezes" loading="lazy"></figure><ol class="legend"><li>Confirma a senha mestra.</li><li><strong>Lembrar neste computador</strong>: guarda a senha mestra no cofre do sistema.</li></ol></div>
 <h3 id="2-5-senha-incorreta">2.5 Senha incorreta</h3><p>Com a senha errada, o cofre continua bloqueado e o aplicativo mostra o motivo. Você pode tentar de novo.</p>
 
 <div class="shot"><figure><img src="img/02-senha-incorreta.png" alt="Senha incorreta" loading="lazy"></figure><ol class="legend"><li>Mensagem de erro.</li></ol></div>
 <h3 id="2-6-cofre-bloqueado">2.6 Cofre bloqueado</h3><p>Se você escolher <strong>Agora não</strong>, o aplicativo abre com o cofre <strong>Bloqueado</strong>. Conexões que usam senha não abrem até você desbloqueá-lo: clique no indicador para tentar de novo, ou abra uma conexão e o aplicativo pede a senha mestra.</p>
 
 <div class="shot"><figure><img src="img/02-cofre-bloqueado.png" alt="Cofre bloqueado" loading="lazy"></figure><ol class="legend"><li>Indicador do cofre: <strong>Bloqueado</strong> (clique para desbloquear).</li></ol></div>
+<h3 id="2-7-abrindo-sozinho-com-a-senha-lembrada">2.7 Abrindo sozinho com a senha lembrada</h3><p>Com <strong>Lembrar neste computador</strong> marcado, a senha mestra fica guardada no <strong>cofre do sistema</strong> (Credential Manager no Windows, Keychain no macOS, Secret Service no Linux), protegida pela sua conta. Na próxima abertura o cofre <strong>abre sozinho</strong>, sem pedir nada. As <strong>senhas das conexões</strong> continuam no arquivo criptografado do aplicativo; o sistema guarda só a chave que o abre.</p>
+
+<div class="shot"><figure><img src="img/02-lembrada.png" alt="Abrindo sozinho com a senha lembrada" loading="lazy"></figure><ol class="legend"><li>O cofre já abriu <strong>sozinho</strong> ao iniciar.</li></ol></div>
+<div class="note atencao"><strong>Atenção:</strong> Quem usa o seu computador <strong>já logado na sua conta</strong> consegue abrir o cofre. Use esta opção só em máquinas que são suas.</div>
+<div class="note dica"><strong>Dica:</strong> Para voltar a digitar a senha, abra <strong>Preferências</strong> &gt; <strong>Segurança</strong> e clique em <strong>Esquecer a senha guardada</strong>. Se o sistema não tiver cofre disponível, o aplicativo avisa e continua pedindo a senha normalmente.</div>
 </section>
 <section><h2 id="3-criando-conexoes">3. Criando conexões</h2><p>Uma <strong>conexão</strong> guarda tudo o que é preciso para entrar num servidor: endereço, usuário e forma de autenticação. Depois de cadastrada, abrir a sessão é um clique.</p>
 
@@ -465,7 +470,7 @@ code,kbd{font:.9em ui-monospace,Menlo,Consolas,monospace;background:#f3f4f6;bord
 <div class="shot"><figure><img src="img/15-tema-claro.png" alt="Alternando entre tema claro e escuro" loading="lazy"></figure><ol class="legend"><li><strong>Alternar tema</strong>: claro ⇄ escuro.</li><li>O terminal já usa o esquema claro.</li></ol></div>
 <h3 id="15-2-a-janela-de-preferencias">15.2 A janela de Preferências</h3><p>Clique em <strong>Preferências</strong> (a engrenagem) para ajustar o aplicativo. Não há botão de salvar: cada mudança vale <strong>imediatamente</strong> e é gravada sozinha.</p>
 
-<div class="shot"><figure><img src="img/15-preferencias.png" alt="A janela de Preferências" loading="lazy"></figure><ol class="legend"><li><strong>Tema</strong>: Escuro, Claro ou <strong>Sistema</strong> (acompanha o tema do computador, inclusive quando ele muda).</li><li><strong>Esquema de cores</strong> do terminal.</li><li><strong>Tamanho da fonte</strong> do terminal (de 8 a 32).</li><li>Aviso ao fechar uma sessão conectada.</li></ol></div>
+<div class="shot"><figure><img src="img/15-preferencias.png" alt="A janela de Preferências" loading="lazy"></figure><ol class="legend"><li><strong>Tema</strong>: Escuro, Claro ou <strong>Sistema</strong> (acompanha o tema do computador, inclusive quando ele muda).</li><li><strong>Esquema de cores</strong> do terminal.</li><li><strong>Tamanho da fonte</strong> do terminal (de 8 a 32).</li><li>Aviso ao fechar uma sessão conectada.</li><li><strong>Segurança</strong>: como lembrar (ou esquecer) a senha mestra neste computador.</li></ol></div>
 <div class="note dica"><strong>Dica:</strong> Escolheu <strong>Não perguntar novamente</strong> ao fechar uma aba e mudou de ideia? É aqui que o aviso volta.</div>
 <h3 id="15-3-esquemas-de-cores-do-terminal">15.3 Esquemas de cores do terminal</h3><p>Há <strong>dez esquemas</strong> prontos: SSH Remote (escuro e claro), Dracula, Nord, Gruvbox, One Dark, Monokai, Solarized (escuro e claro) e GitHub (claro). A <strong>amostra</strong> mostra como ficam o texto, as cores do <code>ls</code> e a seleção. O padrão, <strong>Automático</strong>, usa o esquema do tema atual; se você escolher um esquema, ele vale em qualquer tema.</p>
 

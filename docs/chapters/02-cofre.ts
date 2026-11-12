@@ -50,10 +50,13 @@ const chapter: Chapter = {
     await expect(page.getByRole("heading", { name: "Desbloquear cofre" })).toBeVisible();
     await m.step(page, {
       title: "Desbloqueando nas próximas vezes",
-      text: `A cada vez que você abre o aplicativo, ele pede a senha mestra para **desbloquear** o cofre.`,
+      text: `A cada vez que você abre o aplicativo, ele pede a senha mestra para **desbloquear** o cofre. Se preferir não digitá-la sempre, marque **Lembrar neste computador** (veja o próximo passo).`,
       shot: "desbloquear",
       crop: modal(page),
-      callouts: [{ target: page.getByRole("button", { name: "Desbloquear" }), label: "Confirma a senha mestra." }],
+      callouts: [
+        { target: page.getByRole("button", { name: "Desbloquear" }), label: "Confirma a senha mestra." },
+        { target: page.getByLabel("Lembrar neste computador (cofre do sistema)"), at: "tl", label: "**Lembrar neste computador**: guarda a senha mestra no cofre do sistema." },
+      ],
     });
 
     await page.getByPlaceholder("Senha", { exact: true }).fill("senha-errada");
@@ -75,6 +78,28 @@ const chapter: Chapter = {
       shot: "cofre-bloqueado",
       crop: page.locator(".brand"),
       callouts: [{ target: page.locator(".vault"), label: "Indicador do cofre: **Bloqueado** (clique para desbloquear)." }],
+    });
+
+    // Lembrar a senha mestra no cofre do sistema (o indicador "Bloqueado" reabre o diálogo).
+    await page.locator(".vault").click();
+    await page.getByPlaceholder("Senha", { exact: true }).fill(VAULT_PASSWORD);
+    await page.getByLabel("Lembrar neste computador (cofre do sistema)").check();
+    await page.getByRole("button", { name: "Desbloquear" }).click();
+    await expect(page.locator(".vault")).toContainText("Aberto");
+    await page.reload();
+    await page.waitForSelector(".sidebar");
+    await expect(page.locator(".vault")).toContainText("Aberto");
+    await expect(page.getByRole("heading", { name: "Desbloquear cofre" })).toHaveCount(0);
+    await m.step(page, {
+      title: "Abrindo sozinho com a senha lembrada",
+      text: `Com **Lembrar neste computador** marcado, a senha mestra fica guardada no **cofre do sistema** (Credential Manager no Windows, Keychain no macOS, Secret Service no Linux), protegida pela sua conta. Na próxima abertura o cofre **abre sozinho**, sem pedir nada. As **senhas das conexões** continuam no arquivo criptografado do aplicativo; o sistema guarda só a chave que o abre.`,
+      shot: "lembrada",
+      crop: page.locator(".sidebar .brand"),
+      callouts: [{ target: page.locator(".vault"), at: "bl", label: "O cofre já abriu **sozinho** ao iniciar." }],
+      notes: [
+        { kind: "atencao", text: "Quem usa o seu computador **já logado na sua conta** consegue abrir o cofre. Use esta opção só em máquinas que são suas." },
+        { kind: "dica", text: "Para voltar a digitar a senha, abra **Preferências** > **Segurança** e clique em **Esquecer a senha guardada**. Se o sistema não tiver cofre disponível, o aplicativo avisa e continua pedindo a senha normalmente." },
+      ],
     });
   },
 };
