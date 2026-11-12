@@ -215,12 +215,32 @@
 
   // ---- comandos (mesmos nomes e formatos do backend real) ----
   const handlers = {
-    vault_status: () => ({ exists: disk.vault.exists, unlocked: mem.unlocked }),
-    vault_unlock: ({ password }) => {
-      if (!disk.vault.exists) { disk.vault = { exists: true, password }; mem.unlocked = true; save(); return; }
-      if (disk.vault.password !== password) throw typed("message", { message: "senha mestra incorreta ou cofre corrompido" });
+    vault_status: () => ({ exists: disk.vault.exists, unlocked: mem.unlocked, remembered: disk.vault.remembered !== undefined }),
+    // `remembered` imita o cofre do sistema (sobrevive a recarregar a página, como a senha lembrada sobrevive a reiniciar o app).
+    vault_unlock: ({ password, remember }) => {
+      if (!disk.vault.exists) disk.vault = { exists: true, password };
+      else if (disk.vault.password !== password) throw typed("message", { message: "senha mestra incorreta ou cofre corrompido" });
       mem.unlocked = true;
+      let remember_error = null;
+      if (remember) {
+        if (seed.keyringFails) remember_error = seed.keyringFails;
+        else disk.vault.remembered = password;
+      }
+      save();
+      return { remember_error };
     },
+    vault_auto_unlock: () => {
+      if (mem.unlocked) return { unlocked: true, notice: null };
+      if (!disk.vault.exists || disk.vault.remembered === undefined) return { unlocked: false, notice: null };
+      if (seed.keyringFails) return { unlocked: false, notice: `Não foi possível ler a senha do cofre do sistema: ${seed.keyringFails}` };
+      if (disk.vault.remembered !== disk.vault.password) {
+        delete disk.vault.remembered; save();
+        return { unlocked: false, notice: "A senha lembrada não abre mais o cofre e foi esquecida. Digite a senha mestra." };
+      }
+      mem.unlocked = true;
+      return { unlocked: true, notice: null };
+    },
+    vault_forget: () => { delete disk.vault.remembered; save(); },
     set_secret: ({ id, password }) => {
       if (!mem.unlocked) throw typed("vault_locked");
       if (password) disk.secrets[id] = password; else delete disk.secrets[id];

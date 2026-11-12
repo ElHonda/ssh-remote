@@ -29,6 +29,8 @@ const find = (ns: N[], f: (n: N) => boolean): N | undefined => {
 interface Extra {
   roots?: unknown[];
   secrets?: Record<string, string>;
+  /** Mensagem de erro do cofre do sistema (simula Secret Service indisponível). */
+  keyringFails?: string;
 }
 
 /** Conexão de teste que usa autenticação interativa (o servidor simulado pede senha e código 2FA). */
@@ -43,7 +45,7 @@ async function open(extra: Extra = {}): Promise<Page> {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   (page as Page & { __errors: string[] }).__errors = errors;
-  await page.addInitScript(`window.__MOCK_SEED__ = ${JSON.stringify({ roots: [...LAB_ROOTS, ...(extra.roots ?? [])], secrets: { ...LAB_SECRETS, ...(extra.secrets ?? {}) }, vaultExists: true, vaultPassword: VAULT_PASSWORD })};`);
+  await page.addInitScript(`window.__MOCK_SEED__ = ${JSON.stringify({ roots: [...LAB_ROOTS, ...(extra.roots ?? [])], secrets: { ...LAB_SECRETS, ...(extra.secrets ?? {}) }, vaultExists: true, vaultPassword: VAULT_PASSWORD, ...(extra.keyringFails ? { keyringFails: extra.keyringFails } : {}) })};`);
   await page.addInitScript({ content: MOCK_JS });
   await page.goto(server.url);
   await page.waitForSelector(".sidebar");
@@ -811,6 +813,88 @@ try {
     await dlg.getByRole("button", { name: "Salvar" }).click();
     await expect.poll(async () => (find((await disk(page)).roots, (n) => n.id === "hml") as { defaults?: { auth?: { method?: string } } } | undefined)?.defaults?.auth?.method).toBe("interactive");
   });
+
+  // ---- cofre do sistema: lembrar a senha mestra ----
+  const unlockDialog = (page: Page) => page.getByRole("heading", { name: "Desbloquear cofre" });
+  const remembered = async (page: Page) => (await page.evaluate(() => JSON.parse(sessionStorage.getItem("__mock_state__") ?? "{}").vault?.remembered)) as string | undefined;
+  const unlockWith = async (page: Page, remember: boolean) => {
+    await page.getByPlaceholder("Senha", { exact: true }).fill(VAULT_PASSWORD);
+    if (remember) await page.getByLabel("Lembrar neste computador (cofre do sistema)").check();
+    await page.getByRole("button", { name: "Desbloquear" }).click();
+    await expect(page.locator(".vault")).toContainText("Aberto");
+  };
+
+  await scenario("a caixa Lembrar fica desmarcada por padrão e sem ela nada é guardado", async (page) => {
+    // `open()` já parou no diálogo? Não: `ready` desbloqueou. Recarrega para ver o diálogo de novo.
+    await page.reload();
+    await expect(unlockDialog(page)).toBeVisible();
+    await expect(page.getByLabel("Lembrar neste computador (cofre do sistema)")).not.toBeChecked();
+    await unlockWith(page, false);
+    expect(await remembered(page)).toBeUndefined();
+    await page.reload();
+    await expect(unlockDialog(page)).toBeVisible(); // continua pedindo a senha
+  });
+
+  await scenario("lembrar a senha: o cofre abre sozinho ao reiniciar (sem diálogo)", async (page) => {
+    await page.reload();
+    await unlockWith(page, true);
+    await expect(page.locator(".status .text")).toContainText("guardada neste computador");
+    expect(await remembered(page)).toBe(VAULT_PASSWORD);
+    await page.reload();
+    await expect(page.locator(".vault")).toContainText("Aberto"); // abriu sozinho
+    await expect(unlockDialog(page)).toHaveCount(0);
+    await expect(treeRow(page, "web-01")).toBeVisible();
+    // E as conexões com senha funcionam sem digitar nada.
+    await openSession(page, "web-01");
+  });
+
+  await scenario("Preferências mostra o estado e Esquecer volta a pedir a senha", async (page) => {
+    await page.reload();
+    await page.getByRole("button", { name: "Preferências" }).waitFor({ state: "attached" });
+    await expect(unlockDialog(page)).toBeVisible();
+    await unlockWith(page, false);
+    await page.getByRole("button", { name: "Preferências" }).click();
+    const prefs = page.getByRole("dialog", { name: "Preferências" });
+    await expect(prefs).toContainText("Lembrar neste computador"); // dica: ainda não está guardada
+    await expect(prefs.getByRole("button", { name: "Esquecer a senha guardada" })).toHaveCount(0);
+    await page.keyboard.press("Escape");
+
+    await page.reload();
+    await unlockWith(page, true);
+    await page.getByRole("button", { name: "Preferências" }).click();
+    await expect(prefs).toContainText("cofre do sistema");
+    await prefs.getByRole("button", { name: "Esquecer a senha guardada" }).click();
+    await expect.poll(() => remembered(page)).toBeUndefined();
+    await expect(prefs.getByRole("button", { name: "Esquecer a senha guardada" })).toHaveCount(0);
+    await expect(page.locator(".vault")).toContainText("Aberto"); // o cofre desta sessão continua aberto
+    await page.keyboard.press("Escape");
+    await page.reload();
+    await expect(unlockDialog(page)).toBeVisible(); // na próxima vez, pede
+  });
+
+  await scenario("senha lembrada que não serve mais é esquecida, com aviso, e o app pede a senha", async (page) => {
+    await page.reload();
+    await unlockWith(page, true);
+    // A senha mestra "mudou" no disco: a lembrada deixa de abrir o cofre.
+    await page.evaluate(() => {
+      const st = JSON.parse(sessionStorage.getItem("__mock_state__")!);
+      st.vault.remembered = "senha-antiga";
+      sessionStorage.setItem("__mock_state__", JSON.stringify(st));
+    });
+    await page.reload();
+    await expect(page.locator(".status .text")).toContainText("não abre mais o cofre");
+    await expect(unlockDialog(page)).toBeVisible();
+    expect(await remembered(page)).toBeUndefined();
+  });
+
+  await scenario("cofre do sistema indisponível: avisa, mas o cofre abre normalmente", async (page) => {
+    await page.reload();
+    await unlockWith(page, true);
+    await expect(page.locator(".status .text")).toContainText("não foi possível lembrar a senha");
+    await expect(page.locator(".status .text")).toContainText("Secret Service indisponível");
+    expect(await remembered(page)).toBeUndefined();
+    await expect(treeRow(page, "web-01")).toBeVisible();
+  }, { keyringFails: "Secret Service indisponível" });
 } finally {
   await browser.close();
   await server.close();
