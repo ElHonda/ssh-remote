@@ -1,0 +1,48 @@
+{
+  "id": "snippets",
+  "number": 20,
+  "title": "Snippets: comandos salvos",
+  "intro": "**Snippets** são comandos que você usa sempre (reiniciar um serviço, ver o disco, acompanhar um log). Guarde-os uma vez e envie à sessão ativa com dois toques, sem digitar de novo.",
+  "steps": [
+    {
+      "title": "A paleta de snippets",
+      "text": "Aperte **Ctrl+Shift+P** (ou clique no **raio** no canto do painel). Digite para **filtrar** (por nome ou pelo comando, sem diferenciar maiúsculas nem acentos), use **↑ ↓** para escolher e **Enter** para enviar à **sessão ativa**. **Esc** fecha e devolve o foco ao terminal.",
+      "legend": [
+        "**Filtre** digitando.",
+        "Item escolhido: **Enter** envia.",
+        "**Novo snippet**."
+      ],
+      "image": "img/20-paleta.png"
+    },
+    {
+      "title": "Criando e editando snippets",
+      "text": "Dê um **nome**, escreva o **comando** (pode ter **várias linhas**) e escolha se ele **executa ao enviar**. Com **Executar ao enviar** ligado, o aplicativo aperta **Enter** depois do texto; desligado, o texto só **aparece no prompt** para você revisar e apertar Enter. Use o lápis e a lixeira, ao passar o mouse na linha, para **editar** e **excluir**.",
+      "notes": [
+        {
+          "kind": "atencao",
+          "text": "Um snippet de **várias linhas** com **Executar ao enviar** roda **todas** as linhas em sequência. Para revisar antes, desligue a opção."
+        }
+      ],
+      "legend": [
+        "O comando, em uma ou mais linhas.",
+        "Liga ou desliga o **Enter** automático."
+      ],
+      "image": "img/20-editar.png"
+    },
+    {
+      "title": "Enviado à sessão",
+      "text": "O snippet é **colado** no terminal (como se você tivesse digitado) e, se estiver configurado para isso, **executado**. A barra de status confirma o que foi feito. Se a **transmissão de digitação** estiver ligada, o snippet vai também para as outras sessões marcadas.",
+      "notes": [
+        {
+          "kind": "dica",
+          "text": "Os snippets ficam **no seu computador** (arquivo de dados do aplicativo), valem para **todas** as conexões e não são enviados a lugar nenhum além da sessão que você escolher."
+        }
+      ],
+      "legend": [
+        "O comando rodou na sessão ativa.",
+        "Confirmação na barra de status."
+      ],
+      "image": "img/20-enviado.png"
+    }
+  ]
+}

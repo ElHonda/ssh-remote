@@ -60,13 +60,18 @@
       "legend": []
     },
     {
+      "title": "Como guardo comandos que uso sempre?",
+      "text": "Crie **snippets** (**Ctrl+Shift+P**): comandos salvos que você envia à sessão ativa com dois toques, executando ou só colando no prompt. Veja o capítulo *Snippets: comandos salvos*.",
+      "legend": []
+    },
+    {
       "title": "Atalhos e gestos úteis",
       "text": "| Quero… | Faça |\n|---|---|\n| Abrir o manual | **F1** (ou o botão **?** da barra de ferramentas) |\n| Abrir uma conexão | **Dois cliques** no nome |\n| Abrir todas as de uma pasta | Botão **▶** na pasta |\n| Conectar a um endereço na hora | Digite `usuario@host:porta` na busca e aperte **Enter** |\n| Reconectar uma sessão encerrada ou caída | **Enter** no terminal |\n| Dividir a tela | Arraste uma **aba** (ou uma **conexão** da barra lateral) para a borda de um painel |\n| Ver as ações de uma conexão ou pasta | **Botão direito** no item |\n| Marcar uma conexão ou pasta com uma cor | **Botão direito** > **Cor** (ou o campo **Cor** em **Editar**) |\n| Mais um terminal no mesmo servidor | **Duplicar sessão** no canto do painel, ou **Duplicar** na conexão |\n| Alternar entre tema claro e escuro | Botão do **sol/lua** na barra de ferramentas (ou **Preferências** > **Tema** > **Sistema**) |\n| Mudar as cores ou a fonte do terminal | **Preferências** (a engrenagem) |\n| Renomear, duplicar ou fechar uma aba | **Botão direito** na aba |\n| Fechar uma aba rapidamente | **Botão do meio** do mouse no título da aba |\n| Soltar um painel sobre a tela | **Destacar como painel flutuante** no canto do painel |\n| Mover conexões entre pastas | **Arraste** e solte na pasta |\n| Ver o que vale numa conexão que herda | **Editar** na conexão |",
       "legend": []
     },
     {
       "title": "Atalhos de teclado",
-      "text": "Os atalhos do aplicativo usam **Ctrl+Shift+…** para **não tomar** as teclas que os programas de terminal usam (Ctrl+C, Ctrl+D, Ctrl+W, Ctrl+F…).\n\n| Atalho | O que faz |\n|---|---|\n| **Ctrl+Shift+F** | Buscar no terminal |\n| **Ctrl+Shift+D** | Duplicar a sessão |\n| **Ctrl+Shift+W** | Fechar a aba |\n| **Ctrl+Tab** | Próxima aba |\n| **Ctrl+Shift+Tab** | Aba anterior |\n| **Ctrl+Shift+L** | Ir para a busca da barra lateral |\n| **Ctrl+Shift+N** | Nova conexão |\n| **Ctrl+Shift+B** | Transmitir a digitação para várias sessões |\n| **Ctrl+,** | Preferências |\n| **Ctrl+Shift+C** | Copiar a seleção do terminal (Ctrl+C continua sendo o interrupt) |\n| **Ctrl+Shift+V** | Colar no terminal |\n| **F1** | Abrir o manual |\n\nCom uma caixa de diálogo aberta, os atalhos ficam desativados.",
+      "text": "Os atalhos do aplicativo usam **Ctrl+Shift+…** para **não tomar** as teclas que os programas de terminal usam (Ctrl+C, Ctrl+D, Ctrl+W, Ctrl+F…).\n\n| Atalho | O que faz |\n|---|---|\n| **Ctrl+Shift+F** | Buscar no terminal |\n| **Ctrl+Shift+D** | Duplicar a sessão |\n| **Ctrl+Shift+W** | Fechar a aba |\n| **Ctrl+Tab** | Próxima aba |\n| **Ctrl+Shift+Tab** | Aba anterior |\n| **Ctrl+Shift+L** | Ir para a busca da barra lateral |\n| **Ctrl+Shift+N** | Nova conexão |\n| **Ctrl+Shift+P** | Snippets (comandos salvos) |\n| **Ctrl+Shift+B** | Transmitir a digitação para várias sessões |\n| **Ctrl+,** | Preferências |\n| **Ctrl+Shift+C** | Copiar a seleção do terminal (Ctrl+C continua sendo o interrupt) |\n| **Ctrl+Shift+V** | Colar no terminal |\n| **F1** | Abrir o manual |\n\nCom uma caixa de diálogo aberta, os atalhos ficam desativados.",
       "legend": []
     },
     {
