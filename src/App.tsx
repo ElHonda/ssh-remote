@@ -24,6 +24,7 @@ import { sessionPhase } from "./lib/session-registry";
 import { displayColors } from "./lib/colors";
 import { cycle, shortcutFor, shortcutKeys, type ShortcutId } from "./lib/shortcuts";
 import { terminalCommands } from "./lib/terminal-registry";
+import { shouldBlockNativeMenu } from "./lib/native-menu";
 import { findConnection, findNode } from "./lib/tree";
 import { ConnectionTree } from "./components/ConnectionTree";
 import { TerminalPane } from "./components/TerminalPane";
@@ -144,6 +145,7 @@ export default function App() {
   const settingsApi = useMemo<SettingsApi>(() => ({ settings, theme, update: updateSettings }), [settings, theme, updateSettings]);
   const [tabMenu, setTabMenu] = useState<{ panelId: string; x: number; y: number } | null>(null);
   const [nodeMenu, setNodeMenu] = useState<{ nodeId: string; x: number; y: number } | null>(null);
+  const [termMenu, setTermMenu] = useState<{ panelId: string; x: number; y: number } | null>(null);
   const autosave = useRef(
     new Autosave<unknown>({ save: (l) => api.saveWorkspace(l), onError: (e) => console.error("autosave do layout falhou", e) }),
   );
@@ -278,6 +280,7 @@ export default function App() {
     },
     closeTab,
     openTabMenu: (panelId, x, y) => setTabMenu({ panelId, x, y }),
+    openTerminalMenu: (panelId, x, y) => setTermMenu({ panelId, x, y }),
     colorOf: (connId) => colors[connId]?.hex,
   }), [lookup, openNode, closeTab, colors]);
 
@@ -315,6 +318,21 @@ export default function App() {
       { label: "Editar", onSelect: () => void editNode(n) },
       colorRow,
       del,
+    ];
+  };
+
+  /** Menu do terminal: copiar/colar e o que vale para a sessão. */
+  const terminalMenuItems = (panelId: string): MenuItem[] => {
+    const panel = dock.current?.getPanel(panelId);
+    const connId = (panel?.params as { connId?: string } | undefined)?.connId;
+    const term = terminalCommands(panelId);
+    return [
+      { label: "Copiar", disabled: !term?.hasSelection(), onSelect: () => void term?.copySelection() },
+      { label: "Colar", onSelect: () => void term?.paste() },
+      { label: "Selecionar tudo", onSelect: () => term?.selectAll() },
+      { label: `Buscar no terminal (${shortcutKeys("search")})`, onSelect: () => term?.openSearch() },
+      { label: "Duplicar sessão", disabled: !panel || !connId, onSelect: () => { if (panel && connId) dockActions.duplicateSession(connId, panel.group.id); } },
+      { label: "Fechar aba", danger: true, onSelect: () => closeTab(panelId) },
     ];
   };
 
@@ -598,12 +616,11 @@ export default function App() {
     }
   };
 
-  // O menu nativo do WebView (Recarregar, Inspecionar…) não serve ao app. Fica nos campos de texto e no
-  // terminal (copiar/colar) e, em desenvolvimento, em tudo (para inspecionar).
+  // O menu nativo do WebView (Voltar, Atualizar, Imprimir, Inspecionar…) não tem função aqui: só fica
+  // nos campos de texto. Vale também em desenvolvimento (F12 continua abrindo as ferramentas).
   useEffect(() => {
-    if (import.meta.env.DEV) return;
     const onMenu = (e: MouseEvent) => {
-      if (!(e.target as Element | null)?.closest?.("input, textarea, select, [contenteditable=true], .xterm")) e.preventDefault();
+      if (shouldBlockNativeMenu(e.target as Element | null)) e.preventDefault();
     };
     window.addEventListener("contextmenu", onMenu);
     return () => window.removeEventListener("contextmenu", onMenu);
@@ -801,6 +818,7 @@ export default function App() {
         const n = findNode(nodes, nodeMenu.nodeId);
         return n ? <ContextMenu x={nodeMenu.x} y={nodeMenu.y} items={nodeMenuItems(n)} onClose={() => setNodeMenu(null)} /> : null;
       })()}
+      {termMenu && <ContextMenu x={termMenu.x} y={termMenu.y} items={terminalMenuItems(termMenu.panelId)} onClose={() => setTermMenu(null)} />}
       {tabMenu && <ContextMenu x={tabMenu.x} y={tabMenu.y} items={tabMenuItems(tabMenu.panelId)} onClose={() => setTabMenu(null)} />}
       {modal?.kind === "renameTab" && (() => {
         const panel = dock.current?.getPanel(modal.panelId);

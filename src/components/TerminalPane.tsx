@@ -17,6 +17,7 @@ import { PasswordModal } from "./PasswordModal";
 import { SessionBar } from "./SessionBar";
 import { SearchBar, type SearchState } from "./SearchBar";
 import { registerTerminal } from "../lib/terminal-registry";
+import { copyText, pasteText } from "../lib/clipboard";
 import { useAskPrompt } from "../lib/prompt-context";
 
 export interface TerminalParams {
@@ -30,7 +31,7 @@ export function TerminalPane({ params, api: panel }: IDockviewPanelProps<Termina
   const controller = useRef<SessionController | null>(null);
   const [state, setState] = useState<SessionState>({ phase: "connecting", attempt: 0 });
   const [passphraseAsk, setPassphraseAsk] = useState<{ path: string; resolve: (v: string | null) => void } | null>(null);
-  const { closeTab } = useDockActions();
+  const { closeTab, openTerminalMenu } = useDockActions();
   const { settings, theme } = useSettings();
   const scheme = resolveScheme(settings.terminal_scheme, theme).colors;
   const termRef = useRef<{ term: Terminal; fit: FitAddon; search: SearchAddon } | null>(null);
@@ -118,7 +119,7 @@ export function TerminalPane({ params, api: panel }: IDockviewPanelProps<Termina
     t.term.attachCustomKeyEventHandler((e) => {
       if (e.type === "keydown" && e.ctrlKey && e.shiftKey && e.code === "KeyC") {
         const sel = t.term.getSelection();
-        if (sel) void navigator.clipboard?.writeText(sel).catch(() => undefined);
+        if (sel) void copyText(sel);
         return false;
       }
       return true;
@@ -161,6 +162,19 @@ export function TerminalPane({ params, api: panel }: IDockviewPanelProps<Termina
   useEffect(() => registerTerminal(panel.id, {
     openSearch: () => setSearch((s) => s ?? { term: "", caseSensitive: false, regex: false }),
     focus: () => termRef.current?.term.focus(),
+    hasSelection: () => !!termRef.current?.term.hasSelection(),
+    copySelection: async () => {
+      const t = termRef.current;
+      if (t?.term.hasSelection()) await copyText(t.term.getSelection());
+      t?.term.focus();
+    },
+    paste: async () => {
+      const t = termRef.current;
+      const text = await pasteText();
+      if (t && text) t.term.paste(text); // `paste` respeita o modo de colagem entre colchetes do programa
+      t?.term.focus();
+    },
+    selectAll: () => { termRef.current?.term.selectAll(); },
   }), [panel.id]);
 
   // Trocar o esquema ou a fonte nas Preferências vale na hora para as sessões abertas.
@@ -173,7 +187,11 @@ export function TerminalPane({ params, api: panel }: IDockviewPanelProps<Termina
   }, [scheme, settings.terminal_font_size]);
 
   return (
-    <div className="pane" style={{ background: scheme.background }}>
+    <div
+      className="pane" style={{ background: scheme.background }}
+      // Captura: o xterm não chega a ver o clique direito (ele moveria o textarea escondido para baixo do ponteiro).
+      onContextMenuCapture={(e) => { e.preventDefault(); e.stopPropagation(); openTerminalMenu(panel.id, e.clientX, e.clientY); }}
+    >
       <div ref={ref} className="terminal" style={{ background: scheme.background }} />
       {search && (
         <SearchBar

@@ -2,6 +2,11 @@
 export interface TerminalCommands {
   openSearch: () => void;
   focus: () => void;
+  hasSelection: () => boolean;
+  copySelection: () => Promise<void>;
+  /** Cola o que está na área de transferência (com o modo de colagem do terminal, se o programa o usa). */
+  paste: () => Promise<void>;
+  selectAll: () => void;
 }
 
 const terminals = new Map<string, TerminalCommands>();
