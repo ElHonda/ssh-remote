@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import { chromium, type Page } from "playwright";
 import { expect } from "@playwright/test";
 import { serveDist } from "../docs/lib/server";
-import { LAB_ROOTS, LAB_SECRETS, VAULT_PASSWORD } from "../docs/lib/seeds";
+import { LAB_ROOTS, LAB_SECRETS, VAULT_PASSWORD, NO_INHERIT } from "../docs/lib/seeds";
 import { ready, treeRow, openSession, typeCommand } from "../docs/lib/actions";
 
 const MOCK_JS = readFileSync(resolve(import.meta.dirname, "..", "docs", "mock", "tauri-mock.js"), "utf8");
@@ -25,13 +25,25 @@ const find = (ns: N[], f: (n: N) => boolean): N | undefined => {
   for (const n of ns) { if (f(n)) return n; const r = n.children && find(n.children, f); if (r) return r; }
 };
 
-async function open(): Promise<Page> {
+/** Conexões e senhas extras para os cenários que precisam delas (a árvore dos demais não muda). */
+interface Extra {
+  roots?: unknown[];
+  secrets?: Record<string, string>;
+}
+
+/** Conexão de teste que usa autenticação interativa (o servidor simulado pede senha e código 2FA). */
+const twoFactor = (o: Record<string, unknown> = {}) => ({
+  kind: "connection", id: "vpn-2fa", name: "vpn-2fa", host: "203.0.113.20", port: 22, user: "admin", protocol: "ssh2", description: "", panel: "",
+  secret_ref: null, key_path: null, use_agent: false, interactive: true, jump_host: null, auto_reconnect: false, inherit: { ...NO_INHERIT }, ...o,
+});
+
+async function open(extra: Extra = {}): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: "pt-BR" });
   const page = await ctx.newPage();
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   (page as Page & { __errors: string[] }).__errors = errors;
-  await page.addInitScript(`window.__MOCK_SEED__ = ${JSON.stringify({ roots: LAB_ROOTS, secrets: LAB_SECRETS, vaultExists: true, vaultPassword: VAULT_PASSWORD })};`);
+  await page.addInitScript(`window.__MOCK_SEED__ = ${JSON.stringify({ roots: [...LAB_ROOTS, ...(extra.roots ?? [])], secrets: { ...LAB_SECRETS, ...(extra.secrets ?? {}) }, vaultExists: true, vaultPassword: VAULT_PASSWORD })};`);
   await page.addInitScript({ content: MOCK_JS });
   await page.goto(server.url);
   await page.waitForSelector(".sidebar");
@@ -41,8 +53,8 @@ async function open(): Promise<Page> {
 
 const tabs = (page: Page, name: string) => page.locator(".dv-tab", { hasText: name });
 const results: string[] = [];
-async function scenario(name: string, fn: (page: Page) => Promise<void>) {
-  const page = await open();
+async function scenario(name: string, fn: (page: Page) => Promise<void>, extra?: Extra) {
+  const page = await open(extra);
   try {
     await fn(page);
     const errs = (page as Page & { __errors: string[] }).__errors;
@@ -685,6 +697,119 @@ try {
     await page.locator(".xterm-rows > div").first().dblclick({ position: { x: 8, y: 6 } }); // seleciona a primeira palavra da linha
     await page.keyboard.press("Control+Shift+C");
     await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe("Welcome");
+  });
+
+  // ---- autenticação interativa / keyboard-interactive (2FA) ----
+  const kbd = (page: Page, title: string) => page.getByRole("dialog", { name: title });
+  const FIRST = "Autenticação adicional"; // rodada sem título: a senha
+  const SECOND = "Verificação em duas etapas"; // rodada do código
+  const sessionBar = (page: Page) => page.locator(".session-bar");
+
+  await scenario("a conexão interativa pergunta a senha e depois o código; respostas certas conectam", async (page) => {
+    await treeRow(page, "vpn-2fa").dblclick();
+    const first = kbd(page, FIRST);
+    await expect(first).toBeVisible();
+    await expect(first).toContainText("203.0.113.20");
+    await expect(first).toContainText("admin");
+    await expect(first.getByLabel("Password")).toHaveAttribute("type", "password"); // senha oculta
+    await first.getByLabel("Password").fill("senha-do-servidor");
+    await first.getByRole("button", { name: "Enviar" }).click();
+
+    const second = kbd(page, SECOND);
+    await expect(second).toBeVisible();
+    await expect(second).toContainText("Abra o aplicativo autenticador");
+    await expect(second.getByLabel("Verification code")).toHaveAttribute("type", "text"); // código visível
+    await second.getByLabel("Verification code").fill("123456");
+    await page.keyboard.press("Enter");
+    await expect(page.locator(".xterm-rows").last()).toContainText(":~$");
+    await expect(kbd(page, SECOND)).toHaveCount(0);
+  }, { roots: [twoFactor()] });
+
+  await scenario("com a senha guardada, só o código é perguntado", async (page) => {
+    await treeRow(page, "vpn-2fa").dblclick();
+    await expect(kbd(page, SECOND)).toBeVisible();
+    await expect(kbd(page, FIRST)).toHaveCount(0); // a senha respondeu sozinha
+    await kbd(page, SECOND).getByLabel("Verification code").fill("123456");
+    await kbd(page, SECOND).getByRole("button", { name: "Enviar" }).click();
+    await expect(page.locator(".xterm-rows").last()).toContainText(":~$");
+  }, { roots: [twoFactor({ secret_ref: "vpn-2fa" })], secrets: { "vpn-2fa": "senha-do-servidor" } });
+
+  await scenario("código errado: sessão falha com a mensagem e Reconectar pergunta de novo", async (page) => {
+    await treeRow(page, "vpn-2fa").dblclick();
+    await kbd(page, SECOND).getByLabel("Verification code").fill("000000");
+    await kbd(page, SECOND).getByRole("button", { name: "Enviar" }).click();
+    await expect(sessionBar(page)).toContainText("autenticação recusada");
+    await sessionBar(page).getByRole("button", { name: "Tentar de novo" }).click();
+    await expect(kbd(page, SECOND)).toBeVisible(); // pergunta de novo
+    await kbd(page, SECOND).getByLabel("Verification code").fill("123456");
+    await kbd(page, SECOND).getByRole("button", { name: "Enviar" }).click();
+    await expect(page.locator(".xterm-rows").last()).toContainText(":~$");
+  }, { roots: [twoFactor({ secret_ref: "vpn-2fa" })], secrets: { "vpn-2fa": "senha-do-servidor" } });
+
+  await scenario("cancelar a pergunta não reconecta sozinho, mesmo com a reconexão automática ligada", async (page) => {
+    await treeRow(page, "vpn-2fa").dblclick();
+    await kbd(page, FIRST).getByRole("button", { name: "Cancelar" }).click();
+    await expect(sessionBar(page)).toContainText("autenticação cancelada");
+    await page.waitForTimeout(3500); // além do 1º intervalo de reconexão (1 s) e do 2º (2 s)
+    await expect(kbd(page, FIRST)).toHaveCount(0); // nenhuma pergunta nova
+    await expect(sessionBar(page)).toContainText("autenticação cancelada");
+  }, { roots: [twoFactor({ auto_reconnect: true })] });
+
+  await scenario("Esc também cancela a pergunta", async (page) => {
+    await treeRow(page, "vpn-2fa").dblclick();
+    await expect(kbd(page, FIRST)).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(kbd(page, FIRST)).toHaveCount(0);
+    await expect(sessionBar(page)).toContainText("autenticação cancelada");
+  }, { roots: [twoFactor()] });
+
+  await scenario("fechar a aba com a pergunta aberta fecha a pergunta junto", async (page) => {
+    await treeRow(page, "vpn-2fa").dblclick();
+    await expect(kbd(page, FIRST)).toBeVisible();
+    // A caixa cobre a tela; o atalho de fechar a aba é ignorado com diálogo aberto, então use a aba por trás do diálogo.
+    await page.keyboard.press("Escape");
+    await expect(kbd(page, FIRST)).toHaveCount(0);
+    await tabs(page, "vpn-2fa").first().getByRole("button", { name: /^Fechar/ }).click();
+    await expect(tabs(page, "vpn-2fa")).toHaveCount(0);
+  }, { roots: [twoFactor()] });
+
+  await scenario("Testar pergunta, só autentica e informa o resultado (ou o cancelamento)", async (page) => {
+    await treeRow(page, "vpn-2fa").hover();
+    await treeRow(page, "vpn-2fa").getByTitle("Testar (só autentica)").click();
+    await expect(kbd(page, SECOND)).toBeVisible();
+    await kbd(page, SECOND).getByLabel("Verification code").fill("123456");
+    await kbd(page, SECOND).getByRole("button", { name: "Enviar" }).click();
+    await expect(statusText(page)).toContainText("vpn-2fa: autenticação OK");
+    await expect(page.locator(".dv-tab")).toHaveCount(0); // nenhum terminal foi aberto
+
+    await treeRow(page, "vpn-2fa").hover();
+    await treeRow(page, "vpn-2fa").getByTitle("Testar (só autentica)").click();
+    await kbd(page, SECOND).getByRole("button", { name: "Cancelar" }).click();
+    await expect(statusText(page)).toContainText("vpn-2fa: autenticação cancelada");
+  }, { roots: [twoFactor({ secret_ref: "vpn-2fa" })], secrets: { "vpn-2fa": "senha-do-servidor" } });
+
+  await scenario("editar a conexão: escolher Interativa grava e volta marcada; a senha é opcional", async (page) => {
+    await treeRow(page, "bastiao").hover();
+    await treeRow(page, "bastiao").getByTitle("Editar").click();
+    const dlg = page.locator(".modal").first();
+    await dlg.getByRole("button", { name: "Interativa" }).click();
+    await expect(dlg).toContainText("O servidor pergunta");
+    await expect(dlg.getByLabel("Senha (opcional)")).toBeVisible();
+    await dlg.getByRole("button", { name: "Salvar" }).click();
+    await expect.poll(async () => (find((await disk(page)).roots, (n) => n.id === "bastiao") as { interactive?: boolean } | undefined)?.interactive).toBe(true);
+    await treeRow(page, "bastiao").hover();
+    await treeRow(page, "bastiao").getByTitle("Editar").click();
+    await expect(page.locator(".modal").first().getByRole("button", { name: "Interativa" })).toHaveClass(/on/);
+  });
+
+  await scenario("padrões da pasta aceitam autenticação interativa", async (page) => {
+    await treeRow(page, "Homologação").hover();
+    await treeRow(page, "Homologação").getByTitle("Editar").click();
+    const dlg = page.locator(".modal").first();
+    await dlg.getByRole("checkbox", { name: "Autenticação" }).check();
+    await dlg.locator(".seg").getByRole("button", { name: "Interativa" }).click();
+    await dlg.getByRole("button", { name: "Salvar" }).click();
+    await expect.poll(async () => (find((await disk(page)).roots, (n) => n.id === "hml") as { defaults?: { auth?: { method?: string } } } | undefined)?.defaults?.auth?.method).toBe("interactive");
   });
 } finally {
   await browser.close();

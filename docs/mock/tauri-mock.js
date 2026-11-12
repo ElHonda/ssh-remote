@@ -62,7 +62,7 @@
   const typed = (kind, extra = {}) => ({ kind, ...extra });
 
   // ---- herança (espelha src-tauri/src/resolve.rs) ----
-  const ownAuth = (c) => ({ method: c.use_agent ? "agent" : c.key_path ? "key" : "password", key_path: c.key_path ?? null, secret_ref: c.secret_ref ?? null });
+  const ownAuth = (c) => ({ method: c.use_agent ? "agent" : c.interactive ? "interactive" : c.key_path ? "key" : "password", key_path: c.key_path ?? null, secret_ref: c.secret_ref ?? null });
   const nearest = (path, pick) => {
     for (let i = path.length - 1; i >= 0; i--) {
       const v = pick(path[i].defaults || {});
@@ -143,6 +143,38 @@
       default: return `sh: ${cmd}: not found`;
     }
   };
+  // ---- autenticação interativa (keyboard-interactive) ----
+  // `behavior(id, { interactive: { rounds: [{ name, instructions, prompts: [{ prompt, echo }], expect: [..] }] } })`.
+  // Sem `rounds`, o servidor pede a senha e depois o código "123456". Uma senha guardada responde sozinha
+  // a um pedido que seja só de senha (como o backend real); o resto é perguntado ao usuário.
+  const pendingPrompts = new Map();
+  let promptSeq = 0;
+  const DEFAULT_ROUNDS = [
+    { prompts: [{ prompt: "Password: ", echo: false }], expect: ["senha-do-servidor"] },
+    { name: "Verificação em duas etapas", instructions: "Abra o aplicativo autenticador e informe o código.", prompts: [{ prompt: "Verification code: ", echo: true }], expect: ["123456"] },
+  ];
+  const isPasswordPrompt = (p) => /password|senha/i.test(p) && !/code|código|codigo|otp|token|verification|verificação|new |nova |retype|again|confirm|current/i.test(p);
+  const runInteractive = async (found, eff, onPrompt) => {
+    const b = mem.behavior[found.conn.id] || {};
+    const rounds = b.interactive?.rounds ?? DEFAULT_ROUNDS;
+    const stored = eff.auth.value.secret_ref ? disk.secrets[eff.auth.value.secret_ref] : undefined;
+    let passwordUsed = false;
+    for (const r of rounds) {
+      let answers;
+      if (stored !== undefined && !passwordUsed && r.prompts.length && r.prompts.every((p) => isPasswordPrompt(p.prompt))) {
+        passwordUsed = true;
+        answers = r.prompts.map(() => stored);
+      } else {
+        const id = `kbd-${++promptSeq}`;
+        answers = await new Promise((resolve) => {
+          pendingPrompts.set(id, resolve);
+          emit(onPrompt, { id, host: found.conn.host, user: eff.user.value || "usuario", name: r.name ?? "", instructions: r.instructions ?? "", prompts: r.prompts });
+        });
+      }
+      if (answers === null) throw typed("auth_cancelled");
+      if (r.expect && JSON.stringify(answers) !== JSON.stringify(r.expect)) throw typed("auth_failed");
+    }
+  };
   const banner = (s) => `Welcome to Alpine!\r\n\r\nThe Alpine Wiki contains a large amount of how-to guides and general\r\ninformation about administrating Alpine systems.\r\n\r\n${s.host}:~$ `;
 
   const openSession = async (a) => {
@@ -158,6 +190,7 @@
     const needsPw = eff.auth.value.method === "password";
     if (needsPw && !mem.unlocked) throw typed("vault_locked");
     if (b.authFail) throw typed("auth_failed");
+    if (eff.auth.value.method === "interactive") await runInteractive(found, eff, a.onPrompt);
     const s = { id: a.sessionId, host: hostnameOf(found.conn), user: eff.user.value || "usuario", line: "", out: a.onOutput, close: a.onClose, alive: true, connId: a.id };
     mem.sessions.set(a.sessionId, s);
     setTimeout(() => s.alive && emit(s.out, bytes(banner(s))), 30);
@@ -217,7 +250,7 @@
       return prev;
     },
     trust_host: ({ host, port }) => { disk.trusted.push(`${host}:${port}`); save(); },
-    test_connection: async ({ id }) => {
+    test_connection: async ({ id, onPrompt }) => {
       const found = findConn(id);
       if (!found) throw typed("message", { message: "conexão não encontrada" });
       const b = mem.behavior[id] || {};
@@ -227,7 +260,9 @@
       if (b.unknownHost && !disk.trusted.includes(`${found.conn.host}:${eff.port.value}`)) throw typed("host_key_unknown", { host: found.conn.host, port: eff.port.value, fingerprint: "SHA256:Lq8mVx3Dk2uJ0nR7sYw1bT9cZfA4eHgP6oXi5vKjNuE" });
       if (eff.auth.value.method === "password" && !mem.unlocked) throw typed("vault_locked");
       if (b.authFail) throw typed("auth_failed");
+      if (eff.auth.value.method === "interactive") await runInteractive(found, eff, onPrompt);
     },
+    session_answer: ({ promptId, answers }) => { const r = pendingPrompts.get(promptId); if (r) { pendingPrompts.delete(promptId); r(answers); } },
     get_settings: () => ({ confirm_close_session: true, theme: "dark", terminal_scheme: "auto", terminal_font_size: 13, ...(clone(disk.settings) ?? {}) }),
     save_settings: ({ settings }) => { disk.settings = clone(settings); save(); },
     save_workspace: ({ layout }) => { disk.workspace = clone(layout); save(); },
