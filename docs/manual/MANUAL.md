@@ -21,6 +21,7 @@ Versão 0.1.0. Este manual é gerado automaticamente (`mise run docs`): não edi
 15. [Tema, cores do terminal e preferências](#15-tema-cores-do-terminal-e-preferencias)
 16. [Servidores com código de verificação (2FA)](#16-servidores-com-codigo-de-verificacao-2fa)
 17. [Importando do ~/.ssh/config](#17-importando-do-ssh-config)
+18. [Exportar e importar as suas conexões](#18-exportar-e-importar-as-suas-conexoes)
 
 ## 1. Conhecendo a tela
 
@@ -799,7 +800,11 @@ Use a autenticação **Interativa** na conexão (capítulo *Servidores com códi
 
 Sim. O botão **Importar do ~/.ssh/config** lê o arquivo (incluindo `Include`, `Host *` e `ProxyJump`) e cria as conexões numa pasta. Veja o capítulo *Importando do ~/.ssh/config*.
 
-### 13.10 Atalhos e gestos úteis
+### 13.10 Como faço backup ou levo as conexões para outro computador?
+
+Use **Exportar conexões** e depois **Importar** no outro computador (capítulo *Exportar e importar as suas conexões*). As **senhas não vão** no arquivo: informe-as de novo depois de importar.
+
+### 13.11 Atalhos e gestos úteis
 
 | Quero… | Faça |
 |---|---|
@@ -820,7 +825,7 @@ Sim. O botão **Importar do ~/.ssh/config** lê o arquivo (incluindo `Include`, 
 | Mover conexões entre pastas | **Arraste** e solte na pasta |
 | Ver o que vale numa conexão que herda | **Editar** na conexão |
 
-### 13.11 Atalhos de teclado
+### 13.12 Atalhos de teclado
 
 Os atalhos do aplicativo usam **Ctrl+Shift+…** para **não tomar** as teclas que os programas de terminal usam (Ctrl+C, Ctrl+D, Ctrl+W, Ctrl+F…).
 
@@ -840,9 +845,9 @@ Os atalhos do aplicativo usam **Ctrl+Shift+…** para **não tomar** as teclas q
 
 Com uma caixa de diálogo aberta, os atalhos ficam desativados.
 
-### 13.12 O que este aplicativo ainda não faz
+### 13.13 O que este aplicativo ainda não faz
 
-Hoje ele **não** faz transferência de arquivos (SFTP), redirecionamento de portas, nem exporta as conexões. Também não abre RDP ou VNC: é só SSH.
+Hoje ele **não** faz transferência de arquivos (SFTP) nem redirecionamento de portas. Também não abre RDP ou VNC: é só SSH.
 
 ## 14. Ajuda e manual dentro do aplicativo
 
@@ -1044,3 +1049,43 @@ Os hosts entram numa pasta chamada **~/.ssh/config**. `HostName`, `User`, `Port`
 2. `ProxyJump bastion` virou o jump host desta conexão.
 
 > **Atenção:** O que o aplicativo **não** representa é avisado, não escondido: `ProxyCommand`, blocos `Match`, `ProxyJump` com vários saltos (só o último é usado) e saltos que não são um `Host` do arquivo.
+
+## 18. Exportar e importar as suas conexões
+
+Para fazer **backup** ou levar as suas conexões a outro computador, exporte-as para um arquivo. O arquivo guarda a **árvore de pastas, os endereços, usuários, chaves, jump hosts, cores e configurações**. As **senhas não vão no arquivo**, de propósito.
+
+### 18.1 Exportando tudo
+
+Clique em **Exportar conexões** (a seta para baixo, na barra de ferramentas), escolha onde salvar e pronto: o arquivo é um JSON legível. A barra de status confirma quantas conexões e pastas foram exportadas.
+
+![Exportando tudo](img/18-exportar.png)
+
+**Na imagem:**
+
+1. **Exportar conexões**.
+2. Resultado: sempre **sem senhas**.
+
+> **Atenção:** As **senhas ficam de fora** porque o arquivo pode ser enviado, guardado em nuvem ou aberto por outra pessoa. Depois de importar em outro computador, informe a senha de cada conexão em **Editar** (ou herde de uma pasta).
+
+> **Dica:** Para exportar **só uma pasta** (ou uma conexão), clique nela com o botão direito e escolha **Exportar…**.
+
+### 18.2 Exportando só uma pasta
+
+No menu de contexto de uma **pasta** ou **conexão**, **Exportar…** leva só aquele item e tudo o que há dentro dele. Serve para compartilhar um ambiente com a equipe.
+
+![Exportando só uma pasta](img/18-exportar-pasta.png)
+
+**Na imagem:**
+
+1. Exporta a pasta **Produção** e as conexões dela.
+
+### 18.3 Importando o arquivo de volta
+
+O botão **Importar** (o mesmo do mRemoteNG) reconhece o arquivo exportado pelo aplicativo e mostra a **prévia**: aqui, só a conexão que você apagou é **nova**; o resto **já existe** e não é duplicado. Como o arquivo não tem senhas, o aplicativo avisa que elas devem ser informadas depois.
+
+![Importando o arquivo de volta](img/18-importar.png)
+
+**Na imagem:**
+
+1. Lembrete: as senhas não estão no arquivo.
+2. Traz de volta só o que falta.

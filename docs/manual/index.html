@@ -25,7 +25,7 @@ th{background:#f9fafb}
 code,kbd{font:.9em ui-monospace,Menlo,Consolas,monospace;background:#f3f4f6;border:1px solid var(--line);border-radius:4px;padding:1px 5px}
 @media print{.page{padding:0}h2{break-before:page;border-top:0}figure,.note,.legend,.shot{break-inside:avoid}nav.toc{break-after:page}a{color:inherit}}
 </style></head><body><div class="page"><h1>Manual do usuário — SSH Remote</h1><p class="version">Versão 0.1.0</p>
-<nav class="toc"><strong>Sumário</strong><ol><li><a href="#1-conhecendo-a-tela">Conhecendo a tela</a></li><li><a href="#2-cofre-de-senhas">Cofre de senhas</a></li><li><a href="#3-criando-conexoes">Criando conexões</a></li><li><a href="#4-conexao-rapida">Conexão rápida</a></li><li><a href="#5-organizando-com-pastas">Organizando com pastas</a></li><li><a href="#6-sessoes-abas-e-paineis">Sessões, abas e painéis</a></li><li><a href="#7-quedas-e-reconexao">Quedas e reconexão</a></li><li><a href="#8-reabrindo-a-ultima-sessao">Reabrindo a última sessão</a></li><li><a href="#9-pastas-que-passam-valores-adiante">Pastas que passam valores adiante</a></li><li><a href="#10-servidores-atras-de-um-bastiao-jump-host">Servidores atrás de um bastião (jump host)</a></li><li><a href="#11-importando-do-mremoteng">Importando do mRemoteNG</a></li><li><a href="#12-testes-de-conexao-e-seguranca">Testes de conexão e segurança</a></li><li><a href="#13-duvidas-frequentes">Dúvidas frequentes</a></li><li><a href="#14-ajuda-e-manual-dentro-do-aplicativo">Ajuda e manual dentro do aplicativo</a></li><li><a href="#15-tema-cores-do-terminal-e-preferencias">Tema, cores do terminal e preferências</a></li><li><a href="#16-servidores-com-codigo-de-verificacao-2fa">Servidores com código de verificação (2FA)</a></li><li><a href="#17-importando-do-ssh-config">Importando do ~/.ssh/config</a></li></ol></nav>
+<nav class="toc"><strong>Sumário</strong><ol><li><a href="#1-conhecendo-a-tela">Conhecendo a tela</a></li><li><a href="#2-cofre-de-senhas">Cofre de senhas</a></li><li><a href="#3-criando-conexoes">Criando conexões</a></li><li><a href="#4-conexao-rapida">Conexão rápida</a></li><li><a href="#5-organizando-com-pastas">Organizando com pastas</a></li><li><a href="#6-sessoes-abas-e-paineis">Sessões, abas e painéis</a></li><li><a href="#7-quedas-e-reconexao">Quedas e reconexão</a></li><li><a href="#8-reabrindo-a-ultima-sessao">Reabrindo a última sessão</a></li><li><a href="#9-pastas-que-passam-valores-adiante">Pastas que passam valores adiante</a></li><li><a href="#10-servidores-atras-de-um-bastiao-jump-host">Servidores atrás de um bastião (jump host)</a></li><li><a href="#11-importando-do-mremoteng">Importando do mRemoteNG</a></li><li><a href="#12-testes-de-conexao-e-seguranca">Testes de conexão e segurança</a></li><li><a href="#13-duvidas-frequentes">Dúvidas frequentes</a></li><li><a href="#14-ajuda-e-manual-dentro-do-aplicativo">Ajuda e manual dentro do aplicativo</a></li><li><a href="#15-tema-cores-do-terminal-e-preferencias">Tema, cores do terminal e preferências</a></li><li><a href="#16-servidores-com-codigo-de-verificacao-2fa">Servidores com código de verificação (2FA)</a></li><li><a href="#17-importando-do-ssh-config">Importando do ~/.ssh/config</a></li><li><a href="#18-exportar-e-importar-as-suas-conexoes">Exportar e importar as suas conexões</a></li></ol></nav>
 <section><h2 id="1-conhecendo-a-tela">1. Conhecendo a tela</h2><p>O SSH Remote reúne todas as suas conexões SSH numa árvore de pastas e abre cada uma em <strong>abas e painéis</strong> que você pode arrastar e dividir. Este capítulo mostra onde fica cada coisa.</p>
 
 <h3 id="1-1-a-janela-principal">1.1 A janela principal</h3><p>À esquerda fica a <strong>barra lateral</strong>, com as suas conexões. À direita fica a <strong>área de sessões</strong>, onde os terminais aparecem. Quando nenhuma sessão está aberta, a área mostra uma dica de como começar.</p>
@@ -319,7 +319,9 @@ code,kbd{font:.9em ui-monospace,Menlo,Consolas,monospace;background:#f3f4f6;bord
 
 <h3 id="13-9-ja-uso-o-openssh-posso-trazer-meus-hosts">13.9 Já uso o OpenSSH: posso trazer meus hosts?</h3><p>Sim. O botão <strong>Importar do ~/.ssh/config</strong> lê o arquivo (incluindo <code>Include</code>, <code>Host *</code> e <code>ProxyJump</code>) e cria as conexões numa pasta. Veja o capítulo <em>Importando do ~/.ssh/config</em>.</p>
 
-<h3 id="13-10-atalhos-e-gestos-uteis">13.10 Atalhos e gestos úteis</h3><table>
+<h3 id="13-10-como-faco-backup-ou-levo-as-conexoes-para-outro-computador">13.10 Como faço backup ou levo as conexões para outro computador?</h3><p>Use <strong>Exportar conexões</strong> e depois <strong>Importar</strong> no outro computador (capítulo <em>Exportar e importar as suas conexões</em>). As <strong>senhas não vão</strong> no arquivo: informe-as de novo depois de importar.</p>
+
+<h3 id="13-11-atalhos-e-gestos-uteis">13.11 Atalhos e gestos úteis</h3><table>
 <thead>
 <tr>
 <th>Quero…</th>
@@ -392,7 +394,7 @@ code,kbd{font:.9em ui-monospace,Menlo,Consolas,monospace;background:#f3f4f6;bord
 </tr>
 </tbody></table>
 
-<h3 id="13-11-atalhos-de-teclado">13.11 Atalhos de teclado</h3><p>Os atalhos do aplicativo usam <strong>Ctrl+Shift+…</strong> para <strong>não tomar</strong> as teclas que os programas de terminal usam (Ctrl+C, Ctrl+D, Ctrl+W, Ctrl+F…).</p>
+<h3 id="13-12-atalhos-de-teclado">13.12 Atalhos de teclado</h3><p>Os atalhos do aplicativo usam <strong>Ctrl+Shift+…</strong> para <strong>não tomar</strong> as teclas que os programas de terminal usam (Ctrl+C, Ctrl+D, Ctrl+W, Ctrl+F…).</p>
 <table>
 <thead>
 <tr>
@@ -447,7 +449,7 @@ code,kbd{font:.9em ui-monospace,Menlo,Consolas,monospace;background:#f3f4f6;bord
 </tbody></table>
 <p>Com uma caixa de diálogo aberta, os atalhos ficam desativados.</p>
 
-<h3 id="13-12-o-que-este-aplicativo-ainda-nao-faz">13.12 O que este aplicativo ainda não faz</h3><p>Hoje ele <strong>não</strong> faz transferência de arquivos (SFTP), redirecionamento de portas, nem exporta as conexões. Também não abre RDP ou VNC: é só SSH.</p>
+<h3 id="13-13-o-que-este-aplicativo-ainda-nao-faz">13.13 O que este aplicativo ainda não faz</h3><p>Hoje ele <strong>não</strong> faz transferência de arquivos (SFTP) nem redirecionamento de portas. Também não abre RDP ou VNC: é só SSH.</p>
 
 </section>
 <section><h2 id="14-ajuda-e-manual-dentro-do-aplicativo">14. Ajuda e manual dentro do aplicativo</h2><p>Este manual também está <strong>dentro do aplicativo</strong>, sempre à mão e <strong>sem precisar de internet</strong>. Ele acompanha a versão que você está usando: o que você lê aqui é o que o aplicativo faz.</p>
@@ -514,4 +516,18 @@ code,kbd{font:.9em ui-monospace,Menlo,Consolas,monospace;background:#f3f4f6;bord
 
 <div class="shot"><figure><img src="img/17-resultado.png" alt="O resultado" loading="lazy"></figure><ol class="legend"><li>Pasta criada pela importação.</li><li><code>ProxyJump bastion</code> virou o jump host desta conexão.</li></ol></div>
 <div class="note atencao"><strong>Atenção:</strong> O que o aplicativo <strong>não</strong> representa é avisado, não escondido: <code>ProxyCommand</code>, blocos <code>Match</code>, <code>ProxyJump</code> com vários saltos (só o último é usado) e saltos que não são um <code>Host</code> do arquivo.</div>
+</section>
+<section><h2 id="18-exportar-e-importar-as-suas-conexoes">18. Exportar e importar as suas conexões</h2><p>Para fazer <strong>backup</strong> ou levar as suas conexões a outro computador, exporte-as para um arquivo. O arquivo guarda a <strong>árvore de pastas, os endereços, usuários, chaves, jump hosts, cores e configurações</strong>. As <strong>senhas não vão no arquivo</strong>, de propósito.</p>
+
+<h3 id="18-1-exportando-tudo">18.1 Exportando tudo</h3><p>Clique em <strong>Exportar conexões</strong> (a seta para baixo, na barra de ferramentas), escolha onde salvar e pronto: o arquivo é um JSON legível. A barra de status confirma quantas conexões e pastas foram exportadas.</p>
+
+<div class="shot"><figure><img src="img/18-exportar.png" alt="Exportando tudo" loading="lazy"></figure><ol class="legend"><li><strong>Exportar conexões</strong>.</li><li>Resultado: sempre <strong>sem senhas</strong>.</li></ol></div>
+<div class="note atencao"><strong>Atenção:</strong> As <strong>senhas ficam de fora</strong> porque o arquivo pode ser enviado, guardado em nuvem ou aberto por outra pessoa. Depois de importar em outro computador, informe a senha de cada conexão em <strong>Editar</strong> (ou herde de uma pasta).</div>
+<div class="note dica"><strong>Dica:</strong> Para exportar <strong>só uma pasta</strong> (ou uma conexão), clique nela com o botão direito e escolha <strong>Exportar…</strong>.</div>
+<h3 id="18-2-exportando-so-uma-pasta">18.2 Exportando só uma pasta</h3><p>No menu de contexto de uma <strong>pasta</strong> ou <strong>conexão</strong>, <strong>Exportar…</strong> leva só aquele item e tudo o que há dentro dele. Serve para compartilhar um ambiente com a equipe.</p>
+
+<div class="shot"><figure><img src="img/18-exportar-pasta.png" alt="Exportando só uma pasta" loading="lazy"></figure><ol class="legend"><li>Exporta a pasta <strong>Produção</strong> e as conexões dela.</li></ol></div>
+<h3 id="18-3-importando-o-arquivo-de-volta">18.3 Importando o arquivo de volta</h3><p>O botão <strong>Importar</strong> (o mesmo do mRemoteNG) reconhece o arquivo exportado pelo aplicativo e mostra a <strong>prévia</strong>: aqui, só a conexão que você apagou é <strong>nova</strong>; o resto <strong>já existe</strong> e não é duplicado. Como o arquivo não tem senhas, o aplicativo avisa que elas devem ser informadas depois.</p>
+
+<div class="shot"><figure><img src="img/18-importar.png" alt="Importando o arquivo de volta" loading="lazy"></figure><ol class="legend"><li>Lembrete: as senhas não estão no arquivo.</li><li>Traz de volta só o que falta.</li></ol></div>
 </section></div></body></html>
