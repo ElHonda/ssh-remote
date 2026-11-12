@@ -2,6 +2,13 @@ import { Channel, invoke } from "@tauri-apps/api/core";
 import type { CmdError, Effective, FolderView, ImportPreview, MergeMode, Node, PromptRequest, Settings } from "../types";
 import type { CloseInfo, SessionApi } from "./session";
 
+export interface VaultStatus {
+  exists: boolean;
+  unlocked: boolean;
+  /** A senha mestra está guardada no cofre do sistema (abre sozinho na próxima vez). */
+  remembered: boolean;
+}
+
 export type AskPromptFn = (request: PromptRequest) => Promise<string[] | null>;
 
 /** Canal das perguntas do servidor: cada mensagem vira uma pergunta ao usuário e a resposta volta por `session_answer`. */
@@ -16,8 +23,14 @@ function promptChannel(ask: AskPromptFn): Channel<PromptRequest> {
 }
 
 export const api = {
-  vaultStatus: () => invoke<{ exists: boolean; unlocked: boolean }>("vault_status"),
-  vaultUnlock: (password: string) => invoke<void>("vault_unlock", { password }),
+  vaultStatus: () => invoke<VaultStatus>("vault_status"),
+  /** `remember`: guarda a senha mestra no cofre do sistema. `remember_error` vem preenchido se o sistema recusou. */
+  vaultUnlock: (password: string, remember = false) =>
+    invoke<{ remember_error: string | null }>("vault_unlock", { password, remember }),
+  /** Na abertura: abre o cofre com a senha lembrada no cofre do sistema, se houver. */
+  vaultAutoUnlock: () => invoke<{ unlocked: boolean; notice: string | null }>("vault_auto_unlock"),
+  /** Esquece a senha mestra guardada no cofre do sistema (o cofre de senhas não é tocado). */
+  vaultForget: () => invoke<void>("vault_forget"),
   setSecret: (id: string, password: string | null) => invoke<void>("set_secret", { id, password }),
   /** Copia a senha do cofre de `from` para `to` (duplicar). false = não havia senha. */
   copySecret: (from: string, to: string) => invoke<boolean>("copy_secret", { from, to }),

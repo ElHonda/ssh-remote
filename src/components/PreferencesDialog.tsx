@@ -28,7 +28,14 @@ function SchemePreview({ id, size }: { id: string; size: number }) {
   );
 }
 
-export function PreferencesDialog({ onClose }: { onClose: () => void }) {
+interface PrefsProps {
+  /** Estado do cofre de senhas (para a seção de segurança). */
+  vault: { exists: boolean; unlocked: boolean; remembered: boolean };
+  onForgetVault: () => void;
+  onClose: () => void;
+}
+
+export function PreferencesDialog({ vault, onForgetVault, onClose }: PrefsProps) {
   const { settings, update } = useSettings();
 
   useEffect(() => {
@@ -85,6 +92,21 @@ export function PreferencesDialog({ onClose }: { onClose: () => void }) {
             <input type="checkbox" checked={settings.confirm_close_session} onChange={(e) => update({ confirm_close_session: e.target.checked })} />
             Perguntar antes de fechar uma sessão ativa
           </label>
+        </section>
+
+        <section>
+          <h4>Segurança</h4>
+          {vault.remembered ? (
+            <>
+              <p className="hint">A senha mestra está guardada no <b>cofre do sistema</b>: o cofre de senhas abre sozinho ao iniciar o aplicativo.</p>
+              <div><button type="button" onClick={onForgetVault}>Esquecer a senha guardada</button></div>
+            </>
+          ) : (
+            <p className="hint">
+              Para não digitar a senha mestra toda vez, marque <b>Lembrar neste computador</b> ao desbloquear o cofre. Ela fica no cofre do sistema
+              (Credential Manager, Keychain ou Secret Service), protegida pela sua conta.
+            </p>
+          )}
         </section>
 
         <div className="actions"><button type="button" className="primary" onClick={onClose}>Fechar</button></div>

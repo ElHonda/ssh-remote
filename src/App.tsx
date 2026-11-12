@@ -100,7 +100,7 @@ export default function App() {
   const [nodes, setNodes] = useState<Node[]>([]);
   const [modal, setModal] = useState<Modal>(null);
   const [status, setStatusRaw] = useState<{ text: string; tone: Tone }>({ text: "Pronto", tone: "info" });
-  const [vault, setVault] = useState({ exists: false, unlocked: false });
+  const [vault, setVault] = useState({ exists: false, unlocked: false, remembered: false });
   const [unlockError, setUnlockError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -177,7 +177,13 @@ export default function App() {
     void api.getSettings().then((s) => setSettings(normalizeSettings(s))).catch(() => undefined); // sem arquivo: ficam os padrões
     void api.listConnections().then(setNodes);
     void refreshEffective();
-    void ensureVault();
+    // Se a senha mestra foi lembrada no cofre do sistema, o cofre abre sozinho; senão, pede a senha.
+    void (async () => {
+      const auto = await api.vaultAutoUnlock().catch(() => null);
+      if (auto?.notice) setStatusRaw({ text: auto.notice, tone: "error" });
+      await refreshVault();
+      if (!auto?.unlocked) await ensureVault();
+    })();
   }, [ensureVault, refreshEffective]);
 
   useEffect(() => {
@@ -647,12 +653,13 @@ export default function App() {
     return () => { window.removeEventListener("beforeunload", flush); void a.flush(); };
   }, []);
 
-  const submitUnlock = async (pw: string, m: Extract<Modal, { kind: "unlock" }>) => {
+  const submitUnlock = async (pw: string, remember: boolean, m: Extract<Modal, { kind: "unlock" }>) => {
     try {
-      await api.vaultUnlock(pw);
+      const out = await api.vaultUnlock(pw, remember);
       await refreshVault();
       setModal(null);
-      setStatus("Cofre desbloqueado", "ok");
+      if (out.remember_error) setStatus(`Cofre desbloqueado, mas não foi possível lembrar a senha no cofre do sistema: ${out.remember_error}`, "error");
+      else setStatus(remember ? "Cofre desbloqueado; a senha mestra ficou guardada neste computador" : "Cofre desbloqueado", "ok");
       m.resolve(true);
     } catch (raw) {
       const e = asCmdError(raw);
@@ -794,7 +801,16 @@ export default function App() {
           />
         );
       })()}
-      {modal?.kind === "prefs" && <PreferencesDialog onClose={() => setModal(null)} />}
+      {modal?.kind === "prefs" && (
+        <PreferencesDialog
+          vault={vault}
+          onForgetVault={async () => {
+            try { await api.vaultForget(); await refreshVault(); setStatus("Senha mestra esquecida: o cofre pedirá a senha ao iniciar", "ok"); }
+            catch { setStatus("Não foi possível esquecer a senha guardada no cofre do sistema", "error"); }
+          }}
+          onClose={() => setModal(null)}
+        />
+      )}
       {modal?.kind === "about" && <AboutDialog appVersion={__APP_VERSION__} manual={manual} onClose={() => setModal(null)} />}
       {modal?.kind === "unlock" && (
         <PasswordModal
@@ -807,7 +823,8 @@ export default function App() {
           submitLabel={vault.exists ? "Desbloquear" : "Criar cofre"}
           cancelLabel="Agora não"
           onCancel={() => { modal.resolve(false); setModal(null); }}
-          onSubmit={(pw) => void submitUnlock(pw, modal)}
+          remember={{ label: "Lembrar neste computador (cofre do sistema)" }}
+          onSubmit={(pw, remember) => void submitUnlock(pw, remember, modal)}
         />
       )}
       {modal?.kind === "edit" && (
