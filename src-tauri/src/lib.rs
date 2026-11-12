@@ -34,6 +34,7 @@ pub fn run() {
             commands::session_write,
             commands::session_resize,
             commands::session_close,
+            commands::session_answer,
         ])
         .run(tauri::generate_context!())
         .expect("erro ao iniciar o app");

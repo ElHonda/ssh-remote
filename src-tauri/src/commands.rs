@@ -2,8 +2,8 @@ use crate::import::apply;
 use crate::import::merge::{MergeMode, MergeSummary};
 use crate::model::{ImportReport, Node};
 use crate::resolve::{self, Effective, FolderView};
-use crate::sessions::Sessions;
-use crate::ssh::session::{self, CloseReason, Input, Output, SshError, Target};
+use crate::sessions::{Prompts, Sessions};
+use crate::ssh::session::{self, CloseReason, Input, Output, Prompter, SshError, Target};
 use crate::target::{build_target, TargetError};
 use crate::{store, vault::Vault};
 use serde::Serialize;
@@ -11,12 +11,13 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use tauri::ipc::{Channel, InvokeResponseBody};
 use tauri::State;
-use tokio::sync::mpsc;
+use tokio::sync::{mpsc, oneshot};
 
 #[derive(Default)]
 pub struct AppState {
     vault: Mutex<Option<Vault>>,
     sessions: Arc<Sessions>,
+    prompts: Arc<Prompts>,
 }
 
 /// Erro serializável para o frontend, com variantes tipadas para host key.
@@ -40,6 +41,7 @@ pub enum CmdError {
     VaultLocked,
     /// Credenciais recusadas: repetir sozinho só bloquearia a conta.
     AuthFailed,
+    AuthCancelled,
     Message {
         message: String,
     },
@@ -70,6 +72,7 @@ impl From<SshError> for CmdError {
             },
             SshError::PassphraseRequired { path } => CmdError::PassphraseRequired { path },
             SshError::AuthFailed => CmdError::AuthFailed,
+            SshError::AuthCancelled => CmdError::AuthCancelled,
             other => CmdError::Message {
                 message: other.to_string(),
             },
@@ -290,14 +293,64 @@ pub fn trust_host(host: String, port: u16, fingerprint: String) -> Result<(), Cm
     store::trust_host(&host, port, &fingerprint).map_err(msg)
 }
 
+/// Quanto tempo o usuário tem para responder a uma pergunta do servidor (keyboard-interactive).
+const PROMPT_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(120);
+
+/// Pergunta do servidor entregue ao frontend (que responde com `session_answer`).
+#[derive(Serialize)]
+pub struct PromptEvent {
+    id: String,
+    #[serde(flatten)]
+    request: session::PromptRequest,
+}
+
+/// Monta o `Prompter`: manda a pergunta pelo canal, espera a resposta (ou o tempo esgotar).
+fn make_prompter(state: &AppState, on_prompt: Channel<PromptEvent>) -> Prompter {
+    let registry = state.prompts.clone();
+    Prompter(Arc::new(move |request| {
+        let registry = registry.clone();
+        let on_prompt = on_prompt.clone();
+        Box::pin(async move {
+            let id = uuid::Uuid::new_v4().to_string();
+            let (tx, rx) = oneshot::channel();
+            registry.insert(id.clone(), tx);
+            if on_prompt
+                .send(PromptEvent {
+                    id: id.clone(),
+                    request,
+                })
+                .is_err()
+            {
+                registry.forget(&id);
+                return None;
+            }
+            match tokio::time::timeout(PROMPT_TIMEOUT, rx).await {
+                Ok(Ok(answers)) => answers,
+                _ => {
+                    registry.forget(&id);
+                    None
+                }
+            }
+        })
+    }))
+}
+
+/// Resposta do usuário a uma pergunta do servidor; `answers: null` = cancelou.
+#[tauri::command]
+pub fn session_answer(state: State<'_, AppState>, prompt_id: String, answers: Option<Vec<String>>) {
+    state.prompts.answer(&prompt_id, answers);
+}
+
 /// Teste de conexão somente leitura: autentica e desconecta; nunca executa comandos.
 #[tauri::command]
 pub async fn test_connection(
     state: State<'_, AppState>,
     id: String,
     passphrase: Option<String>,
+    on_prompt: Channel<PromptEvent>,
 ) -> Result<(), CmdError> {
-    let target = target_for(&state, &id, passphrase)?;
+    let target =
+        target_for(&state, &id, passphrase)?.with_prompter(make_prompter(&state, on_prompt));
     session::probe(&target).await.map_err(Into::into)
 }
 
@@ -332,8 +385,10 @@ pub async fn session_open(
     passphrase: Option<String>,
     on_output: Channel<InvokeResponseBody>,
     on_close: Channel<CloseInfo>,
+    on_prompt: Channel<PromptEvent>,
 ) -> Result<(), CmdError> {
-    let target = target_for(&state, &id, passphrase)?;
+    let target =
+        target_for(&state, &id, passphrase)?.with_prompter(make_prompter(&state, on_prompt));
     let (otx, mut orx) = mpsc::unbounded_channel::<Output>();
     let tx = session::open_shell(target, cols, rows, otx).await?;
     state.sessions.insert(session_id.clone(), tx);

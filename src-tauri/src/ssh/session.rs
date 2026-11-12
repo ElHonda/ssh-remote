@@ -2,6 +2,9 @@
 
 use russh::keys::{load_secret_key, HashAlg, PrivateKeyWithHashAlg, PublicKeyOrCertificate};
 use russh::{client, ChannelMsg, Disconnect};
+use serde::Serialize;
+use std::future::Future;
+use std::pin::Pin;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::sync::mpsc;
@@ -44,6 +47,101 @@ pub enum Auth {
     },
     /// Chaves do agente SSH (`SSH_AUTH_SOCK`).
     Agent,
+    /// Keyboard-interactive. `password` (do cofre) responde sozinha a um pedido de senha; o que
+    /// sobrar vai para `prompter`, que pergunta ao usuário.
+    Interactive {
+        password: Option<String>,
+        prompter: Option<Prompter>,
+    },
+}
+
+/// Um campo pedido pelo servidor (ex.: "Password: " ou "Verification code: ").
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct PromptItem {
+    pub prompt: String,
+    /// true = o que o usuário digita pode aparecer na tela (código de uso único); false = oculto.
+    pub echo: bool,
+}
+
+/// Um pedido de resposta do servidor, entregue ao usuário.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct PromptRequest {
+    pub host: String,
+    pub user: String,
+    pub name: String,
+    pub instructions: String,
+    pub prompts: Vec<PromptItem>,
+}
+
+pub type PromptFuture = Pin<Box<dyn Future<Output = Option<Vec<String>>> + Send>>;
+
+/// Pergunta ao usuário. Devolve uma resposta por prompt, ou `None` se ele cancelou.
+#[derive(Clone)]
+pub struct Prompter(pub Arc<dyn Fn(PromptRequest) -> PromptFuture + Send + Sync>);
+
+impl std::fmt::Debug for Prompter {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Prompter(..)")
+    }
+}
+
+impl Target {
+    /// Liga o `Prompter` a este alvo e a todos os saltos que usam autenticação interativa.
+    pub fn with_prompter(mut self, p: Prompter) -> Self {
+        let attach = |auth: &mut Auth| {
+            if let Auth::Interactive { prompter, .. } = auth {
+                *prompter = Some(p.clone());
+            }
+        };
+        attach(&mut self.auth);
+        for hop in &mut self.via {
+            attach(&mut hop.auth);
+        }
+        self
+    }
+}
+
+/// Máximo de rodadas de perguntas do servidor (evita laço infinito com um servidor mal comportado).
+const MAX_INTERACTIVE_ROUNDS: usize = 8;
+
+/// O prompt pede a senha da conta (e não código, token, nova senha…)?
+fn looks_like_password(prompt: &str) -> bool {
+    let p = prompt.to_lowercase();
+    let asks_password = p.contains("password") || p.contains("senha");
+    let is_something_else = [
+        "code",
+        "código",
+        "codigo",
+        "otp",
+        "token",
+        "verification",
+        "verificação",
+        "new ",
+        "nova ",
+        "retype",
+        "again",
+        "confirm",
+        "current",
+    ]
+    .iter()
+    .any(|w| p.contains(w));
+    asks_password && !is_something_else
+}
+
+/// Respostas que dispensam o usuário: só quando há senha guardada, ela ainda não foi tentada e
+/// **todos** os prompts da rodada pedem a senha. Se o servidor voltar a pedir a senha (porque ela
+/// estava errada), a pergunta vai para o usuário em vez de repetir a mesma senha.
+pub fn auto_answers(
+    prompts: &[PromptItem],
+    password: Option<&str>,
+    already_used: bool,
+) -> Option<Vec<String>> {
+    let pw = password?;
+    if already_used || prompts.is_empty() || !prompts.iter().all(|p| looks_like_password(&p.prompt))
+    {
+        return None;
+    }
+    Some(vec![pw.to_string(); prompts.len()])
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -66,6 +164,8 @@ pub enum SshError {
         path: String,
     },
     AuthFailed,
+    /// O usuário cancelou uma pergunta do servidor (keyboard-interactive).
+    AuthCancelled,
     Other(String),
 }
 
@@ -88,6 +188,7 @@ impl std::fmt::Display for SshError {
             ),
             SshError::PassphraseRequired { path } => write!(f, "a chave {path} exige passphrase"),
             SshError::AuthFailed => write!(f, "autenticação recusada"),
+            SshError::AuthCancelled => write!(f, "autenticação cancelada"),
             SshError::Other(e) => write!(f, "{e}"),
         }
     }
@@ -177,7 +278,74 @@ async fn authenticate(session: &mut client::Handle<Client>, t: &Target) -> Resul
                 .success()
         }
         Auth::Agent => authenticate_with_agent(session, &t.user).await?,
+        Auth::Interactive { password, prompter } => {
+            authenticate_interactive(session, t, password.as_deref(), prompter.as_ref()).await?
+        }
     })
+}
+
+async fn authenticate_interactive(
+    session: &mut client::Handle<Client>,
+    t: &Target,
+    password: Option<&str>,
+    prompter: Option<&Prompter>,
+) -> Result<bool, SshError> {
+    use client::KeyboardInteractiveAuthResponse as R;
+    let mut resp = session
+        .authenticate_keyboard_interactive_start(t.user.clone(), None)
+        .await
+        .map_err(other)?;
+    let mut password_used = false;
+    for _ in 0..MAX_INTERACTIVE_ROUNDS {
+        match resp {
+            R::Success => return Ok(true),
+            R::Failure { .. } => return Ok(false),
+            R::InfoRequest {
+                name,
+                instructions,
+                prompts,
+            } => {
+                let items: Vec<PromptItem> = prompts
+                    .into_iter()
+                    .map(|p| PromptItem {
+                        prompt: p.prompt,
+                        echo: p.echo,
+                    })
+                    .collect();
+                let answers = if items.is_empty() {
+                    Vec::new() // rodada só informativa (banner): responde vazio
+                } else if let Some(a) = auto_answers(&items, password, password_used) {
+                    password_used = true;
+                    a
+                } else {
+                    let Some(prompter) = prompter else {
+                        return Err(other(
+                            "o servidor pediu uma resposta interativa, mas não há como perguntar ao usuário",
+                        ));
+                    };
+                    let req = PromptRequest {
+                        host: t.host.clone(),
+                        user: t.user.clone(),
+                        name,
+                        instructions,
+                        prompts: items.clone(),
+                    };
+                    match (prompter.0)(req).await {
+                        Some(a) if a.len() == items.len() => a,
+                        Some(_) => return Err(other("respostas incompletas")),
+                        None => return Err(SshError::AuthCancelled),
+                    }
+                };
+                resp = session
+                    .authenticate_keyboard_interactive_respond(answers)
+                    .await
+                    .map_err(other)?;
+            }
+        }
+    }
+    Err(other(
+        "o servidor fez perguntas demais na autenticação interativa",
+    ))
 }
 
 #[cfg(unix)]
@@ -355,4 +523,79 @@ pub async fn open_shell(
         let _ = out.send(Output::Closed(reason));
     });
     Ok(tx)
+}
+
+#[cfg(test)]
+mod interactive_tests {
+    use super::*;
+
+    fn item(p: &str) -> PromptItem {
+        PromptItem {
+            prompt: p.into(),
+            echo: false,
+        }
+    }
+
+    #[test]
+    fn recognizes_ordinary_password_prompts() {
+        for p in [
+            "Password: ",
+            "Password:",
+            "alice@host's password: ",
+            "Senha: ",
+            "Enter your password",
+            "PASSWORD",
+        ] {
+            assert!(looks_like_password(p), "{p:?} deveria ser senha");
+        }
+    }
+
+    #[test]
+    fn never_treats_codes_tokens_or_password_changes_as_the_account_password() {
+        for p in [
+            "Verification code: ",
+            "One-time password (OTP): ",
+            "Enter token: ",
+            "Código de verificação: ",
+            "Duo passcode or option (1-3): ",
+            "New password: ",
+            "Nova senha: ",
+            "Retype new password: ",
+            "(current) UNIX password: ",
+            "Confirm password: ",
+            "Enter password again: ",
+            "",
+        ] {
+            assert!(!looks_like_password(p), "{p:?} NÃO é a senha da conta");
+        }
+    }
+
+    #[test]
+    fn auto_answers_only_when_every_prompt_is_the_password_and_it_was_not_tried() {
+        let pw = Some("segredo");
+        assert_eq!(
+            auto_answers(&[item("Password: ")], pw, false),
+            Some(vec!["segredo".into()])
+        );
+        // Já tentada: se o servidor pede de novo, a senha estava errada → pergunta ao usuário.
+        assert_eq!(auto_answers(&[item("Password: ")], pw, true), None);
+        // Sem senha guardada.
+        assert_eq!(auto_answers(&[item("Password: ")], None, false), None);
+        // Código: nunca recebe a senha.
+        assert_eq!(
+            auto_answers(&[item("Verification code: ")], pw, false),
+            None
+        );
+        // Rodada mista: nada é automático (a senha não vai ao prompt errado).
+        assert_eq!(
+            auto_answers(
+                &[item("Password: "), item("Verification code: ")],
+                pw,
+                false
+            ),
+            None
+        );
+        // Rodada vazia (só banner).
+        assert_eq!(auto_answers(&[], pw, false), None);
+    }
 }

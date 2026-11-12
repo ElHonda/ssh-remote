@@ -66,6 +66,14 @@ fn build_one(
     let a = &eff.auth.value;
     let auth = match a.method {
         AuthMethod::Agent => Auth::Agent,
+        // Senha guardada (se houver e o cofre estiver aberto) responde sozinha ao 1º pedido de senha;
+        // o resto (código do 2FA…) é perguntado ao usuário. Sem senha guardada, tudo é perguntado.
+        AuthMethod::Interactive => Auth::Interactive {
+            password: vault
+                .and_then(|v| a.secret_ref.as_deref().and_then(|r| v.get(r)))
+                .map(str::to_string),
+            prompter: None,
+        },
         AuthMethod::Key => Auth::Key {
             path: a
                 .key_path
