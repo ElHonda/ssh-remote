@@ -31,6 +31,7 @@ import { BroadcastDialog, type BroadcastPanel } from "./components/BroadcastDial
 import { SnippetPalette } from "./components/SnippetPalette";
 import { validateSnippet, payload as snippetPayload } from "./lib/snippets";
 import { withoutPopouts } from "./lib/layout";
+import { commandHistory } from "./lib/history-store";
 import { findConnection, findNode } from "./lib/tree";
 import { ConnectionTree } from "./components/ConnectionTree";
 import { TerminalPane } from "./components/TerminalPane";
@@ -130,6 +131,7 @@ export default function App() {
   const bcastWasActive = useRef(false);
   const askPrompt = useAskPrompt();
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
+  const [settingsReady, setSettingsReady] = useState(false);
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
   // Avisa quando a transmissão acaba (parada, ou porque restou uma sessão só).
@@ -170,6 +172,20 @@ export default function App() {
     setSettings(next);
     void api.saveSettings(next).catch(() => setStatusRaw({ text: "Não foi possível salvar as preferências", tone: "error" }));
   }, []);
+  // Histórico de comandos: com "guardar neste computador" lê o arquivo ao iniciar e grava com um pequeno atraso
+  // depois de cada mudança (e ao fechar). Em "só em memória" ou desligado, nada vai ao disco.
+  useEffect(() => {
+    if (!settingsReady || settings.command_assist !== "saved") return;
+    let alive = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const save = () => { void api.saveHistory(commandHistory.toData()).catch(() => undefined); };
+    void api.loadHistory().then((raw) => { if (alive) commandHistory.merge(raw); }).catch(() => undefined);
+    const off = commandHistory.onChange(() => { clearTimeout(timer); timer = setTimeout(save, 1500); });
+    const flush = () => { if (timer) { clearTimeout(timer); save(); } };
+    window.addEventListener("beforeunload", flush);
+    return () => { alive = false; off(); flush(); window.removeEventListener("beforeunload", flush); };
+  }, [settingsReady, settings.command_assist]);
+
   const settingsApi = useMemo<SettingsApi>(() => ({ settings, theme, update: updateSettings }), [settings, theme, updateSettings]);
   const [tabMenu, setTabMenu] = useState<{ panelId: string; x: number; y: number; doc?: Document } | null>(null);
   const [nodeMenu, setNodeMenu] = useState<{ nodeId: string; x: number; y: number } | null>(null);
@@ -206,7 +222,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    void api.getSettings().then((s) => setSettings(normalizeSettings(s))).catch(() => undefined); // sem arquivo: ficam os padrões
+    void api.getSettings().then((s) => setSettings(normalizeSettings(s))).catch(() => undefined).finally(() => setSettingsReady(true)); // sem arquivo: ficam os padrões
     void api.listSnippets().then(setSnippets).catch(() => undefined);
     void api.listConnections().then(setNodes);
     void refreshEffective();
@@ -962,6 +978,18 @@ export default function App() {
       {modal?.kind === "prefs" && (
         <PreferencesDialog
           vault={vault}
+          onClearHistory={async () => {
+            const { ok } = await confirm({
+              tone: "danger",
+              title: "Apagar o histórico de comandos?",
+              message: <>Os <b>{commandHistory.size()}</b> comandos lembrados deste computador serão apagados (da memória e do disco). Isso não afeta os servidores.</>,
+              confirmLabel: "Apagar",
+            });
+            if (!ok) return;
+            commandHistory.clear();
+            try { await api.clearHistory(); setStatus("Histórico de comandos apagado", "ok"); }
+            catch { setStatus("Apagado da memória, mas não foi possível apagar o arquivo", "error"); }
+          }}
           onForgetVault={async () => {
             try { await api.vaultForget(); await refreshVault(); setStatus("Senha mestra esquecida: o cofre pedirá a senha ao iniciar", "ok"); }
             catch { setStatus("Não foi possível esquecer a senha guardada no cofre do sistema", "error"); }

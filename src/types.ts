@@ -125,6 +125,8 @@ export interface ImportPreview {
 import type { TerminalMouseMode } from "./lib/terminal-mouse";
 
 export type ThemePref = "dark" | "light" | "system";
+export type CommandAssistMode = "off" | "session" | "saved";
+export type CommandScope = "connection" | "global";
 
 /** Preferências do usuário (espelha `store::Settings` no backend). */
 export interface Settings {
@@ -138,6 +140,10 @@ export interface Settings {
   terminal_font_size: number;
   /** Mouse no terminal: menu, estilo PuTTY ou estilo Windows Terminal. */
   terminal_mouse: TerminalMouseMode;
+  /** Assistente de comandos: desligado, só em memória ou guardado neste computador. */
+  command_assist: CommandAssistMode;
+  /** De onde vêm as sugestões: a própria conexão ou o histórico global. */
+  command_scope: CommandScope;
 }
 
 /** Comando salvo para enviar à sessão ativa. */
