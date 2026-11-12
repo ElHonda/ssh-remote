@@ -20,6 +20,7 @@ Versão 0.1.0. Este manual é gerado automaticamente (`mise run docs`): não edi
 14. [Ajuda e manual dentro do aplicativo](#14-ajuda-e-manual-dentro-do-aplicativo)
 15. [Tema, cores do terminal e preferências](#15-tema-cores-do-terminal-e-preferencias)
 16. [Servidores com código de verificação (2FA)](#16-servidores-com-codigo-de-verificacao-2fa)
+17. [Importando do ~/.ssh/config](#17-importando-do-ssh-config)
 
 ## 1. Conhecendo a tela
 
@@ -191,7 +192,7 @@ Com o **Agente SSH**, o aplicativo usa as chaves que já estão carregadas no ag
 
 1. Explicação do modo agente.
 
-> **Atenção:** O agente SSH está disponível no Linux e no macOS. No Windows, use senha ou chave.
+> **Dica:** No **Windows**, o aplicativo usa o serviço **OpenSSH Authentication Agent** (inicie-o em *Serviços* e carregue a chave com `ssh-add`) ou o **Pageant**. Se nenhum estiver ativo, a mensagem de erro diz o que fazer.
 
 ### 3.5 Conexão salva
 
@@ -781,7 +782,11 @@ Sim, e sem repetir: defina o usuário e a senha **na pasta** e marque **Herdar d
 
 Use a autenticação **Interativa** na conexão (capítulo *Servidores com código de verificação*). O aplicativo mostra as perguntas do servidor e envia as suas respostas; a senha guardada, se houver, responde sozinha ao pedido de senha.
 
-### 13.9 Atalhos e gestos úteis
+### 13.9 Já uso o OpenSSH: posso trazer meus hosts?
+
+Sim. O botão **Importar do ~/.ssh/config** lê o arquivo (incluindo `Include`, `Host *` e `ProxyJump`) e cria as conexões numa pasta. Veja o capítulo *Importando do ~/.ssh/config*.
+
+### 13.10 Atalhos e gestos úteis
 
 | Quero… | Faça |
 |---|---|
@@ -802,7 +807,7 @@ Use a autenticação **Interativa** na conexão (capítulo *Servidores com códi
 | Mover conexões entre pastas | **Arraste** e solte na pasta |
 | Ver o que vale numa conexão que herda | **Editar** na conexão |
 
-### 13.10 Atalhos de teclado
+### 13.11 Atalhos de teclado
 
 Os atalhos do aplicativo usam **Ctrl+Shift+…** para **não tomar** as teclas que os programas de terminal usam (Ctrl+C, Ctrl+D, Ctrl+W, Ctrl+F…).
 
@@ -822,7 +827,7 @@ Os atalhos do aplicativo usam **Ctrl+Shift+…** para **não tomar** as teclas q
 
 Com uma caixa de diálogo aberta, os atalhos ficam desativados.
 
-### 13.11 O que este aplicativo ainda não faz
+### 13.12 O que este aplicativo ainda não faz
 
 Hoje ele **não** faz transferência de arquivos (SFTP), redirecionamento de portas, nem exporta as conexões. Também não abre RDP ou VNC: é só SSH.
 
@@ -996,3 +1001,33 @@ A conexão **vpn-2fa** tem a senha no cofre: o aplicativo a enviou sozinho e per
 > **Atenção:** A senha guardada é enviada **uma única vez**. Se o servidor voltar a pedi-la (porque estava errada), a pergunta aparece para você, em vez de repetir a mesma senha.
 
 > **Dica:** Só **pedidos de senha** são respondidos sozinhos. Códigos, tokens e trocas de senha **sempre** são perguntados a você.
+
+## 17. Importando do ~/.ssh/config
+
+Se você já usa o **OpenSSH**, os seus hosts provavelmente estão no arquivo `~/.ssh/config`. O aplicativo lê esse arquivo e transforma cada **Host** numa conexão, com a mesma lógica do OpenSSH: o **primeiro valor** de cada opção vale, e blocos como `Host *` aplicam-se aos hosts que casam.
+
+### 17.1 A prévia da importação
+
+Clique em **Importar do ~/.ssh/config** (o ícone de arquivo, na barra de ferramentas) e escolha o arquivo: o seletor já abre em `~/.ssh/config`, se ele existir. Antes de gravar, o aplicativo mostra **o que vai acontecer** e, principalmente, os **avisos**: o que ele ignorou ou aproximou. Como o arquivo não guarda senhas, o cofre **não** é usado.
+
+![A prévia da importação](img/17-previa.png)
+
+**Na imagem:**
+
+1. **Avisos** para revisar antes de importar.
+2. Grava as conexões novas.
+
+> **Dica:** Reimportar é seguro: os itens ganham identificadores estáveis, então o que já existe **não é duplicado**. Em **Adicionar e atualizar**, nome, endereço, porta e usuário são atualizados; chave, jump host e reconexão que você ajustou aqui são mantidos.
+
+### 17.2 O resultado
+
+Os hosts entram numa pasta chamada **~/.ssh/config**. `HostName`, `User`, `Port` e `IdentityFile` viram o endereço, o usuário, a porta e a **chave privada**; `ProxyJump` vira o **jump host** da conexão. Sem `IdentityFile`, a conexão fica com a autenticação **Interativa** (o servidor pergunta a senha ou o código); se você usa o agente SSH, troque para **Agente** em **Editar**.
+
+![O resultado](img/17-resultado.png)
+
+**Na imagem:**
+
+1. Pasta criada pela importação.
+2. `ProxyJump bastion` virou o jump host desta conexão.
+
+> **Atenção:** O que o aplicativo **não** representa é avisado, não escondido: `ProxyCommand`, blocos `Match`, `ProxyJump` com vários saltos (só o último é usado) e saltos que não são um `Host` do arquivo.

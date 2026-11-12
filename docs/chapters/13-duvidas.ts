@@ -18,6 +18,7 @@ const chapter: Chapter = {
     await q("Reabri o aplicativo e as abas não voltaram", `A faixa de reabertura aparece **depois de desbloquear o cofre**. Se você a ignorou, a disposição antiga continua guardada até você escolher **Reabrir** ou **Descartar**. Conexões excluídas nesse meio-tempo são omitidas.`);
     await q("Posso usar a mesma senha em várias conexões?", `Sim, e sem repetir: defina o usuário e a senha **na pasta** e marque **Herdar da pasta** nas conexões (capítulo *Pastas que passam valores adiante*).`);
     await q("O servidor pede um código de verificação (2FA)", `Use a autenticação **Interativa** na conexão (capítulo *Servidores com código de verificação*). O aplicativo mostra as perguntas do servidor e envia as suas respostas; a senha guardada, se houver, responde sozinha ao pedido de senha.`);
+    await q("Já uso o OpenSSH: posso trazer meus hosts?", `Sim. O botão **Importar do ~/.ssh/config** lê o arquivo (incluindo \`Include\`, \`Host *\` e \`ProxyJump\`) e cria as conexões numa pasta. Veja o capítulo *Importando do ~/.ssh/config*.`);
     await q("Atalhos e gestos úteis", `| Quero… | Faça |
 |---|---|
 | Abrir o manual | **F1** (ou o botão **?** da barra de ferramentas) |
