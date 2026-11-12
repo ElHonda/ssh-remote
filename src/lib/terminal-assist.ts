@@ -146,7 +146,7 @@ export class TerminalAssist implements IDisposable {
     let why: string | null = null;
     if (t.secret) why = "Assistente pausado: esta linha é a resposta a um pedido de senha.";
     else if (t.foreign) why = `Assistente pausado nesta linha: o prompt «${clip(this.promptSeen.trim())}» não parece o de um shell.`;
-    else if (!t.trusted) why = "Assistente pausado nesta linha: você usou setas, Tab ou atalhos de edição e o app não vê o cursor do servidor. Apague a linha (Ctrl+C) para voltar.";
+    else if (!t.trusted) why = `Assistente pausado nesta linha: o app perdeu o controle da linha${t.lostBy ? ` por «${t.lostBy}»` : ""} (setas, Tab e atalhos de edição mudam a linha no servidor sem o app ver). Apague a linha (Ctrl+C) para voltar.`;
     else if (this.matches.length === 0) why = `Nenhum comando lembrado começa com «${clip(t.text)}». O assistente só conhece o que você digitou neste aplicativo; o histórico do servidor não é lido.`;
     this.note(why);
   }
