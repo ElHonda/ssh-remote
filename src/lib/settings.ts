@@ -1,4 +1,4 @@
-import type { Settings, ThemePref } from "../types";
+import type { CommandAssistMode, CommandScope, Settings, ThemePref } from "../types";
 import { SCHEMES } from "./terminal-schemes";
 import { isMouseMode } from "./terminal-mouse";
 
@@ -11,7 +11,12 @@ export const DEFAULT_SETTINGS: Settings = {
   terminal_scheme: "auto",
   terminal_font_size: 13,
   terminal_mouse: "menu",
+  command_assist: "saved",
+  command_scope: "connection",
 };
+
+const ASSIST_MODES: readonly CommandAssistMode[] = ["off", "session", "saved"];
+const SCOPES: readonly CommandScope[] = ["connection", "global"];
 
 const THEMES: readonly ThemePref[] = ["dark", "light", "system"];
 
@@ -25,5 +30,7 @@ export function normalizeSettings(raw: unknown): Settings {
     terminal_scheme: r.terminal_scheme === "auto" || SCHEMES.some((s) => s.id === r.terminal_scheme) ? (r.terminal_scheme as string) : DEFAULT_SETTINGS.terminal_scheme,
     terminal_font_size: Math.min(MAX_FONT_SIZE, Math.max(MIN_FONT_SIZE, size)),
     terminal_mouse: isMouseMode(r.terminal_mouse) ? r.terminal_mouse : DEFAULT_SETTINGS.terminal_mouse,
+    command_assist: ASSIST_MODES.includes(r.command_assist as CommandAssistMode) ? (r.command_assist as CommandAssistMode) : DEFAULT_SETTINGS.command_assist,
+    command_scope: SCOPES.includes(r.command_scope as CommandScope) ? (r.command_scope as CommandScope) : DEFAULT_SETTINGS.command_scope,
   };
 }

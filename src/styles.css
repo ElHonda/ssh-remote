@@ -436,3 +436,13 @@ button.primary.warn-solid { background: var(--warn); color: var(--on-warn); }
 .mouse-mode input { margin-top: 3px; width: auto; }
 .mouse-mode span { display: grid; gap: 1px; }
 .mouse-mode small { color: var(--muted); font-size: 12px; }
+
+/* Assistente de comandos */
+.cmd-ghost { color: var(--muted); opacity: .75; white-space: pre; pointer-events: none; overflow: hidden; }
+.assist-list { position: absolute; left: 12px; bottom: 64px; z-index: 6; max-width: min(640px, calc(100% - 24px)); padding: 6px; display: grid; gap: 1px; background: var(--elevated); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 24px var(--shadow); }
+.assist-list [role="option"] { padding: 3px 8px; border-radius: 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.assist-list [role="option"].sel { background: var(--accent-bg); color: var(--accent); }
+.assist-list code { font: 12.5px ui-monospace, "JetBrains Mono", Consolas, monospace; }
+.assist-hint { padding: 4px 8px 2px; border-top: 1px solid var(--line); margin-top: 3px; color: var(--muted); font-size: 11.5px; }
+.assist-clear { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.assist-clear .hint { margin: 0; }

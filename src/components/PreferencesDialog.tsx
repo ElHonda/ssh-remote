@@ -1,9 +1,17 @@
-import { useEffect } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { useSettings } from "../lib/settings-context";
 import { MAX_FONT_SIZE, MIN_FONT_SIZE } from "../lib/settings";
 import { SCHEMES, resolveScheme } from "../lib/terminal-schemes";
 import type { ThemePref } from "../types";
 import { MOUSE_MODES } from "../lib/terminal-mouse";
+import { commandHistory } from "../lib/history-store";
+import type { CommandAssistMode } from "../types";
+
+const ASSIST_MODES: { id: CommandAssistMode; label: string; hint: string }[] = [
+  { id: "saved", label: "Lembrar neste computador", hint: "O histórico fica guardado entre uma abertura e outra do aplicativo." },
+  { id: "session", label: "Só enquanto o aplicativo está aberto", hint: "Nada é gravado em disco; ao fechar, o histórico some." },
+  { id: "off", label: "Desligado", hint: "Sem sugestões e sem lembrar o que você digita." },
+];
 
 const THEME_OPTIONS: { id: ThemePref; label: string }[] = [
   { id: "dark", label: "Escuro" },
@@ -33,11 +41,13 @@ interface PrefsProps {
   /** Estado do cofre de senhas (para a seção de segurança). */
   vault: { exists: boolean; unlocked: boolean; remembered: boolean };
   onForgetVault: () => void;
+  onClearHistory: () => void;
   onClose: () => void;
 }
 
-export function PreferencesDialog({ vault, onForgetVault, onClose }: PrefsProps) {
+export function PreferencesDialog({ vault, onForgetVault, onClearHistory, onClose }: PrefsProps) {
   const { settings, update } = useSettings();
+  const remembered = useSyncExternalStore((cb) => commandHistory.onChange(cb), () => commandHistory.size());
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
@@ -97,6 +107,37 @@ export function PreferencesDialog({ vault, onForgetVault, onClose }: PrefsProps)
             </div>
             <p className="hint">Em qualquer modo, <b>Shift + botão direito</b> abre o menu completo (Duplicar, Buscar, Fechar aba…).</p>
           </div>
+        </section>
+
+        <section>
+          <h4>Assistente de comandos</h4>
+          <div className="mouse-modes" role="radiogroup" aria-label="Assistente de comandos">
+            {ASSIST_MODES.map((m) => (
+              <label key={m.id} className={"mouse-mode" + (settings.command_assist === m.id ? " on" : "")}>
+                <input type="radio" name="command-assist" checked={settings.command_assist === m.id} onChange={() => update({ command_assist: m.id })} />
+                <span><b>{m.label}</b><small>{m.hint}</small></span>
+              </label>
+            ))}
+          </div>
+          {settings.command_assist !== "off" && (
+            <>
+              <label>Histórico usado nas sugestões
+                <select value={settings.command_scope} onChange={(e) => update({ command_scope: e.target.value as "connection" | "global" })}>
+                  <option value="connection">Da própria conexão (recomendado)</option>
+                  <option value="global">De todas as conexões</option>
+                </select>
+              </label>
+              <div className="assist-clear">
+                <span className="hint">{remembered === 0 ? "Nenhum comando lembrado." : `${remembered} ${remembered === 1 ? "comando lembrado" : "comandos lembrados"}.`}</span>
+                <button type="button" disabled={remembered === 0} onClick={onClearHistory}>Apagar histórico</button>
+              </div>
+            </>
+          )}
+          <p className="hint">
+            Sugere comandos que <b>você já digitou</b> (texto cinza depois do cursor; <b>→</b> completa; <b>↑</b> escolhe entre os que começam igual).
+            Tudo fica <b>neste computador</b> e o aplicativo <b>nunca escreve nada no servidor</b> além do que você digitaria. Senhas e comandos com
+            segredos não são lembrados.
+          </p>
         </section>
 
         <section>

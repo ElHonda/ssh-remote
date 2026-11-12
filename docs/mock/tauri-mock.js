@@ -253,6 +253,12 @@
     const text = new TextDecoder().decode(new Uint8Array(a.data));
     let out = "";
     for (const ch of text) {
+      // Simula um pedido de senha (`askpass`): o que se digita a seguir não tem eco e termina no Enter.
+      if (s.secret) {
+        if (ch === "\r" || ch === "\n") { s.secret = false; out += `\r\nok\r\n${s.host}:~$ `; }
+        continue;
+      }
+      if ((ch === "\r" || ch === "\n") && s.line.trim() === "askpass") { s.line = ""; s.secret = true; out += "\r\nPassword: "; continue; }
       if (ch === "\r" || ch === "\n") {
         const res = runLine(s, s.line);
         s.line = "";
@@ -341,12 +347,15 @@
       if (eff.auth.value.method === "interactive") await runInteractive(found, eff, onPrompt);
     },
     session_answer: ({ promptId, answers }) => { const r = pendingPrompts.get(promptId); if (r) { pendingPrompts.delete(promptId); r(answers); } },
+    load_history: () => clone(disk.history) ?? {},
+    save_history: ({ history }) => { disk.history = clone(history); save(); },
+    clear_history: () => { delete disk.history; save(); },
     list_snippets: () => clone(disk.snippets) ?? [],
     save_snippets: ({ snippets }) => {
       if (!Array.isArray(snippets) || snippets.some((s) => !String(s.name).trim() || !String(s.command).trim())) throw typed("message", { message: "snippet inválido" });
       disk.snippets = clone(snippets); save();
     },
-    get_settings: () => ({ confirm_close_session: true, theme: "dark", terminal_scheme: "auto", terminal_font_size: 13, terminal_mouse: "menu", ...(clone(disk.settings) ?? {}) }),
+    get_settings: () => ({ confirm_close_session: true, theme: "dark", terminal_scheme: "auto", terminal_font_size: 13, terminal_mouse: "menu", command_assist: "saved", command_scope: "connection", ...(clone(disk.settings) ?? {}) }),
     save_settings: ({ settings }) => { disk.settings = clone(settings); save(); },
     save_workspace: ({ layout }) => { disk.workspace = clone(layout); save(); },
     load_workspace: () => clone(disk.workspace) ?? null,

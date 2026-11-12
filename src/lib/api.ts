@@ -35,6 +35,10 @@ export const api = {
   /** Copia a senha do cofre de `from` para `to` (duplicar). false = não havia senha. */
   copySecret: (from: string, to: string) => invoke<boolean>("copy_secret", { from, to }),
   hasSecret: (id: string) => invoke<boolean>("has_secret", { id }),
+  /** Histórico de comandos (assistente de comandos): escopo -> comandos. Só neste computador. */
+  loadHistory: () => invoke<unknown>("load_history"),
+  saveHistory: (history: unknown) => invoke<void>("save_history", { history }),
+  clearHistory: () => invoke<void>("clear_history"),
   listSnippets: () => invoke<Snippet[]>("list_snippets"),
   saveSnippets: (snippets: Snippet[]) => invoke<void>("save_snippets", { snippets }),
   getSettings: () => invoke<Settings>("get_settings"),

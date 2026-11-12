@@ -20,6 +20,9 @@ import { registerTerminal } from "../lib/terminal-registry";
 import { copyText, pasteText } from "../lib/clipboard";
 import { broadcast } from "../lib/broadcast";
 import { copiesOnSelect, rightClickAction } from "../lib/terminal-mouse";
+import { TerminalAssist, type AssistView } from "../lib/terminal-assist";
+import { commandHistory } from "../lib/history-store";
+import { AssistList } from "./AssistList";
 import { useAskPrompt } from "../lib/prompt-context";
 
 export interface TerminalParams {
@@ -44,6 +47,12 @@ export function TerminalPane({ params, api: panel }: IDockviewPanelProps<Termina
   const initial = useRef({ scheme, size: settings.terminal_font_size });
   const mouseRef = useRef(settings.terminal_mouse);
   mouseRef.current = settings.terminal_mouse;
+  const assistModeRef = useRef(settings.command_assist);
+  assistModeRef.current = settings.command_assist;
+  const assistScopeRef = useRef(settings.command_scope);
+  assistScopeRef.current = settings.command_scope;
+  const assistRef = useRef<TerminalAssist | null>(null);
+  const [assistView, setAssistView] = useState<AssistView | null>(null);
   const confirm = useConfirm();
   const confirmRef = useRef(confirm);
   confirmRef.current = confirm;
@@ -86,10 +95,12 @@ export function TerminalPane({ params, api: panel }: IDockviewPanelProps<Termina
 
     // Fechar a aba com uma pergunta do servidor aberta cancela a pergunta (e a conexão em curso).
     const abort = new AbortController();
+    // Assistente de comandos (histórico, sugestão e escolha com ↑). `assist` é lido pelo `write` abaixo.
+    let assist: TerminalAssist | undefined;
     const c = new SessionController(
       sessionApi,
       {
-        write: (d) => term.write(d),
+        write: (d) => { term.write(d); assist?.onOutput(d); },
         size: () => ({ cols: term.cols, rows: term.rows }),
         confirmTrust: async (host, port, fp) =>
           (await confirmRef.current({
@@ -119,7 +130,17 @@ export function TerminalPane({ params, api: panel }: IDockviewPanelProps<Termina
       selectionChanged = false;
     };
     window.addEventListener("mouseup", onMouseUp);
-    const data = term.onData((d) => { c.input(d); broadcast.fanout(panel.id, d); });
+    assist = new TerminalAssist(term, {
+      mode: () => assistModeRef.current,
+      scope: () => params.connId, // grava sempre na conexão; o modo global só muda de onde vêm as sugestões
+      global: () => assistScopeRef.current === "global",
+      // O que o assistente completa vai pelo mesmo caminho da digitação (inclusive a transmissão).
+      send: (d) => { c.input(d); broadcast.fanout(panel.id, d); assist?.onInput(d, true); },
+      history: commandHistory,
+      onView: setAssistView,
+    });
+    assistRef.current = assist;
+    const data = term.onData((d) => { assist?.onInput(d); c.input(d); broadcast.fanout(panel.id, d); });
     const stopReceiving = broadcast.registerReceiver(panel.id, (d) => c.inputFromBroadcast(d));
     const resize = term.onResize(({ cols, rows }) => c.resize(cols, rows));
     const ro = new ResizeObserver(() => fit.fit());
@@ -133,6 +154,8 @@ export function TerminalPane({ params, api: panel }: IDockviewPanelProps<Termina
 
     return () => {
       abort.abort();
+      assist?.dispose();
+      assistRef.current = null;
       window.removeEventListener("mouseup", onMouseUp);
       selSub.dispose();
       stopReceiving();
@@ -156,7 +179,7 @@ export function TerminalPane({ params, api: panel }: IDockviewPanelProps<Termina
         if (sel) void copyText(sel);
         return false;
       }
-      return true;
+      return assistRef.current ? assistRef.current.onKey(e) : true; // →, ↑, ↓, Enter e Esc do assistente de comandos
     });
   }, [params.connId, panel]);
 
@@ -259,6 +282,7 @@ export function TerminalPane({ params, api: panel }: IDockviewPanelProps<Termina
       }}
     >
       <div ref={ref} className="terminal" style={{ background: scheme.background }} />
+      {assistView && <AssistList view={assistView} />}
       {search && (
         <SearchBar
           state={search} results={results}
