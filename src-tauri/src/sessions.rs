@@ -4,6 +4,7 @@ use crate::ssh::session::Input;
 use std::collections::HashMap;
 use std::sync::Mutex;
 use tokio::sync::mpsc::UnboundedSender;
+use tokio::sync::oneshot;
 
 #[derive(Default)]
 pub struct Sessions(Mutex<HashMap<String, UnboundedSender<Input>>>);
@@ -31,6 +32,86 @@ impl Sessions {
 
     pub fn is_empty(&self) -> bool {
         self.len() == 0
+    }
+}
+
+/// Perguntas do servidor (keyboard-interactive) aguardando a resposta do usuário: id -> quem espera.
+#[derive(Default)]
+pub struct Prompts(Mutex<HashMap<String, oneshot::Sender<Option<Vec<String>>>>>);
+
+impl Prompts {
+    pub fn insert(&self, id: String, tx: oneshot::Sender<Option<Vec<String>>>) {
+        self.0.lock().unwrap().insert(id, tx);
+    }
+
+    /// Entrega a resposta (`None` = o usuário cancelou). Devolve false se o id não espera mais
+    /// (já respondido, expirado ou sessão descartada), sem efeito.
+    pub fn answer(&self, id: &str, answers: Option<Vec<String>>) -> bool {
+        match self.0.lock().unwrap().remove(id) {
+            Some(tx) => tx.send(answers).is_ok(),
+            None => false,
+        }
+    }
+
+    /// Esquece o id sem responder (quem esperava desiste, ex.: tempo esgotado).
+    pub fn forget(&self, id: &str) {
+        self.0.lock().unwrap().remove(id);
+    }
+
+    pub fn len(&self) -> usize {
+        self.0.lock().unwrap().len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+}
+
+#[cfg(test)]
+mod prompts_tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn answer_reaches_the_waiter_once() {
+        let p = Prompts::default();
+        let (tx, rx) = oneshot::channel();
+        p.insert("a".into(), tx);
+        assert!(p.answer("a", Some(vec!["123456".into()])));
+        assert_eq!(rx.await.unwrap(), Some(vec!["123456".to_string()]));
+        assert!(!p.answer("a", None), "responder duas vezes é inofensivo");
+        assert!(p.is_empty());
+    }
+
+    #[tokio::test]
+    async fn cancel_is_delivered_as_none() {
+        let p = Prompts::default();
+        let (tx, rx) = oneshot::channel();
+        p.insert("a".into(), tx);
+        assert!(p.answer("a", None));
+        assert_eq!(rx.await.unwrap(), None);
+    }
+
+    #[test]
+    fn unknown_id_and_dropped_waiter_are_ignored() {
+        let p = Prompts::default();
+        assert!(!p.answer("nope", None));
+        let (tx, rx) = oneshot::channel();
+        p.insert("a".into(), tx);
+        drop(rx);
+        assert!(
+            !p.answer("a", Some(vec![])),
+            "ninguém esperando: falha sem pânico"
+        );
+    }
+
+    #[test]
+    fn forget_removes_without_answering() {
+        let p = Prompts::default();
+        let (tx, mut rx) = oneshot::channel();
+        p.insert("a".into(), tx);
+        p.forget("a");
+        assert!(p.is_empty());
+        assert!(rx.try_recv().is_err());
     }
 }
 

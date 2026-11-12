@@ -47,6 +47,8 @@ pub struct FolderView {
 pub fn own_auth(c: &Connection) -> AuthDefaults {
     let method = if c.use_agent {
         AuthMethod::Agent
+    } else if c.interactive {
+        AuthMethod::Interactive
     } else if c.key_path.is_some() {
         AuthMethod::Key
     } else {
@@ -308,6 +310,7 @@ pub(crate) mod testkit {
             secret_ref: None,
             key_path: None,
             use_agent: false,
+            interactive: false,
             jump_host: None,
             auto_reconnect: false,
             inherit: Inherit::default(),

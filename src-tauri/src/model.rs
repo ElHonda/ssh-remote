@@ -34,6 +34,8 @@ pub enum AuthMethod {
     Password,
     Key,
     Agent,
+    /// Keyboard-interactive: o servidor (PAM, 2FA…) faz as perguntas e o usuário responde.
+    Interactive,
 }
 
 /// Autenticação padrão de uma pasta.
@@ -107,6 +109,9 @@ pub struct Connection {
     /// Usa as chaves do agente SSH (`SSH_AUTH_SOCK`).
     #[serde(default)]
     pub use_agent: bool,
+    /// Autenticação interativa (keyboard-interactive): senha + código do 2FA, por exemplo.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub interactive: bool,
     /// Id de outra conexão usada como jump host (ProxyJump).
     #[serde(default)]
     pub jump_host: Option<String>,

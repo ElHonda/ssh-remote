@@ -60,6 +60,7 @@ fn wrong_conn(id: &str, host: &str, port: u16) -> Connection {
         secret_ref: Some("senha-errada".into()),
         key_path: None,
         use_agent: false,
+        interactive: false,
         jump_host: None,
         auto_reconnect: false,
         inherit: Inherit::default(),

@@ -213,6 +213,7 @@ pub fn import(xml: &str, master_password: Option<&str>) -> Result<Import, Import
                         secret_ref,
                         key_path: None,
                         use_agent: false,
+                        interactive: false,
                         jump_host: None,
                         auto_reconnect: false,
                         inherit: Inherit {
