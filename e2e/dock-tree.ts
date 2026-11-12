@@ -1825,7 +1825,7 @@ try {
     await typeOnly(page, "ech");
     await page.keyboard.press("ArrowLeft");
     await page.keyboard.press("ArrowUp");
-    await expect(note(page)).toContainText("setas, Tab ou atalhos de edição");
+    await expect(note(page)).toContainText("perdeu o controle da linha por «←»");
     await expect(note(page)).toContainText("Ctrl+C");
   });
 

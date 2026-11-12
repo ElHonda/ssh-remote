@@ -16,6 +16,8 @@ export class LineTracker {
   foreign = false;
   /** Algo foi digitado nesta linha (mesmo que o app tenha perdido o controle dela). */
   dirty = false;
+  /** O que tirou a linha do controle do app (para explicar ao usuário); vazio se nada. */
+  lostBy = "";
 
   /** O que vale para gravar e sugerir agora. */
   get active(): boolean {
@@ -34,10 +36,16 @@ export class LineTracker {
 
   reset(): void {
     this.dirty = false;
+    this.lostBy = "";
     this.text = "";
     this.trusted = true;
     this.secret = false;
     this.foreign = false;
+  }
+
+  private markLost(by: string): void {
+    if (this.trusted) this.lostBy = by;
+    this.trusted = false;
   }
 
   /**
@@ -60,6 +68,14 @@ export class LineTracker {
         // mexe no cursor ou no histórico do shell e deixa a linha não confiável.
         if (data.startsWith("\x1b[200~", i)) { inPaste = true; i += 5; continue; }
         if (data.startsWith("\x1b[201~", i)) { inPaste = false; i += 5; continue; }
+        // Respostas do próprio terminal a perguntas do servidor (cor, posição do cursor, atributos…):
+        // OSC (ESC ]), DCS (ESC P) e APC (ESC _) vão até BEL ou ST. Não são teclas do usuário.
+        if (data[i + 1] === "]" || data[i + 1] === "P" || data[i + 1] === "_") {
+          let k = i + 2;
+          while (k < data.length && data[k] !== "\x07" && !(data[k] === "\x1b" && data[k + 1] === "\\")) k++;
+          i = data[k] === "\x1b" ? k + 1 : k;
+          continue;
+        }
         let j = i + 1;
         if (data[j] === "[") {
           j++;
@@ -70,7 +86,8 @@ export class LineTracker {
         const seq = data.slice(i, j + 1);
         i = j;
         if (seq === "\x1b[I" || seq === "\x1b[O") continue; // foco da janela: não é teclado
-        this.trusted = false;
+        if (isTerminalReply(seq)) continue; // resposta automática do terminal, não é tecla
+        this.markLost(describeKey(seq));
         continue;
       }
 
@@ -96,7 +113,7 @@ export class LineTracker {
       } else if (code === 0x0b || code === 0x0c) {
         // Ctrl+K (cursor no fim: nada) e Ctrl+L (limpa a tela, a linha continua): sem efeito.
       } else if (code < 0x20) {
-        this.trusted = false; // Tab, Ctrl+A/E/R/W/D/T/Y…: o shell muda a linha de um jeito que o app não acompanha
+        this.markLost(code === 0x09 ? "Tab" : `Ctrl+${String.fromCharCode(code + 64)}`); // o shell muda a linha de um jeito que o app não acompanha
       } else {
         this.dirty = true;
         if (this.trusted) this.text += ch;
@@ -104,4 +121,22 @@ export class LineTracker {
     }
     return committed;
   }
+}
+
+/** Respostas que o xterm envia sozinho (DA, DSR, posição do cursor, modo DEC…): nunca são teclas. */
+export function isTerminalReply(seq: string): boolean {
+  return /^\x1b\[[?>=]?[0-9;]*c$/.test(seq) // atributos do dispositivo (DA1/DA2)
+    || /^\x1b\[[?]?[0-9;]*n$/.test(seq) // estado do dispositivo (DSR)
+    || /^\x1b\[[0-9]+;[0-9]+R$/.test(seq) // posição do cursor (CPR)
+    || /^\x1b\[[?]?[0-9;]*\$y$/.test(seq) // modo DEC (DECRPM)
+    || /^\x1b\[[0-9;]*t$/.test(seq); // tamanho da janela
+}
+
+/** Nome legível da tecla de uma sequência de escape (só para explicar ao usuário). */
+export function describeKey(seq: string): string {
+  const m = /^\x1b(?:\[|O)(?:1;[0-9])?([A-D])$/.exec(seq);
+  if (m) return ({ A: "↑", B: "↓", C: "→", D: "←" } as Record<string, string>)[m[1]];
+  if (/^\x1b\[[0-9]*~$/.test(seq)) return "Home/End/Del/PgUp/PgDn";
+  if (/^\x1b\[[HF]$/.test(seq) || /^\x1bO[HF]$/.test(seq)) return "Home/End";
+  return seq.replace(/\x1b/g, "Esc ").replace(/[\x00-\x1f]/g, "?");
 }

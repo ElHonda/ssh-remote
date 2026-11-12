@@ -242,3 +242,27 @@ describe("dirty (algo foi digitado, mesmo sem confiança)", () => {
     expect(t.dirty).toBe(true);
   });
 });
+
+describe("respostas automáticas do terminal", () => {
+  it("DA, DSR, posição do cursor e cores não tiram a linha do controle nem entram no texto", () => {
+    const t = new LineTracker();
+    t.feed("git ");
+    t.feed("\x1b[?1;2c\x1b[0n\x1b[24;80R\x1b[?2004;2$y");
+    t.feed("\x1b]11;rgb:1e1e/1e1e/1e1e\x07\x1b]10;rgb:ffff/ffff/ffff\x1b\\");
+    t.feed("status");
+    expect(t.trusted).toBe(true);
+    expect(t.text).toBe("git status");
+    expect(t.feed("\r")).toEqual(["git status"]);
+  });
+
+  it("uma seta de verdade ainda tira a linha do controle e diz qual tecla foi", () => {
+    const t = new LineTracker();
+    t.feed("ls");
+    t.feed("\x1b[A");
+    expect(t.trusted).toBe(false);
+    expect(t.lostBy).toBe("↑");
+    const u = new LineTracker();
+    u.feed("ls\t");
+    expect(u.lostBy).toBe("Tab");
+  });
+});
