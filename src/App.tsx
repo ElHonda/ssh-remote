@@ -160,6 +160,8 @@ export default function App() {
   useEffect(() => { applyTheme(theme); cacheTheme(theme); syncPopoutThemes(dock.current, theme); }, [theme, syncPopoutThemes]);
   const themeRef = useRef(theme);
   themeRef.current = theme;
+  /** Tratador dos atalhos (definido mais abaixo); as janelas separadas também o ouvem. */
+  const shortcutKeyHandler = useRef<((e: KeyboardEvent) => void) | null>(null);
 
   /** Aplica na hora e grava no disco (o que o disco recusar não desfaz a tela: avisa na barra de status). */
   const updateSettings = useCallback((patch: Partial<Settings>) => {
@@ -315,6 +317,8 @@ export default function App() {
       const run = () => { try { decoratePopoutDocument(w.document, themeRef.current); } catch { /* fechou */ } };
       run();
       w.addEventListener("load", run); // o contêiner do dockview só existe depois do carregamento
+      // O teclado da janela separada não chega à principal: os atalhos também são ouvidos lá (a janela some ao fechar).
+      w.addEventListener("keydown", (e) => shortcutKeyHandler.current?.(e), true);
     },
     colorOf: (connId) => colors[connId]?.hex,
   }), [lookup, openNode, closeTab, colors]);
@@ -747,6 +751,7 @@ export default function App() {
       e.stopPropagation();
       runShortcut.current(id);
     };
+    shortcutKeyHandler.current = onKey;
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
   }, []);
