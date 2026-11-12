@@ -17,6 +17,7 @@ const chapter: Chapter = {
     await q("A sessão caiu e não reconectou sozinha", `A reconexão automática precisa estar **ligada** na conexão (ou na pasta) e só vale para **quedas de rede**. Não acontece se você digitou \`exit\`, se a senha foi recusada ou se a chave do servidor mudou. Nesses casos, use o botão **Reconectar** ou **Enter** no terminal.`);
     await q("Reabri o aplicativo e as abas não voltaram", `A faixa de reabertura aparece **depois de desbloquear o cofre**. Se você a ignorou, a disposição antiga continua guardada até você escolher **Reabrir** ou **Descartar**. Conexões excluídas nesse meio-tempo são omitidas.`);
     await q("Posso usar a mesma senha em várias conexões?", `Sim, e sem repetir: defina o usuário e a senha **na pasta** e marque **Herdar da pasta** nas conexões (capítulo *Pastas que passam valores adiante*).`);
+    await q("O servidor pede um código de verificação (2FA)", `Use a autenticação **Interativa** na conexão (capítulo *Servidores com código de verificação*). O aplicativo mostra as perguntas do servidor e envia as suas respostas; a senha guardada, se houver, responde sozinha ao pedido de senha.`);
     await q("Atalhos e gestos úteis", `| Quero… | Faça |
 |---|---|
 | Abrir o manual | **F1** (ou o botão **?** da barra de ferramentas) |

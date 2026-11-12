@@ -18,7 +18,7 @@
         "**Host**: nome ou endereço IP do servidor.",
         "**Usuário** com que você entra.",
         "**Porta** do SSH (22 é a padrão).",
-        "**Forma de autenticação**: senha, chave privada ou agente SSH.",
+        "**Forma de autenticação**: senha, chave privada, agente SSH ou interativa (servidores com código de verificação).",
         "Marque para **abrir a sessão** assim que salvar."
       ],
       "image": "img/03-dialogo.png"

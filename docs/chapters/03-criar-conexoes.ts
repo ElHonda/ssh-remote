@@ -24,7 +24,7 @@ const chapter: Chapter = {
         { target: labeled(dlg, "Host"), label: "**Host**: nome ou endereço IP do servidor." },
         { target: field(dlg, "Usuário"), label: "**Usuário** com que você entra." },
         { target: field(dlg, "Porta"), label: "**Porta** do SSH (22 é a padrão)." },
-        { target: dlg.locator(".seg"), label: "**Forma de autenticação**: senha, chave privada ou agente SSH." },
+        { target: dlg.locator(".seg"), label: "**Forma de autenticação**: senha, chave privada, agente SSH ou interativa (servidores com código de verificação)." },
         { target: dlg.getByLabel("Conectar ao salvar"), label: "Marque para **abrir a sessão** assim que salvar." },
       ],
       notes: [{ kind: "dica", text: "Os campos com **Herdar da pasta** pegam o valor definido pela pasta. Veja o capítulo *Pastas que passam valores adiante*." }],
