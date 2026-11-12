@@ -57,9 +57,9 @@ describe("normalizeSettings", () => {
     expect(normalizeSettings({})).toEqual(DEFAULT_SETTINGS);
   });
   it("aceita valores válidos e rejeita os inválidos campo a campo", () => {
-    const s = normalizeSettings({ theme: "light", terminal_scheme: "nord", terminal_font_size: 16, confirm_close_session: false });
-    expect(s).toEqual({ theme: "light", terminal_scheme: "nord", terminal_font_size: 16, confirm_close_session: false });
-    const bad = normalizeSettings({ theme: "roxo", terminal_scheme: "inexistente", terminal_font_size: "grande", confirm_close_session: "sim" });
+    const s = normalizeSettings({ theme: "light", terminal_scheme: "nord", terminal_font_size: 16, confirm_close_session: false, terminal_mouse: "windows" });
+    expect(s).toEqual({ theme: "light", terminal_scheme: "nord", terminal_font_size: 16, confirm_close_session: false, terminal_mouse: "windows" });
+    const bad = normalizeSettings({ theme: "roxo", terminal_scheme: "inexistente", terminal_font_size: "grande", confirm_close_session: "sim", terminal_mouse: "duplo-clique" });
     expect(bad).toEqual(DEFAULT_SETTINGS);
   });
   it("limita o tamanho da fonte e arredonda", () => {

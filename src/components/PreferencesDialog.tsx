@@ -3,6 +3,7 @@ import { useSettings } from "../lib/settings-context";
 import { MAX_FONT_SIZE, MIN_FONT_SIZE } from "../lib/settings";
 import { SCHEMES, resolveScheme } from "../lib/terminal-schemes";
 import type { ThemePref } from "../types";
+import { MOUSE_MODES } from "../lib/terminal-mouse";
 
 const THEME_OPTIONS: { id: ThemePref; label: string }[] = [
   { id: "dark", label: "Escuro" },
@@ -84,6 +85,18 @@ export function PreferencesDialog({ vault, onForgetVault, onClose }: PrefsProps)
             </label>
           </div>
           <SchemePreview id={settings.terminal_scheme} size={settings.terminal_font_size} />
+          <div className="fld">
+            <span className="lbl">Mouse no terminal</span>
+            <div className="mouse-modes" role="radiogroup" aria-label="Mouse no terminal">
+              {MOUSE_MODES.map((m) => (
+                <label key={m.id} className={"mouse-mode" + (settings.terminal_mouse === m.id ? " on" : "")}>
+                  <input type="radio" name="terminal-mouse" checked={settings.terminal_mouse === m.id} onChange={() => update({ terminal_mouse: m.id })} />
+                  <span><b>{m.label}</b><small>{m.hint}</small></span>
+                </label>
+              ))}
+            </div>
+            <p className="hint">Em qualquer modo, <b>Shift + botão direito</b> abre o menu completo (Duplicar, Buscar, Fechar aba…).</p>
+          </div>
         </section>
 
         <section>

@@ -99,6 +99,10 @@ pub struct Settings {
     pub terminal_scheme: String,
     /// Tamanho da fonte do terminal, em pontos (limitado a 8–32 ao ler).
     pub terminal_font_size: u8,
+    /// Mouse no terminal: "menu" (botão direito abre o menu), "putty" (selecionar copia, botão
+    /// direito cola) ou "windows" (botão direito copia com seleção, senão cola). Valores
+    /// desconhecidos são tratados pelo frontend.
+    pub terminal_mouse: String,
 }
 
 pub const MIN_FONT_SIZE: u8 = 8;
@@ -111,6 +115,7 @@ impl Default for Settings {
             theme: "dark".into(),
             terminal_scheme: "auto".into(),
             terminal_font_size: 13,
+            terminal_mouse: "menu".into(),
         }
     }
 }
@@ -200,6 +205,19 @@ mod settings_tests {
         assert_eq!(
             parse_settings(br#"{"terminal_font_size":99999}"#),
             Settings::default()
+        );
+    }
+
+    #[test]
+    fn mouse_mode_defaults_to_the_menu_and_old_files_keep_it() {
+        assert_eq!(Settings::default().terminal_mouse, "menu");
+        assert_eq!(
+            parse_settings(br#"{"theme":"light"}"#).terminal_mouse,
+            "menu"
+        );
+        assert_eq!(
+            parse_settings(br#"{"terminal_mouse":"putty"}"#).terminal_mouse,
+            "putty"
         );
     }
 }
