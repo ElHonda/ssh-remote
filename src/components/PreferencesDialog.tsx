@@ -127,6 +127,10 @@ export function PreferencesDialog({ vault, onForgetVault, onClearHistory, onClos
                   <option value="global">De todas as conexões</option>
                 </select>
               </label>
+              <label className="check">
+                <input type="checkbox" checked={settings.command_empty_up} onChange={(e) => update({ command_empty_up: e.target.checked })} />
+                <span>Prévia: <b>↑</b> numa linha vazia mostra os comandos lembrados <small className="hint">(desligado, o ↑ vai ao histórico do servidor)</small></span>
+              </label>
               <div className="assist-clear">
                 <span className="hint">{remembered === 0 ? "Nenhum comando lembrado." : `${remembered} ${remembered === 1 ? "comando lembrado" : "comandos lembrados"}.`}</span>
                 <button type="button" disabled={remembered === 0} onClick={onClearHistory}>Apagar histórico</button>

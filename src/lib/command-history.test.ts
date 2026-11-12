@@ -250,3 +250,15 @@ describe("matchesAll (escopo global)", () => {
     expect(h.matchesAll("echo").sort()).toEqual(["echo a", "echo b"]);
   });
 });
+
+describe("histórico recente (prefixo vazio)", () => {
+  it("só devolve algo quando pedido de propósito", () => {
+    const h = new CommandHistory();
+    h.add("a", "ls");
+    h.add("a", "pwd");
+    expect(h.matches("a", "")).toEqual([]);
+    expect([...h.matches("a", "", 20, true)].sort()).toEqual(["ls", "pwd"]);
+    expect(h.matchesAll("")).toEqual([]);
+    expect(h.matchesAll("", 20, true)).toEqual(expect.arrayContaining(["pwd", "ls"]));
+  });
+});

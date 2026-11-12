@@ -13,6 +13,7 @@ export const DEFAULT_SETTINGS: Settings = {
   terminal_mouse: "menu",
   command_assist: "saved",
   command_scope: "connection",
+  command_empty_up: false,
 };
 
 const ASSIST_MODES: readonly CommandAssistMode[] = ["off", "session", "saved"];
@@ -32,5 +33,6 @@ export function normalizeSettings(raw: unknown): Settings {
     terminal_mouse: isMouseMode(r.terminal_mouse) ? r.terminal_mouse : DEFAULT_SETTINGS.terminal_mouse,
     command_assist: ASSIST_MODES.includes(r.command_assist as CommandAssistMode) ? (r.command_assist as CommandAssistMode) : DEFAULT_SETTINGS.command_assist,
     command_scope: SCOPES.includes(r.command_scope as CommandScope) ? (r.command_scope as CommandScope) : DEFAULT_SETTINGS.command_scope,
+    command_empty_up: typeof r.command_empty_up === "boolean" ? r.command_empty_up : DEFAULT_SETTINGS.command_empty_up,
   };
 }

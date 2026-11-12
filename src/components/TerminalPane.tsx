@@ -51,6 +51,8 @@ export function TerminalPane({ params, api: panel }: IDockviewPanelProps<Termina
   assistModeRef.current = settings.command_assist;
   const assistScopeRef = useRef(settings.command_scope);
   assistScopeRef.current = settings.command_scope;
+  const emptyUpRef = useRef(settings.command_empty_up);
+  emptyUpRef.current = settings.command_empty_up;
   const assistRef = useRef<TerminalAssist | null>(null);
   const [assistView, setAssistView] = useState<AssistView | null>(null);
   const [assistNote, setAssistNote] = useState<string | null>(null);
@@ -137,6 +139,7 @@ export function TerminalPane({ params, api: panel }: IDockviewPanelProps<Termina
       mode: () => assistModeRef.current,
       scope: () => params.connId, // grava sempre na conexão; o modo global só muda de onde vêm as sugestões
       global: () => assistScopeRef.current === "global",
+      emptyUp: () => emptyUpRef.current,
       // O que o assistente completa vai pelo mesmo caminho da digitação (inclusive a transmissão).
       send: (d) => { c.input(d); broadcast.fanout(panel.id, d); assist?.onInput(d, true); },
       history: commandHistory,

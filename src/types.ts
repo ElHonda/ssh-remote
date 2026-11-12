@@ -146,6 +146,8 @@ export interface Settings {
   command_assist: CommandAssistMode;
   /** De onde vêm as sugestões: a própria conexão ou o histórico global. */
   command_scope: CommandScope;
+  /** Prévia: ↑ numa linha vazia mostra o histórico do assistente (desligado: o ↑ vai ao shell). */
+  command_empty_up: boolean;
 }
 
 /** Comando salvo para enviar à sessão ativa. */

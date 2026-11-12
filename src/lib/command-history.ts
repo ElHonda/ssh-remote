@@ -74,8 +74,8 @@ export class CommandHistory {
   }
 
   /** Comandos que começam com `prefix` e são mais longos que ele, do mais recente ao mais antigo. */
-  matches(scope: string, prefix: string, limit = 20): string[] {
-    if (prefix === "") return [];
+  matches(scope: string, prefix: string, limit = 20, allowEmpty = false): string[] {
+    if (prefix === "" && !allowEmpty) return [];
     const bucket = this.data.get(scope);
     if (!bucket) return [];
     return [...bucket.values()]
@@ -90,8 +90,8 @@ export class CommandHistory {
    * conexões conta uma vez, com o uso mais recente. Gravar continua sendo por conexão: trocar o
    * modo nunca perde nada.
    */
-  matchesAll(prefix: string, limit = 20): string[] {
-    if (prefix === "") return [];
+  matchesAll(prefix: string, limit = 20, allowEmpty = false): string[] {
+    if (prefix === "" && !allowEmpty) return [];
     const best = new Map<string, HistoryEntry>();
     for (const bucket of this.data.values()) {
       for (const e of bucket.values()) {
