@@ -470,6 +470,8 @@ Clique com o **botão direito** no terminal para abrir o menu: **Copiar** (ativo
 1. **Copiar** a seleção (dê dois cliques numa palavra para selecioná-la).
 2. **Colar** o que está na área de transferência.
 
+> **Dica:** Prefere **selecionar para copiar** e **botão direito para colar** (como no mRemoteNG/PuTTY ou no Windows Terminal)? Mude em **Preferências > Terminal > Mouse no terminal**; **Shift + botão direito** sempre abre este menu.
+
 > **Dica:** Fora de campos de texto e do terminal, o clique direito **não abre nada** onde o aplicativo não tem uma ação a oferecer: não aparece o menu do navegador (Voltar, Atualizar, Imprimir…).
 
 ## 7. Quedas e reconexão
@@ -978,6 +980,20 @@ Ao fechar as Preferências, o terminal que já estava aberto aparece com o esque
 2. As conexões e suas cores continuam como estavam.
 
 > **Dica:** Quer que a interface acompanhe o computador? Em **Tema**, escolha **Sistema**: ao mudar do claro para o escuro no sistema, o aplicativo muda junto.
+
+### 15.5 Mouse no terminal: menu, mRemoteNG ou Windows Terminal
+
+Em **Preferências > Terminal > Mouse no terminal** você escolhe como o mouse se comporta. **Menu** (o padrão) abre o menu com **Copiar**, **Colar** e as demais ações. **Estilo mRemoteNG/PuTTY**: selecionar o texto **já copia** e o **botão direito cola**. **Estilo Windows Terminal**: o botão direito **copia** se houver seleção e, sem seleção, **cola**.
+
+![Mouse no terminal: menu, mRemoteNG ou Windows Terminal](img/15-mouse.png)
+
+**Na imagem:**
+
+1. Aqui: **selecionar copia** e o botão direito **cola**.
+
+> **Dica:** Em **qualquer** modo, **Shift + botão direito** abre o menu completo (Duplicar sessão, Buscar, Fechar aba…).
+
+> **Atenção:** No estilo mRemoteNG/PuTTY **cada seleção substitui** o que estava na área de transferência, mesmo que você só quisesse destacar o texto.
 
 ## 16. Servidores com código de verificação (2FA)
 
