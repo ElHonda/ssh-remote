@@ -135,6 +135,16 @@ export class SessionController {
     }
   }
 
+  /**
+   * Entrada vinda de outra sessão (transmissão de digitação). Só escreve numa sessão **conectada**:
+   * nunca reconecta, e o Enter transmitido não faz uma sessão caída tentar de novo sozinha.
+   */
+  inputFromBroadcast(data: string): boolean {
+    if (this.disposed || this.state.phase !== "connected" || !this.current) return false;
+    this.api.write(this.current, new TextEncoder().encode(data));
+    return true;
+  }
+
   resize(cols: number, rows: number): void {
     if (!this.disposed && this.state.phase === "connected" && this.current) {
       this.api.resize(this.current, cols, rows);

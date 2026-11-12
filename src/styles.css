@@ -389,3 +389,19 @@ button.primary.warn-solid { background: var(--warn); color: var(--on-warn); }
 .import-warnings { margin-top: 8px; font-size: 12px; color: var(--muted); }
 .import-warnings summary { cursor: pointer; color: var(--warn); font-weight: 600; }
 .import-warnings ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; max-height: 150px; overflow-y: auto; }
+
+/* Transmissão de digitação */
+.bc-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; max-height: 220px; overflow-y: auto; }
+.bc-list .check { padding: 5px 6px; border-radius: 6px; }
+.bc-list .check:hover:not(.off) { background: var(--hover); }
+.bc-list .check.off { opacity: .55; cursor: default; }
+.bc-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bc-off { font-size: 11px; color: var(--muted); }
+.bc-quick { display: flex; gap: 14px; font-size: 12px; }
+.modal .actions .spacer { flex: 1; }
+.group-actions button.bcast-on { color: var(--err); background: color-mix(in srgb, var(--err) 16%, transparent); }
+.tab-bcast { display: inline-grid; color: var(--err); margin-right: 4px; }
+.broadcast-banner { display: flex; align-items: center; gap: 10px; padding: 7px 14px; background: color-mix(in srgb, var(--err) 18%, var(--surface)); border-bottom: 1px solid var(--err-line); color: var(--fg); font-size: 12.5px; }
+.broadcast-banner .msg { flex: 1; }
+.broadcast-banner .msg b { color: var(--err-text); }
+.broadcast-banner button { padding: 4px 12px; border-color: var(--err-line); }

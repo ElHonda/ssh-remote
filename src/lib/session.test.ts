@@ -602,3 +602,44 @@ describe("autenticação interativa (keyboard-interactive)", () => {
     expect(ui.prompts.map((p) => p.id)).toEqual(["p1", "p2"]);
   });
 });
+
+describe("entrada vinda da transmissão de digitação", () => {
+  it("escreve numa sessão conectada", async () => {
+    const { api, c } = await connected();
+    expect(c.inputFromBroadcast("ls\r")).toBe(true);
+    expect(api.writes.at(-1)).toEqual({ id: api.last.sessionId, text: "ls\r" });
+  });
+
+  it("nunca reconecta: o Enter transmitido não acorda uma sessão encerrada, caída ou que falhou", async () => {
+    const m = await connected();
+    m.api.remoteClose(m.api.last, { kind: "exited", code: 0 });
+    await settle();
+    expect(m.ui.state.phase).toBe("ended");
+    const opens = m.api.opens.length;
+    expect(m.c.inputFromBroadcast("\r")).toBe(false);
+    expect(m.api.opens.length).toBe(opens); // o `input` normal reconectaria; este não
+    expect(m.api.writes).toEqual([]);
+
+    const f = make();
+    f.c.start();
+    await settle();
+    f.api.last.reject({ kind: "auth_failed" } as CmdError);
+    await settle();
+    expect(f.ui.state.phase).toBe("failed");
+    const fopens = f.api.opens.length;
+    expect(f.c.inputFromBroadcast("\r")).toBe(false);
+    expect(f.api.opens.length).toBe(fopens);
+  });
+
+  it("não escreve enquanto conecta nem depois de descartada", async () => {
+    const m = make();
+    m.c.start();
+    await settle();
+    expect(m.c.inputFromBroadcast("x")).toBe(false); // ainda conectando
+    m.api.last.resolve();
+    await settle();
+    m.c.dispose();
+    expect(m.c.inputFromBroadcast("x")).toBe(false);
+    expect(m.api.writes).toEqual([]);
+  });
+});
