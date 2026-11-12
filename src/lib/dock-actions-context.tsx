@@ -7,9 +7,13 @@ export interface DockActions {
   /** Fecha a aba, pedindo confirmação se a sessão estiver ativa e o aviso ligado. */
   closeTab: (panelId: string) => void;
   /** Menu de contexto da aba (renomear, duplicar, fechar) na posição do ponteiro. */
-  openTabMenu: (panelId: string, x: number, y: number) => void;
+  openTabMenu: (panelId: string, x: number, y: number, doc?: Document) => void;
   /** Menu de contexto do terminal (copiar, colar, buscar, duplicar, fechar). */
-  openTerminalMenu: (panelId: string, x: number, y: number) => void;
+  openTerminalMenu: (panelId: string, x: number, y: number, doc?: Document) => void;
+  /** Mensagem na barra de status (ex.: a janela separada não abriu). */
+  notify: (text: string, tone?: "info" | "ok" | "error") => void;
+  /** Uma janela separada abriu: aplica o tema do app a ela (e de novo quando terminar de carregar). */
+  popoutOpened: (win: Window) => void;
   /** Abre a paleta de snippets. */
   openSnippets: () => void;
   /** Abre a janela de transmissão de digitação. */
@@ -19,5 +23,5 @@ export interface DockActions {
 }
 
 const noop = () => undefined;
-export const DockActionsContext = createContext<DockActions>({ duplicateSession: noop, closeTab: noop, openTabMenu: noop, openTerminalMenu: noop, openBroadcast: noop, openSnippets: noop, colorOf: () => undefined });
+export const DockActionsContext = createContext<DockActions>({ duplicateSession: noop, closeTab: noop, openTabMenu: noop, openTerminalMenu: noop, openBroadcast: noop, openSnippets: noop, notify: noop, popoutOpened: noop, colorOf: () => undefined });
 export const useDockActions = () => useContext(DockActionsContext);

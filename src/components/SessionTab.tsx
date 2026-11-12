@@ -31,7 +31,7 @@ export function SessionTab({ api, params }: IDockviewPanelHeaderProps) {
       }}
       onContextMenu={(e) => {
         e.preventDefault();
-        openTabMenu(api.id, e.clientX, e.clientY);
+        openTabMenu(api.id, e.clientX, e.clientY, e.currentTarget.ownerDocument);
       }}
     >
       {transmitting && <span className="tab-bcast" title="Em transmissão: o que você digita aqui vai para as outras sessões marcadas"><TabIcon name="broadcast" size={12} /></span>}

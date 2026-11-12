@@ -88,3 +88,50 @@ describe("layout real gerado pelo dockview (fixture capturada do app)", () => {
     expect(orphanPanels(real, new Set()).length).toBe(sessionCount(real));
   });
 });
+
+import { withoutPopouts } from "./layout";
+
+describe("withoutPopouts", () => {
+  const panel = (id: string) => ({ id, contentComponent: "terminal", title: id, params: { connId: id } });
+  const base = {
+    grid: { root: { type: "leaf", data: { views: ["a"], activeView: "a", id: "1" } } },
+    panels: { a: panel("a"), b: panel("b"), c: panel("c") },
+    activeGroup: "1",
+  };
+
+  it("sem janelas separadas devolve o mesmo objeto, intacto", () => {
+    expect(withoutPopouts(base)).toBe(base);
+    const empty = { ...base, popoutGroups: [] };
+    expect(withoutPopouts(empty)).toBe(empty);
+  });
+
+  it("remove os grupos separados e os painéis que só existiam neles", () => {
+    const layout = {
+      ...base,
+      popoutGroups: [{ data: { views: ["b", "c"], activeView: "b", id: "2" }, position: { left: 1, top: 1, width: 800, height: 600 } }],
+    };
+    const out = withoutPopouts(layout) as Record<string, unknown>;
+    expect(out.popoutGroups).toBeUndefined();
+    expect(Object.keys(out.panels as object)).toEqual(["a"]);
+    expect(out.grid).toBe(layout.grid); // o resto não muda
+    expect(out.activeGroup).toBe("1");
+  });
+
+  it("não altera o objeto original", () => {
+    const layout = { ...base, popoutGroups: [{ data: { views: ["b"], id: "2" } }] };
+    const copy = JSON.stringify(layout);
+    withoutPopouts(layout);
+    expect(JSON.stringify(layout)).toBe(copy);
+  });
+
+  it("o que sobra é restaurável pelos leitores existentes (conta só as sessões da grade)", () => {
+    const layout = { ...base, popoutGroups: [{ data: { views: ["b", "c"], id: "2" } }] };
+    expect(sessionCount(withoutPopouts(layout))).toBe(1);
+  });
+
+  it("aceita lixo sem estourar", () => {
+    for (const v of [null, undefined, 3, "x", [], { popoutGroups: "não é lista" }, { popoutGroups: [null, 3, {}], panels: {} }]) {
+      expect(() => withoutPopouts(v)).not.toThrow();
+    }
+  });
+});

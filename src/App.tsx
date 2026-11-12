@@ -30,6 +30,7 @@ import { useBroadcastMembers } from "./lib/use-broadcast";
 import { BroadcastDialog, type BroadcastPanel } from "./components/BroadcastDialog";
 import { SnippetPalette } from "./components/SnippetPalette";
 import { validateSnippet, payload as snippetPayload } from "./lib/snippets";
+import { withoutPopouts } from "./lib/layout";
 import { findConnection, findNode } from "./lib/tree";
 import { ConnectionTree } from "./components/ConnectionTree";
 import { TerminalPane } from "./components/TerminalPane";
@@ -48,7 +49,7 @@ import { plural } from "./lib/format";
 import { PreferencesDialog } from "./components/PreferencesDialog";
 import { SettingsContext, type SettingsApi } from "./lib/settings-context";
 import { DEFAULT_SETTINGS, normalizeSettings } from "./lib/settings";
-import { applyTheme, cacheTheme, resolveTheme, toggledTheme } from "./lib/theme";
+import { applyTheme, cacheTheme, decoratePopoutDocument, resolveTheme, toggledTheme } from "./lib/theme";
 import type { Connection, Effective, ImportPreview, MergeMode, Node, Settings, Snippet } from "./types";
 
 function Watermark(_: IWatermarkPanelProps) {
@@ -149,7 +150,16 @@ export default function App() {
     mq.addEventListener("change", on);
     return () => mq.removeEventListener("change", on);
   }, []);
-  useEffect(() => { applyTheme(theme); cacheTheme(theme); }, [theme]);
+  /** O atributo do tema fica no <html>; cada janela separada tem o seu, então ele é copiado para elas. */
+  const syncPopoutThemes = useCallback((api: DockviewApi | null, t: typeof theme) => {
+    for (const g of api?.groups ?? []) {
+      if (g.api.location.type !== "popout") continue;
+      try { decoratePopoutDocument(g.api.getWindow().document, t); } catch { /* a janela já fechou */ }
+    }
+  }, []);
+  useEffect(() => { applyTheme(theme); cacheTheme(theme); syncPopoutThemes(dock.current, theme); }, [theme, syncPopoutThemes]);
+  const themeRef = useRef(theme);
+  themeRef.current = theme;
 
   /** Aplica na hora e grava no disco (o que o disco recusar não desfaz a tela: avisa na barra de status). */
   const updateSettings = useCallback((patch: Partial<Settings>) => {
@@ -159,9 +169,9 @@ export default function App() {
     void api.saveSettings(next).catch(() => setStatusRaw({ text: "Não foi possível salvar as preferências", tone: "error" }));
   }, []);
   const settingsApi = useMemo<SettingsApi>(() => ({ settings, theme, update: updateSettings }), [settings, theme, updateSettings]);
-  const [tabMenu, setTabMenu] = useState<{ panelId: string; x: number; y: number } | null>(null);
+  const [tabMenu, setTabMenu] = useState<{ panelId: string; x: number; y: number; doc?: Document } | null>(null);
   const [nodeMenu, setNodeMenu] = useState<{ nodeId: string; x: number; y: number } | null>(null);
-  const [termMenu, setTermMenu] = useState<{ panelId: string; x: number; y: number } | null>(null);
+  const [termMenu, setTermMenu] = useState<{ panelId: string; x: number; y: number; doc?: Document } | null>(null);
   const autosave = useRef(
     new Autosave<unknown>({ save: (l) => api.saveWorkspace(l), onError: (e) => console.error("autosave do layout falhou", e) }),
   );
@@ -296,10 +306,16 @@ export default function App() {
       if (c) void openNode(c, { referenceGroup: groupId, direction: "within" });
     },
     closeTab,
-    openTabMenu: (panelId, x, y) => setTabMenu({ panelId, x, y }),
-    openTerminalMenu: (panelId, x, y) => setTermMenu({ panelId, x, y }),
+    openTabMenu: (panelId, x, y, doc) => setTabMenu({ panelId, x, y, doc }),
+    openTerminalMenu: (panelId, x, y, doc) => setTermMenu({ panelId, x, y, doc }),
     openBroadcast: () => setModal({ kind: "broadcast" }),
     openSnippets: () => setModal({ kind: "snippets" }),
+    notify: (text, tone) => setStatusRaw({ text, tone: tone ?? "info" }),
+    popoutOpened: (w) => {
+      const run = () => { try { decoratePopoutDocument(w.document, themeRef.current); } catch { /* fechou */ } };
+      run();
+      w.addEventListener("load", run); // o contêiner do dockview só existe depois do carregamento
+    },
     colorOf: (connId) => colors[connId]?.hex,
   }), [lookup, openNode, closeTab, colors]);
 
@@ -641,7 +657,7 @@ export default function App() {
       d.clear();
       setStatus("O layout salvo é incompatível e foi ignorado", "error");
       setRestore(null);
-      autosave.current.enable(() => d.toJSON());
+      autosave.current.enable(() => withoutPopouts(d.toJSON()));
       return;
     }
     for (const o of orphans) d.getPanel(o.id)?.api.close();
@@ -653,7 +669,7 @@ export default function App() {
     }
     setRestore(null);
     autosave.current.enable();
-    autosave.current.request(() => d.toJSON());
+    autosave.current.request(() => withoutPopouts(d.toJSON()));
     const kept = restore.count - orphans.length;
     const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
     setStatus(
@@ -667,13 +683,16 @@ export default function App() {
     const d = dock.current;
     setRestore(null);
     // Grava o estado atual já: o layout antigo some e a faixa não reaparece no próximo início.
-    autosave.current.enable(() => d?.toJSON() ?? {});
+    autosave.current.enable(() => (d ? withoutPopouts(d.toJSON()) : {}));
   };
 
   const onDockReady = async (e: DockviewReadyEvent) => {
     dock.current = e.api;
     e.api.onUnhandledDragOverEvent(acceptTreeDrag);
-    e.api.onDidLayoutChange(() => autosave.current.request(() => e.api.toJSON()));
+    e.api.onDidLayoutChange(() => {
+      autosave.current.request(() => withoutPopouts(e.api.toJSON()));
+      syncPopoutThemes(e.api, themeRef.current); // uma janela separada recém-aberta já nasce no tema atual
+    });
     const saved = await api.loadWorkspace();
     const n = sessionCount(saved);
     if (n > 0) {
@@ -903,8 +922,8 @@ export default function App() {
         const n = findNode(nodes, nodeMenu.nodeId);
         return n ? <ContextMenu x={nodeMenu.x} y={nodeMenu.y} items={nodeMenuItems(n)} onClose={() => setNodeMenu(null)} /> : null;
       })()}
-      {termMenu && <ContextMenu x={termMenu.x} y={termMenu.y} items={terminalMenuItems(termMenu.panelId)} onClose={() => setTermMenu(null)} />}
-      {tabMenu && <ContextMenu x={tabMenu.x} y={tabMenu.y} items={tabMenuItems(tabMenu.panelId)} onClose={() => setTabMenu(null)} />}
+      {termMenu && <ContextMenu x={termMenu.x} y={termMenu.y} items={terminalMenuItems(termMenu.panelId)} doc={termMenu.doc} onClose={() => setTermMenu(null)} />}
+      {tabMenu && <ContextMenu x={tabMenu.x} y={tabMenu.y} items={tabMenuItems(tabMenu.panelId)} doc={tabMenu.doc} onClose={() => setTabMenu(null)} />}
       {modal?.kind === "renameTab" && (() => {
         const panel = dock.current?.getPanel(modal.panelId);
         const params = panel?.params as { connId?: string; host?: string } | undefined;
