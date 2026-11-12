@@ -20,6 +20,7 @@
       roots: clone(seed.roots) ?? [],
       trusted: clone(seed.trusted) ?? [],
       workspace: clone(seed.workspace) ?? null,
+      snippets: clone(seed.snippets) ?? [],
       imported: false,
     };
   };
@@ -340,6 +341,11 @@
       if (eff.auth.value.method === "interactive") await runInteractive(found, eff, onPrompt);
     },
     session_answer: ({ promptId, answers }) => { const r = pendingPrompts.get(promptId); if (r) { pendingPrompts.delete(promptId); r(answers); } },
+    list_snippets: () => clone(disk.snippets) ?? [],
+    save_snippets: ({ snippets }) => {
+      if (!Array.isArray(snippets) || snippets.some((s) => !String(s.name).trim() || !String(s.command).trim())) throw typed("message", { message: "snippet inválido" });
+      disk.snippets = clone(snippets); save();
+    },
     get_settings: () => ({ confirm_close_session: true, theme: "dark", terminal_scheme: "auto", terminal_font_size: 13, ...(clone(disk.settings) ?? {}) }),
     save_settings: ({ settings }) => { disk.settings = clone(settings); save(); },
     save_workspace: ({ layout }) => { disk.workspace = clone(layout); save(); },

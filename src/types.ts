@@ -136,6 +136,15 @@ export interface Settings {
   terminal_font_size: number;
 }
 
+/** Comando salvo para enviar à sessão ativa. */
+export interface Snippet {
+  id: string;
+  name: string;
+  command: string;
+  /** Aperta Enter depois de enviar (executa). Desligado, o texto só aparece no prompt. */
+  run: boolean;
+}
+
 /** Pergunta do servidor na autenticação interativa (senha, código do 2FA…). */
 export interface PromptRequest {
   /** Identifica a pergunta ao responder (`session_answer`). */

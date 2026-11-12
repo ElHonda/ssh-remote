@@ -4,7 +4,7 @@
  * antes do xterm, em fase de captura.
  */
 export type ShortcutId =
-  | "search" | "duplicate" | "close" | "nextTab" | "prevTab" | "focusSidebar" | "newConnection" | "preferences" | "broadcast";
+  | "search" | "duplicate" | "close" | "nextTab" | "prevTab" | "focusSidebar" | "newConnection" | "preferences" | "broadcast" | "snippets";
 
 export interface ShortcutInfo {
   id: ShortcutId;
@@ -21,6 +21,7 @@ export const SHORTCUTS: readonly ShortcutInfo[] = [
   { id: "prevTab", keys: "Ctrl+Shift+Tab", label: "Aba anterior" },
   { id: "focusSidebar", keys: "Ctrl+Shift+L", label: "Ir para a busca da barra lateral" },
   { id: "newConnection", keys: "Ctrl+Shift+N", label: "Nova conexão" },
+  { id: "snippets", keys: "Ctrl+Shift+P", label: "Snippets (comandos salvos)" },
   { id: "broadcast", keys: "Ctrl+Shift+B", label: "Transmitir a digitação para várias sessões" },
   { id: "preferences", keys: "Ctrl+,", label: "Preferências" },
 ];
@@ -50,6 +51,7 @@ export function shortcutFor(e: KeyLike): ShortcutId | null {
     case "KeyL": return "focusSidebar";
     case "KeyN": return "newConnection";
     case "KeyB": return "broadcast";
+    case "KeyP": return "snippets";
     default: return null;
   }
 }

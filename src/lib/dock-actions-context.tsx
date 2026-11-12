@@ -10,6 +10,8 @@ export interface DockActions {
   openTabMenu: (panelId: string, x: number, y: number) => void;
   /** Menu de contexto do terminal (copiar, colar, buscar, duplicar, fechar). */
   openTerminalMenu: (panelId: string, x: number, y: number) => void;
+  /** Abre a paleta de snippets. */
+  openSnippets: () => void;
   /** Abre a janela de transmissão de digitação. */
   openBroadcast: () => void;
   /** Cor de destaque (hex) da conexão da aba, própria ou herdada da pasta. */
@@ -17,5 +19,5 @@ export interface DockActions {
 }
 
 const noop = () => undefined;
-export const DockActionsContext = createContext<DockActions>({ duplicateSession: noop, closeTab: noop, openTabMenu: noop, openTerminalMenu: noop, openBroadcast: noop, colorOf: () => undefined });
+export const DockActionsContext = createContext<DockActions>({ duplicateSession: noop, closeTab: noop, openTabMenu: noop, openTerminalMenu: noop, openBroadcast: noop, openSnippets: noop, colorOf: () => undefined });
 export const useDockActions = () => useContext(DockActionsContext);
