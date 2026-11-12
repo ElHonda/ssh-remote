@@ -110,6 +110,22 @@
         "Confirma e encerra a sessão."
       ],
       "image": "img/06-confirmar-fechar.png"
+    },
+    {
+      "title": "Buscando no terminal",
+      "text": "Aperte **Ctrl+Shift+F** com o terminal em foco para abrir a **busca** no canto da tela. Os resultados ficam destacados no texto e a barra mostra **qual deles** você está vendo e **quantos** existem. **Enter** vai para o próximo, **Shift+Enter** para o anterior e **Esc** fecha a busca e devolve o foco ao terminal. Os botões **Aa** e **.*** diferenciam maiúsculas de minúsculas e ativam expressões regulares.",
+      "notes": [
+        {
+          "kind": "dica",
+          "text": "A busca percorre o que já saiu na tela e no histórico do terminal da **aba ativa**. Para outra aba, mude de aba e aperte o atalho de novo."
+        }
+      ],
+      "legend": [
+        "O que você procura.",
+        "Resultado atual e total.",
+        "Expressão regular."
+      ],
+      "image": "img/06-busca.png"
     }
   ]
 }

@@ -153,6 +153,10 @@ code,kbd{font:.9em ui-monospace,Menlo,Consolas,monospace;background:#f3f4f6;bord
 
 <div class="shot"><figure><img src="img/06-confirmar-fechar.png" alt="Confirmação ao fechar uma sessão ativa" loading="lazy"></figure><ol class="legend"><li><strong>Não perguntar novamente</strong>: fecha as próximas direto.</li><li>Confirma e encerra a sessão.</li></ol></div>
 <div class="note dica"><strong>Dica:</strong> Marcou a opção e quer o aviso de volta? Abra <strong>Preferências</strong> e ligue <strong>Perguntar antes de fechar uma sessão ativa</strong> (veja <em>Tema, cores do terminal e preferências</em>).</div>
+<h3 id="6-10-buscando-no-terminal">6.10 Buscando no terminal</h3><p>Aperte <strong>Ctrl+Shift+F</strong> com o terminal em foco para abrir a <strong>busca</strong> no canto da tela. Os resultados ficam destacados no texto e a barra mostra <strong>qual deles</strong> você está vendo e <strong>quantos</strong> existem. <strong>Enter</strong> vai para o próximo, <strong>Shift+Enter</strong> para o anterior e <strong>Esc</strong> fecha a busca e devolve o foco ao terminal. Os botões <strong>Aa</strong> e <strong>.</strong>* diferenciam maiúsculas de minúsculas e ativam expressões regulares.</p>
+
+<div class="shot"><figure><img src="img/06-busca.png" alt="Buscando no terminal" loading="lazy"></figure><ol class="legend"><li>O que você procura.</li><li>Resultado atual e total.</li><li>Expressão regular.</li></ol></div>
+<div class="note dica"><strong>Dica:</strong> A busca percorre o que já saiu na tela e no histórico do terminal da <strong>aba ativa</strong>. Para outra aba, mude de aba e aperte o atalho de novo.</div>
 </section>
 <section><h2 id="7-quedas-e-reconexao">7. Quedas e reconexão</h2><p>Redes falham e servidores reiniciam. Quando uma sessão cai, o aplicativo avisa o motivo e oferece reconectar, <strong>sem perder o histórico</strong> da tela. Para conexões importantes, ele pode reconectar sozinho.</p>
 
@@ -375,7 +379,62 @@ code,kbd{font:.9em ui-monospace,Menlo,Consolas,monospace;background:#f3f4f6;bord
 </tr>
 </tbody></table>
 
-<h3 id="13-9-o-que-este-aplicativo-ainda-nao-faz">13.9 O que este aplicativo ainda não faz</h3><p>Hoje ele <strong>não</strong> faz transferência de arquivos (SFTP), redirecionamento de portas, nem exporta as conexões. Também não abre RDP ou VNC: é só SSH.</p>
+<h3 id="13-9-atalhos-de-teclado">13.9 Atalhos de teclado</h3><p>Os atalhos do aplicativo usam <strong>Ctrl+Shift+…</strong> para <strong>não tomar</strong> as teclas que os programas de terminal usam (Ctrl+C, Ctrl+D, Ctrl+W, Ctrl+F…).</p>
+<table>
+<thead>
+<tr>
+<th>Atalho</th>
+<th>O que faz</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>Ctrl+Shift+F</strong></td>
+<td>Buscar no terminal</td>
+</tr>
+<tr>
+<td><strong>Ctrl+Shift+D</strong></td>
+<td>Duplicar a sessão</td>
+</tr>
+<tr>
+<td><strong>Ctrl+Shift+W</strong></td>
+<td>Fechar a aba</td>
+</tr>
+<tr>
+<td><strong>Ctrl+Tab</strong></td>
+<td>Próxima aba</td>
+</tr>
+<tr>
+<td><strong>Ctrl+Shift+Tab</strong></td>
+<td>Aba anterior</td>
+</tr>
+<tr>
+<td><strong>Ctrl+Shift+L</strong></td>
+<td>Ir para a busca da barra lateral</td>
+</tr>
+<tr>
+<td><strong>Ctrl+Shift+N</strong></td>
+<td>Nova conexão</td>
+</tr>
+<tr>
+<td><strong>Ctrl+,</strong></td>
+<td>Preferências</td>
+</tr>
+<tr>
+<td><strong>Ctrl+Shift+C</strong></td>
+<td>Copiar a seleção do terminal (Ctrl+C continua sendo o interrupt)</td>
+</tr>
+<tr>
+<td><strong>Ctrl+Shift+V</strong></td>
+<td>Colar no terminal</td>
+</tr>
+<tr>
+<td><strong>F1</strong></td>
+<td>Abrir o manual</td>
+</tr>
+</tbody></table>
+<p>Com uma caixa de diálogo aberta, os atalhos ficam desativados.</p>
+
+<h3 id="13-10-o-que-este-aplicativo-ainda-nao-faz">13.10 O que este aplicativo ainda não faz</h3><p>Hoje ele <strong>não</strong> faz transferência de arquivos (SFTP), redirecionamento de portas, nem exporta as conexões. Também não abre RDP ou VNC: é só SSH.</p>
 
 </section>
 <section><h2 id="14-ajuda-e-manual-dentro-do-aplicativo">14. Ajuda e manual dentro do aplicativo</h2><p>Este manual também está <strong>dentro do aplicativo</strong>, sempre à mão e <strong>sem precisar de internet</strong>. Ele acompanha a versão que você está usando: o que você lê aqui é o que o aplicativo faz.</p>

@@ -45,6 +45,11 @@
       "legend": []
     },
     {
+      "title": "Atalhos de teclado",
+      "text": "Os atalhos do aplicativo usam **Ctrl+Shift+…** para **não tomar** as teclas que os programas de terminal usam (Ctrl+C, Ctrl+D, Ctrl+W, Ctrl+F…).\n\n| Atalho | O que faz |\n|---|---|\n| **Ctrl+Shift+F** | Buscar no terminal |\n| **Ctrl+Shift+D** | Duplicar a sessão |\n| **Ctrl+Shift+W** | Fechar a aba |\n| **Ctrl+Tab** | Próxima aba |\n| **Ctrl+Shift+Tab** | Aba anterior |\n| **Ctrl+Shift+L** | Ir para a busca da barra lateral |\n| **Ctrl+Shift+N** | Nova conexão |\n| **Ctrl+,** | Preferências |\n| **Ctrl+Shift+C** | Copiar a seleção do terminal (Ctrl+C continua sendo o interrupt) |\n| **Ctrl+Shift+V** | Colar no terminal |\n| **F1** | Abrir o manual |\n\nCom uma caixa de diálogo aberta, os atalhos ficam desativados.",
+      "legend": []
+    },
+    {
       "title": "O que este aplicativo ainda não faz",
       "text": "Hoje ele **não** faz transferência de arquivos (SFTP), redirecionamento de portas, nem exporta as conexões. Também não abre RDP ou VNC: é só SSH.",
       "legend": []

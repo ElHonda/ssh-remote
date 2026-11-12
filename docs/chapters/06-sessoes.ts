@@ -154,6 +154,27 @@ const chapter: Chapter = {
       ],
       notes: [{ kind: "dica", text: "Marcou a opção e quer o aviso de volta? Abra **Preferências** e ligue **Perguntar antes de fechar uma sessão ativa** (veja *Tema, cores do terminal e preferências*)." }],
     });
+
+    // Busca no terminal.
+    const page5 = await m.open(labSeed());
+    await ready(page5);
+    await openSession(page5, "web-01");
+    await page5.locator(".xterm").last().click();
+    await page5.keyboard.press("Control+Shift+F");
+    await page5.keyboard.type("Alpine");
+    const bar = page5.getByRole("search", { name: "Buscar no terminal" });
+    await expect(bar).toContainText("de 3");
+    await m.step(page5, {
+      title: "Buscando no terminal",
+      text: `Aperte **Ctrl+Shift+F** com o terminal em foco para abrir a **busca** no canto da tela. Os resultados ficam destacados no texto e a barra mostra **qual deles** você está vendo e **quantos** existem. **Enter** vai para o próximo, **Shift+Enter** para o anterior e **Esc** fecha a busca e devolve o foco ao terminal. Os botões **Aa** e **.*** diferenciam maiúsculas de minúsculas e ativam expressões regulares.`,
+      shot: "busca",
+      callouts: [
+        { target: bar.getByRole("textbox"), at: "tl", label: "O que você procura." },
+        { target: bar.locator(".search-count"), at: "bl", label: "Resultado atual e total." },
+        { target: bar.getByRole("button", { name: "Expressão regular" }), at: "bl", label: "Expressão regular." },
+      ],
+      notes: [{ kind: "dica", text: "A busca percorre o que já saiu na tela e no histórico do terminal da **aba ativa**. Para outra aba, mude de aba e aperte o atalho de novo." }],
+    });
   },
 };
 export default chapter;
