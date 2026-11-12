@@ -54,6 +54,24 @@
         "As conexões e suas cores continuam como estavam."
       ],
       "image": "img/15-aplicado.png"
+    },
+    {
+      "title": "Mouse no terminal: menu, mRemoteNG ou Windows Terminal",
+      "text": "Em **Preferências > Terminal > Mouse no terminal** você escolhe como o mouse se comporta. **Menu** (o padrão) abre o menu com **Copiar**, **Colar** e as demais ações. **Estilo mRemoteNG/PuTTY**: selecionar o texto **já copia** e o **botão direito cola**. **Estilo Windows Terminal**: o botão direito **copia** se houver seleção e, sem seleção, **cola**.",
+      "notes": [
+        {
+          "kind": "dica",
+          "text": "Em **qualquer** modo, **Shift + botão direito** abre o menu completo (Duplicar sessão, Buscar, Fechar aba…)."
+        },
+        {
+          "kind": "atencao",
+          "text": "No estilo mRemoteNG/PuTTY **cada seleção substitui** o que estava na área de transferência, mesmo que você só quisesse destacar o texto."
+        }
+      ],
+      "legend": [
+        "Aqui: **selecionar copia** e o botão direito **cola**."
+      ],
+      "image": "img/15-mouse.png"
     }
   ]
 }

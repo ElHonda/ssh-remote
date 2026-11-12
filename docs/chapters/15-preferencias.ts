@@ -69,6 +69,25 @@ const chapter: Chapter = {
       ],
       notes: [{ kind: "dica", text: "Quer que a interface acompanhe o computador? Em **Tema**, escolha **Sistema**: ao mudar do claro para o escuro no sistema, o aplicativo muda junto." }],
     });
+
+    // Mouse no terminal.
+    await page.getByRole("button", { name: "Preferências" }).click();
+    const prefs2 = page.getByRole("dialog", { name: "Preferências" });
+    await prefs2.getByRole("radio", { name: /PuTTY/ }).check();
+    await m.step(page, {
+      title: "Mouse no terminal: menu, mRemoteNG ou Windows Terminal",
+      text: `Em **Preferências > Terminal > Mouse no terminal** você escolhe como o mouse se comporta. **Menu** (o padrão) abre o menu com **Copiar**, **Colar** e as demais ações. **Estilo mRemoteNG/PuTTY**: selecionar o texto **já copia** e o **botão direito cola**. **Estilo Windows Terminal**: o botão direito **copia** se houver seleção e, sem seleção, **cola**.`,
+      shot: "mouse",
+      crop: prefs2.getByRole("radiogroup", { name: "Mouse no terminal" }),
+      callouts: [
+        { target: prefs2.getByRole("radio", { name: /PuTTY/ }), at: "tl", label: "Aqui: **selecionar copia** e o botão direito **cola**." },
+      ],
+      notes: [
+        { kind: "dica", text: "Em **qualquer** modo, **Shift + botão direito** abre o menu completo (Duplicar sessão, Buscar, Fechar aba…)." },
+        { kind: "atencao", text: "No estilo mRemoteNG/PuTTY **cada seleção substitui** o que estava na área de transferência, mesmo que você só quisesse destacar o texto." },
+      ],
+    });
+    await page.keyboard.press("Escape");
   },
 };
 export default chapter;

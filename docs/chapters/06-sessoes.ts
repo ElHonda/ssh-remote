@@ -190,7 +190,7 @@ const chapter: Chapter = {
         { target: tmenu.getByRole("menuitem", { name: "Copiar" }), at: "tr", label: "**Copiar** a seleção (dê dois cliques numa palavra para selecioná-la)." },
         { target: tmenu.getByRole("menuitem", { name: "Colar" }), at: "tr", label: "**Colar** o que está na área de transferência." },
       ],
-      notes: [{ kind: "dica", text: "Fora de campos de texto e do terminal, o clique direito **não abre nada** onde o aplicativo não tem uma ação a oferecer: não aparece o menu do navegador (Voltar, Atualizar, Imprimir…)." }],
+      notes: [{ kind: "dica", text: "Prefere **selecionar para copiar** e **botão direito para colar** (como no mRemoteNG/PuTTY ou no Windows Terminal)? Mude em **Preferências > Terminal > Mouse no terminal**; **Shift + botão direito** sempre abre este menu." }, { kind: "dica", text: "Fora de campos de texto e do terminal, o clique direito **não abre nada** onde o aplicativo não tem uma ação a oferecer: não aparece o menu do navegador (Voltar, Atualizar, Imprimir…)." }],
     });
     await page5.keyboard.press("Escape");
   },
