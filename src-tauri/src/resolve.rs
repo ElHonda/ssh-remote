@@ -315,6 +315,7 @@ pub(crate) mod testkit {
             auto_reconnect: false,
             inherit: Inherit::default(),
             color: None,
+            terminal_mouse: None,
         }
     }
 

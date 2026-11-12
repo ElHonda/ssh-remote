@@ -485,6 +485,23 @@ mod tests {
     }
 
     #[test]
+    fn update_keeps_the_terminal_mouse_the_user_picked() {
+        let mut local = conn("a");
+        local.terminal_mouse = Some("windows".into());
+        let mut file = conn("a");
+        file.name = "renomeado-no-arquivo".into();
+        let p = plan(
+            &[node(local)],
+            &[node(file)],
+            &no_secrets(),
+            MergeMode::AddAndUpdate,
+        );
+        let merged = conn_in(&p.roots, "a");
+        assert_eq!(merged.name, "renomeado-no-arquivo");
+        assert_eq!(merged.terminal_mouse.as_deref(), Some("windows"));
+    }
+
+    #[test]
     fn update_keeps_the_color_the_user_picked() {
         let mut local = conn("a");
         local.color = Some("green".into());
