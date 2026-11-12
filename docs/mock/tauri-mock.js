@@ -97,12 +97,12 @@
 
   // ---- importação (mesma lógica de contagem de merge.rs, simplificada) ----
   const importTree = () => clone(seed.importTree) ?? [];
-  const countImport = (mode) => {
+  const countImport = (mode, tree = importTree()) => {
     const existing = new Map();
     walk(disk.roots, (n) => existing.set(n.id, n));
     const s = { added_folders: 0, added_connections: 0, updated_folders: 0, updated_connections: 0, unchanged: 0, id_conflicts: 0, secrets_to_store: 0 };
     let imported = 0;
-    walk(importTree(), (n) => {
+    walk(tree, (n) => {
       if (n.kind === "connection") imported++;
       const cur = existing.get(n.id);
       if (!cur) { n.kind === "folder" ? s.added_folders++ : s.added_connections++; if (n.kind === "connection" && n.secret_ref) s.secrets_to_store++; return; }
@@ -121,6 +121,32 @@
       report: { imported, skipped_non_ssh: seed.importSkipped ?? 0, unsupported_ssh1: 0, passwords_decrypted: imported, passwords_failed: 0, folder_defaults: seed.importFolderDefaults ?? 0 },
       summary, needs_vault: summary.secrets_to_store > 0 && !mem.unlocked,
     };
+  };
+
+  // ---- importação do ~/.ssh/config (o parser real é testado em Rust; aqui só o suficiente para a interface) ----
+  const sshConn = (alias, o) => ({ kind: "connection", id: `sshconfig:${alias}`, name: alias, port: 22, protocol: "ssh2", description: "", panel: "", secret_ref: null, key_path: null, use_agent: false, interactive: false, jump_host: null, auto_reconnect: false, inherit: { user: false, port: false, auth: false, jump_host: false, auto_reconnect: false }, ...o });
+  const SSH_CONFIG_WARNINGS = [
+    "app-prod: ProxyCommand não é suportado e foi ignorado (use um jump host).",
+    "Bloco “Match host *.corp user root” ignorado (o aplicativo não avalia condições).",
+    "1 conexão sem IdentityFile: ficaram com autenticação “Interativa” (o servidor pergunta). Se você usa o agente SSH, mude para “Agente”.",
+  ];
+  const sshConfigTree = () => clone(seed.sshConfigTree) ?? [{ kind: "folder", id: "sshconfig:folder", name: "~/.ssh/config", defaults: {}, children: [
+    sshConn("bastion", { host: "203.0.113.50", user: "admin", key_path: "/home/usuario/.ssh/id_ed25519" }),
+    sshConn("app-prod", { host: "10.50.0.10", user: "deploy", key_path: "/home/usuario/.ssh/id_ed25519", jump_host: "sshconfig:bastion" }),
+    sshConn("staging", { host: "10.60.0.20", user: "usuario", interactive: true }),
+  ] }];
+  const previewSshConfig = ({ mode }) => {
+    const tree = sshConfigTree();
+    const { imported, summary } = countImport(mode, tree);
+    return {
+      report: { imported, skipped_non_ssh: 0, unsupported_ssh1: 0, passwords_decrypted: 0, passwords_failed: 0, folder_defaults: 0, warnings: seed.sshConfigWarnings ?? SSH_CONFIG_WARNINGS },
+      summary, needs_vault: false,
+    };
+  };
+  const addToRoots = (tree) => {
+    const existing = new Set(); walk(disk.roots, (n) => existing.add(n.id));
+    const add = (nodes, into) => { for (const n of nodes) { if (existing.has(n.id)) { if (n.kind === "folder") add(n.children, disk.roots); continue; } if (n.kind === "folder") { const f = { ...n, children: [] }; into.push(f); existing.add(n.id); add(n.children, f.children); } else { into.push(n); existing.add(n.id); } } };
+    add(tree, disk.roots);
   };
 
   // ---- sessões simuladas ----
@@ -259,6 +285,9 @@
     resolve_connections: () => { const out = {}; walk(disk.roots, (n, p) => { if (n.kind === "connection") out[n.id] = resolve(n, p); }); return out; },
     folder_view: ({ parent }) => folderView(parent),
     import_preview: previewImport,
+    default_ssh_config_path: () => (seed.noSshConfig ? null : "/home/usuario/.ssh/config"),
+    import_sshconfig_preview: previewSshConfig,
+    import_sshconfig: (a) => { const prev = previewSshConfig(a); addToRoots(sshConfigTree()); save(); return prev; },
     import_mremoteng: (a) => {
       const prev = previewImport(a);
       if (prev.needs_vault) throw typed("vault_locked");

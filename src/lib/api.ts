@@ -43,6 +43,10 @@ export const api = {
     invoke<ImportPreview>("import_preview", { path, masterPassword, mode }),
   importMremoteng: (path: string, masterPassword: string | undefined, mode: MergeMode) =>
     invoke<ImportPreview>("import_mremoteng", { path, masterPassword, mode }),
+  /** Caminho do ~/.ssh/config, se existir. */
+  defaultSshConfigPath: () => invoke<string | null>("default_ssh_config_path"),
+  importSshconfigPreview: (path: string, mode: MergeMode) => invoke<ImportPreview>("import_sshconfig_preview", { path, mode }),
+  importSshconfig: (path: string, mode: MergeMode) => invoke<ImportPreview>("import_sshconfig", { path, mode }),
   resolveConnections: () => invoke<Record<string, Effective>>("resolve_connections"),
   folderView: (parent: string | null) => invoke<FolderView | null>("folder_view", { parent }),
   trustHost: (host: string, port: number, fingerprint: string) =>

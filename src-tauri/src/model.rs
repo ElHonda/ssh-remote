@@ -134,6 +134,8 @@ pub struct ImportReport {
     pub passwords_failed: usize,
     /// Pastas que ficaram com padrões herdáveis (usuário, porta ou senha).
     pub folder_defaults: usize,
+    /// Avisos da importação (o que foi ignorado ou aproximado), para o usuário revisar.
+    pub warnings: Vec<String>,
 }
 
 #[cfg(test)]

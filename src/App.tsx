@@ -85,11 +85,13 @@ const listChildren = (nodes: Node[], folderId: string): number | undefined => {
 };
 
 type Tone = "info" | "ok" | "error";
+/** De onde vem a importação: arquivo do mRemoteNG (XML) ou o ~/.ssh/config do OpenSSH. */
+type ImportSource = "mremoteng" | "sshconfig";
 type Modal =
   | null
   | { kind: "unlock"; resolve: (ok: boolean) => void }
   | { kind: "import"; path: string; error: string | null }
-  | { kind: "importPreview"; path: string; master: string | undefined; preview: ImportPreview; mode: MergeMode; busy: boolean }
+  | { kind: "importPreview"; source: ImportSource; path: string; master: string | undefined; preview: ImportPreview; mode: MergeMode; busy: boolean }
   | { kind: "passphrase"; path: string; resolve: (v: string | null) => void }
   | { kind: "about" }
   | { kind: "prefs" }
@@ -486,10 +488,13 @@ export default function App() {
   };
 
   /** Lê o arquivo e mostra o que a importação faria (nada é gravado ainda). */
-  const startImportPreview = async (path: string, master: string | undefined, mode: MergeMode) => {
+  const previewFor = (source: ImportSource, path: string, master: string | undefined, mode: MergeMode) =>
+    source === "sshconfig" ? api.importSshconfigPreview(path, mode) : api.importPreview(path, master, mode);
+
+  const startImportPreview = async (path: string, master: string | undefined, mode: MergeMode, source: ImportSource = "mremoteng") => {
     try {
-      const preview = await api.importPreview(path, master, mode);
-      setModal({ kind: "importPreview", path, master, preview, mode, busy: false });
+      const preview = await previewFor(source, path, master, mode);
+      setModal({ kind: "importPreview", source, path, master, preview, mode, busy: false });
     } catch (raw) {
       importFailed(raw, path);
     }
@@ -498,11 +503,18 @@ export default function App() {
   const changeImportMode = async (m: Extract<Modal, { kind: "importPreview" }>, mode: MergeMode) => {
     setModal({ ...m, mode, busy: true });
     try {
-      const preview = await api.importPreview(m.path, m.master, mode);
-      setModal({ kind: "importPreview", path: m.path, master: m.master, preview, mode, busy: false });
+      const preview = await previewFor(m.source, m.path, m.master, mode);
+      setModal({ kind: "importPreview", source: m.source, path: m.path, master: m.master, preview, mode, busy: false });
     } catch (raw) {
       importFailed(raw, m.path);
     }
+  };
+
+  /** Importar o ~/.ssh/config: o seletor já abre nele, se existir (dá para escolher outro arquivo). */
+  const startSshConfigImport = async () => {
+    const def = await api.defaultSshConfigPath().catch(() => null);
+    const p = await openFile({ defaultPath: def ?? undefined, title: "Escolha o arquivo ssh_config" });
+    if (typeof p === "string") await startImportPreview(p, undefined, "add_only", "sshconfig");
   };
 
   const confirmImport = async (m: Extract<Modal, { kind: "importPreview" }>) => {
@@ -510,7 +522,7 @@ export default function App() {
     if (m.preview.needs_vault && !(await ensureVault())) { setStatus("Importação cancelada: cofre bloqueado", "error"); setModal(null); return; }
     setModal({ ...m, busy: true });
     try {
-      const r = await api.importMremoteng(m.path, m.master, m.mode);
+      const r = m.source === "sshconfig" ? await api.importSshconfig(m.path, m.mode) : await api.importMremoteng(m.path, m.master, m.mode);
       setModal(null);
       setNodes(await api.listConnections());
       await refreshEffective();
@@ -692,6 +704,7 @@ export default function App() {
             const p = await openFile({ filters: [{ name: "mRemoteNG", extensions: ["xml"] }] });
             if (typeof p === "string") setModal({ kind: "import", path: p, error: null });
           }}><Icon name="upload" /></button>
+          <button title="Importar do ~/.ssh/config" aria-label="Importar do ~/.ssh/config" onClick={() => void startSshConfigImport()}><Icon name="sshconfig" /></button>
           <button
             title={theme === "dark" ? "Mudar para o tema claro" : "Mudar para o tema escuro"}
             aria-label="Alternar tema" onClick={() => updateSettings({ theme: toggledTheme(theme) })}
@@ -853,6 +866,7 @@ export default function App() {
       )}
       {modal?.kind === "importPreview" && (
         <ImportPreviewModal
+          source={modal.source}
           preview={modal.preview}
           mode={modal.mode}
           busy={modal.busy}
