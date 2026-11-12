@@ -1430,6 +1430,33 @@ try {
     await expect.poll(async () => find((await disk(page)).roots, (n) => n.id === "web-01")).toMatchObject({ terminal_mouse: "windows" });
   });
 
+  // ---- layout dos diálogos de configuração (U18) ----
+  await scenario("layout: o cadastro da conexão e as Preferências são largos e em duas colunas, sem rolagem horizontal", async (page) => {
+    await treeRow(page, "web-01").hover();
+    await treeRow(page, "web-01").getByTitle("Editar").click();
+    const form = page.locator(".modal.conn");
+    expect((await form.boundingBox())!.width).toBeGreaterThan(760);
+    const cols = await form.locator(".conn-col").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().left)));
+    expect(cols[1]).toBeGreaterThan(cols[0] + 300); // lado a lado
+    expect(await form.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
+    await page.getByRole("button", { name: "Cancelar" }).click();
+    await page.getByRole("button", { name: "Preferências" }).click();
+    const prefs = page.getByRole("dialog", { name: "Preferências" });
+    expect((await prefs.boundingBox())!.width).toBeGreaterThan(800);
+    expect(await prefs.locator(".prefs-col").count()).toBe(2);
+    expect(await prefs.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
+  });
+
+  await scenario("layout: em janela estreita os diálogos viram uma coluna e cabem na tela", async (page) => {
+    await page.setViewportSize({ width: 700, height: 800 });
+    await page.getByRole("button", { name: "Preferências" }).click();
+    const prefs = page.getByRole("dialog", { name: "Preferências" });
+    const box = (await prefs.boundingBox())!;
+    expect(box.width).toBeLessThanOrEqual(700);
+    const lefts = await prefs.locator(".prefs-col").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().left)));
+    expect(lefts[1]).toBe(lefts[0]); // empilhadas
+  });
+
   // ---- janela separada (pop-out, experimental) ----
   async function popOut(page: Page) {
     const [popup] = await Promise.all([page.waitForEvent("popup"), page.getByRole("button", { name: "Abrir em janela separada" }).first().click()]);
