@@ -141,3 +141,111 @@ async fn jump_host_chain_verifies_each_hop() {
     }
     assert!(String::from_utf8_lossy(&all).contains("salto-42"));
 }
+
+#[tokio::test]
+#[ignore]
+async fn sftp_lists_transfers_renames_and_removes() {
+    use ssh_remote_lib::ssh::sftp::{join, Kind, Sftp};
+    use std::sync::atomic::AtomicBool;
+
+    let sftp = Sftp::open(&target(Some(fp()))).await.unwrap();
+    let local = std::env::temp_dir().join(format!("sshr-sftp-{}", std::process::id()));
+    std::fs::create_dir_all(&local).unwrap();
+    let base = join(
+        &sftp.home().await.unwrap(),
+        &format!(".sshr-sftp-test-{}", std::process::id()),
+    );
+    let no_cancel = AtomicBool::new(false);
+    let noop = |_: u64, _: u64| {};
+
+    sftp.mkdir(&base).await.unwrap();
+    // envio: 300 KB (vários pedaços) com progresso crescente
+    let data: Vec<u8> = (0..300_000u32).map(|i| (i % 251) as u8).collect();
+    std::fs::write(local.join("a.bin"), &data).unwrap();
+    let seen = std::sync::Mutex::new(Vec::new());
+    let remote = join(&base, "a.bin");
+    let n = sftp
+        .upload(&local.join("a.bin"), &remote, false, &no_cancel, &|d, t| {
+            seen.lock().unwrap().push((d, t))
+        })
+        .await
+        .unwrap();
+    assert_eq!(n, 300_000);
+    let seen = seen.into_inner().unwrap();
+    assert!(
+        seen.len() > 1
+            && seen.windows(2).all(|w| w[0].0 < w[1].0)
+            && seen.last() == Some(&(300_000, 300_000))
+    );
+    // não sobrescreve sem pedir
+    assert!(sftp
+        .upload(&local.join("a.bin"), &remote, false, &no_cancel, &noop)
+        .await
+        .is_err());
+    sftp.upload(&local.join("a.bin"), &remote, true, &no_cancel, &noop)
+        .await
+        .unwrap();
+
+    // pasta + listagem (pastas primeiro, ordem alfabética, tamanho certo)
+    sftp.mkdir(&join(&base, "zeta")).await.unwrap();
+    sftp.mkdir(&join(&base, "Alfa")).await.unwrap();
+    let list = sftp.list(&base).await.unwrap();
+    let names: Vec<_> = list.iter().map(|e| (e.name.as_str(), e.kind)).collect();
+    assert_eq!(
+        names,
+        [
+            ("Alfa", Kind::Dir),
+            ("zeta", Kind::Dir),
+            ("a.bin", Kind::File)
+        ]
+    );
+    assert_eq!(list[2].size, 300_000);
+    assert!(list[2].modified.is_some());
+
+    // download íntegro; sem sobrescrever o que já existe; cancelar não deixa arquivo pela metade
+    let back = local.join("back.bin");
+    sftp.download(&remote, &back, false, &no_cancel, &noop)
+        .await
+        .unwrap();
+    assert_eq!(std::fs::read(&back).unwrap(), data);
+    assert!(sftp
+        .download(&remote, &back, false, &no_cancel, &noop)
+        .await
+        .is_err());
+    let cancelled = local.join("cancelled.bin");
+    let yes = AtomicBool::new(true);
+    assert!(sftp
+        .download(&remote, &cancelled, false, &yes, &noop)
+        .await
+        .is_err());
+    assert!(!cancelled.exists());
+
+    // renomear: recusa destino existente; funciona com destino livre
+    assert!(sftp.rename(&remote, &join(&base, "zeta")).await.is_err());
+    sftp.rename(&remote, &join(&base, "b.bin")).await.unwrap();
+    assert!(sftp
+        .list(&base)
+        .await
+        .unwrap()
+        .iter()
+        .any(|e| e.name == "b.bin"));
+
+    // pasta com conteúdo: sem recursivo falha; com recursivo some tudo
+    sftp.upload(
+        &local.join("a.bin"),
+        &join(&join(&base, "zeta"), "x.bin"),
+        false,
+        &no_cancel,
+        &noop,
+    )
+    .await
+    .unwrap();
+    assert!(sftp.remove(&join(&base, "zeta"), false).await.is_err());
+    sftp.remove(&join(&base, "zeta"), true).await.unwrap();
+    sftp.remove(&join(&base, "b.bin"), false).await.unwrap();
+    sftp.remove(&join(&base, "Alfa"), false).await.unwrap();
+    sftp.remove(&base, false).await.unwrap();
+    assert!(sftp.resolve(&base).await.is_err() || sftp.list(&base).await.is_err());
+    sftp.close().await;
+    let _ = std::fs::remove_dir_all(&local);
+}

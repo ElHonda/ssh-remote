@@ -198,7 +198,7 @@ fn other<E: std::fmt::Display>(e: E) -> SshError {
     SshError::Other(e.to_string())
 }
 
-struct Client {
+pub(crate) struct Client {
     known: Option<String>,
     seen: Arc<Mutex<Option<String>>>,
 }
@@ -443,13 +443,13 @@ async fn authenticate_with_agent(
 }
 
 /// Sessão ao destino. `_hops` mantém vivas as sessões dos saltos: descartá-las derrubaria o túnel.
-struct Connected {
-    session: client::Handle<Client>,
+pub(crate) struct Connected {
+    pub(crate) session: client::Handle<Client>,
     _hops: Vec<client::Handle<Client>>,
 }
 
 /// Conecta e autentica em cada salto e, por fim, no destino (túnel direct-tcpip entre eles).
-async fn connect_and_auth(target: &Target) -> Result<Connected, SshError> {
+pub(crate) async fn connect_and_auth(target: &Target) -> Result<Connected, SshError> {
     let hops: Vec<&Target> = target.via.iter().chain(std::iter::once(target)).collect();
     let mut kept: Vec<client::Handle<Client>> = Vec::new();
     let mut current: Option<client::Handle<Client>> = None;

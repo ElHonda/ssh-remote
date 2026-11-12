@@ -26,6 +26,7 @@ PubkeyAuthentication yes
 UsePAM no
 StrictModes no
 PidFile $DIR/sshd.pid
+Subsystem sftp ${SFTP_SERVER:-$(ls /usr/lib/openssh/sftp-server /usr/lib/ssh/sftp-server /usr/libexec/openssh/sftp-server /usr/libexec/sftp-server 2>/dev/null | head -1)}
 CFG
 
 "$SSHD" -f "$DIR/sshd_config" -E "$DIR/sshd.log"
