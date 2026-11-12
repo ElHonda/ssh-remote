@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { ColorSwatches } from "./ColorSwatches";
+import { MOUSE_MODES, isMouseMode } from "../lib/terminal-mouse";
 import { open as openFile } from "@tauri-apps/plugin-dialog";
 import { NO_INHERIT, type AuthMethod, type Connection, type Folder, type FolderView, type Inherit } from "../types";
 import type { FolderOption } from "../lib/tree";
@@ -250,6 +251,15 @@ function ConnectionForm({ target, onSave, onCancel, connections }: Props & { tar
           <span className="lbl">Cor (sem cor própria, usa a da pasta)</span>
           <ColorSwatches value={c.color} onPick={(id) => set("color", id)} />
         </div>
+        <label>Mouse no terminal desta conexão
+          <select
+            value={isMouseMode(c.terminal_mouse) ? c.terminal_mouse : ""}
+            onChange={(e) => set("terminal_mouse", isMouseMode(e.target.value) ? e.target.value : null)}
+          >
+            <option value="">Usar a preferência global</option>
+            {MOUSE_MODES.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
+          </select>
+        </label>
 
         <div className="grid-eq">
           <div className="fld">

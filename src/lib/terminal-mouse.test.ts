@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { copiesOnSelect, isMouseMode, MOUSE_MODES, rightClickAction } from "./terminal-mouse";
+import { copiesOnSelect, effectiveMouseMode, isMouseMode, MOUSE_MODES, rightClickAction } from "./terminal-mouse";
 
 const ctx = (hasSelection: boolean, shift = false) => ({ hasSelection, shift });
 
@@ -43,5 +43,19 @@ describe("copiesOnSelect / modos", () => {
     expect(isMouseMode("Menu")).toBe(false);
     expect(isMouseMode(undefined)).toBe(false);
     expect(isMouseMode(3)).toBe(false);
+  });
+});
+
+describe("effectiveMouseMode", () => {
+  it("a conexão com escolha própria vence a global; sem escolha, vale a global", () => {
+    expect(effectiveMouseMode("putty", "menu")).toBe("putty");
+    expect(effectiveMouseMode("windows", "putty")).toBe("windows");
+    expect(effectiveMouseMode("menu", "putty")).toBe("menu"); // "menu" próprio também é uma escolha
+    expect(effectiveMouseMode(null, "putty")).toBe("putty");
+    expect(effectiveMouseMode(undefined, "windows")).toBe("windows");
+  });
+
+  it("valor inválido ou de uma versão futura cai na global", () => {
+    for (const bad of ["", "Menu", "duplo-clique", 3, {}, []]) expect(effectiveMouseMode(bad, "putty")).toBe("putty");
   });
 });

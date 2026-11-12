@@ -25,6 +25,7 @@ import { displayColors } from "./lib/colors";
 import { cycle, shortcutFor, shortcutKeys, type ShortcutId } from "./lib/shortcuts";
 import { terminalCommands } from "./lib/terminal-registry";
 import { shouldBlockNativeMenu } from "./lib/native-menu";
+import { isMouseMode } from "./lib/terminal-mouse";
 import { broadcast } from "./lib/broadcast";
 import { useBroadcastMembers } from "./lib/use-broadcast";
 import { BroadcastDialog, type BroadcastPanel } from "./components/BroadcastDialog";
@@ -378,17 +379,37 @@ export default function App() {
     ];
   };
 
+  /** Grava o mouse da conexão (id vazio = volta à preferência global). Vale na hora nas sessões abertas dela. */
+  const setConnectionMouse = (connId: string, id: string) => {
+    const n = findNode(nodesRef.current, connId);
+    if (n?.kind !== "connection") return;
+    persist(updateNode(nodesRef.current, { ...n, terminal_mouse: isMouseMode(id) ? id : null }));
+  };
+
   /** Menu do terminal: copiar/colar e o que vale para a sessão. */
   const terminalMenuItems = (panelId: string): MenuItem[] => {
     const panel = dock.current?.getPanel(panelId);
     const connId = (panel?.params as { connId?: string } | undefined)?.connId;
     const term = terminalCommands(panelId);
+    const own = connId ? lookup(connId)?.terminal_mouse : null;
     return [
       { label: "Copiar", disabled: !term?.hasSelection(), onSelect: () => void term?.copySelection() },
       { label: "Colar", onSelect: () => void term?.paste() },
       { label: "Selecionar tudo", onSelect: () => term?.selectAll() },
       { label: `Buscar no terminal (${shortcutKeys("search")})`, onSelect: () => term?.openSearch() },
       { label: "Duplicar sessão", disabled: !panel || !connId, onSelect: () => { if (panel && connId) dockActions.duplicateSession(connId, panel.group.id); } },
+      {
+        kind: "choices",
+        label: "Mouse desta conexão",
+        value: isMouseMode(own) ? own : "",
+        options: [
+          { id: "", label: "Global", title: "Usar a preferência global (Preferências > Terminal)" },
+          { id: "menu", label: "Menu", title: "O botão direito abre este menu" },
+          { id: "putty", label: "PuTTY", title: "Selecionar copia; o botão direito cola" },
+          { id: "windows", label: "Windows", title: "Estilo Windows Terminal: o botão direito copia com seleção, senão cola" },
+        ],
+        onPick: (id) => { if (connId) setConnectionMouse(connId, id); },
+      },
       { label: "Fechar aba", danger: true, onSelect: () => closeTab(panelId) },
     ];
   };

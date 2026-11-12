@@ -56,6 +56,8 @@ export interface Connection {
   inherit?: Inherit;
   /** Cor de destaque na árvore e nas abas (id da paleta). */
   color?: string | null;
+  /** Mouse no terminal desta conexão (menu, PuTTY ou Windows Terminal); ausente = usa a preferência global. */
+  terminal_mouse?: TerminalMouseMode | null;
 }
 
 export type Node = Folder | Connection;
