@@ -234,110 +234,116 @@ function ConnectionForm({ target, onSave, onCancel, connections }: Props & { tar
 
   return (
     <div className="modal-backdrop">
-      <form className="modal wide" onSubmit={submit}>
+      <form className="modal wide conn" onSubmit={submit}>
         <h3>{target.isNew ? "Nova conexão" : "Editar conexão"}</h3>
-        <label>Nome<input autoFocus value={c.name} onChange={(e) => set("name", e.target.value)} /></label>
-        <div className="grid-eq">
-          <FolderSelect value={parentId} folders={target.folders} onChange={setParentId} />
-          <label>Protocolo
-            <select value={c.protocol} onChange={(e) => set("protocol", e.target.value as Connection["protocol"])}>
-              <option value="ssh2">SSH-2 (padrão)</option>
-              <option value="ssh1">SSH-1 (não suportado)</option>
-            </select>
-          </label>
-        </div>
-        <label>Host<input value={c.host} onChange={(e) => set("host", e.target.value)} placeholder="10.0.0.1" /></label>
-        <div className="fld-color">
-          <span className="lbl">Cor (sem cor própria, usa a da pasta)</span>
-          <ColorSwatches value={c.color} onPick={(id) => set("color", id)} />
-        </div>
-        <label>Mouse no terminal desta conexão
-          <select
-            value={isMouseMode(c.terminal_mouse) ? c.terminal_mouse : ""}
-            onChange={(e) => set("terminal_mouse", isMouseMode(e.target.value) ? e.target.value : null)}
-          >
-            <option value="">Usar a preferência global</option>
-            {MOUSE_MODES.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
-          </select>
-        </label>
-
-        <div className="grid-eq">
-          <div className="fld">
-            <div className="fld-head"><span>Usuário</span><InheritToggle checked={inh.user} onChange={(v) => setInh("user", v)} /></div>
-            <input disabled={inh.user} value={c.user} onChange={(e) => set("user", e.target.value)} />
-          </div>
-          <div className="fld">
-            <div className="fld-head"><span>Porta</span><InheritToggle checked={inh.port} onChange={(v) => setInh("port", v)} /></div>
-            <input type="number" disabled={inh.port} value={c.port} onChange={(e) => set("port", Number(e.target.value))} />
-          </div>
-        </div>
-        {inh.user && <p className="hint-inh">Usuário: {inheritedHint(viewField(view, "user"), (v) => v)}</p>}
-        {inh.port && <p className="hint-inh">Porta: {inheritedHint(viewField(view, "port"), (v) => String(v))}</p>}
-
-        <div className="fld-head"><span className="lbl">Autenticação</span><InheritToggle checked={inh.auth} onChange={(v) => setInh("auth", v)} /></div>
-        {!showAuthFields && <p className="hint-inh">{inheritedHint(viewField(view, "auth"), (a) => authSummary(a))}</p>}
-        {showAuthFields && (
-          <>
-            <div className="seg">
-              <button type="button" className={method === "password" ? "on" : ""} onClick={() => setMethod("password")}>Senha</button>
-              <button type="button" className={method === "key" ? "on" : ""} onClick={() => setMethod("key")}>Chave privada</button>
-              <button type="button" className={method === "agent" ? "on" : ""} onClick={() => setMethod("agent")}>Agente SSH</button>
-              <button type="button" className={method === "interactive" ? "on" : ""} onClick={() => setMethod("interactive")}>Interativa</button>
+        <div className="conn-cols">
+          <div className="conn-col">
+            <h4>Identificação</h4>
+            <label>Nome<input autoFocus value={c.name} onChange={(e) => set("name", e.target.value)} /></label>
+            <div className="grid-eq">
+              <FolderSelect value={parentId} folders={target.folders} onChange={setParentId} />
+              <label>Protocolo
+                <select value={c.protocol} onChange={(e) => set("protocol", e.target.value as Connection["protocol"])}>
+                  <option value="ssh2">SSH-2 (padrão)</option>
+                  <option value="ssh1">SSH-1 (não suportado)</option>
+                </select>
+              </label>
             </div>
-            {method === "agent" ? (
-              <p className="hint">Usa as chaves carregadas no agente SSH (SSH_AUTH_SOCK no Linux/macOS; no Windows, o serviço “OpenSSH Authentication Agent” ou o Pageant).</p>
-            ) : useKey ? (
-              <div className="grid2 keyrow">
-                <input readOnly value={c.key_path ?? ""} placeholder="~/.ssh/id_ed25519" />
-                <button type="button" onClick={async () => {
-                  const p = await openFile({ multiple: false });
-                  if (typeof p === "string") set("key_path", p);
-                }}>Escolher…</button>
+            <label>Host<input value={c.host} onChange={(e) => set("host", e.target.value)} placeholder="10.0.0.1" /></label>
+            <div className="fld-color">
+              <span className="lbl">Cor (sem cor própria, usa a da pasta)</span>
+              <ColorSwatches value={c.color} onPick={(id) => set("color", id)} />
+            </div>
+            <label>Mouse no terminal desta conexão
+              <select
+                value={isMouseMode(c.terminal_mouse) ? c.terminal_mouse : ""}
+                onChange={(e) => set("terminal_mouse", isMouseMode(e.target.value) ? e.target.value : null)}
+              >
+                <option value="">Usar a preferência global</option>
+                {MOUSE_MODES.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
+              </select>
+            </label>
+            <label>Descrição<input value={c.description} onChange={(e) => set("description", e.target.value)} /></label>
+          </div>
+          <div className="conn-col">
+            <h4>Acesso</h4>
+            <div className="grid-eq">
+              <div className="fld">
+                <div className="fld-head"><span>Usuário</span><InheritToggle checked={inh.user} onChange={(v) => setInh("user", v)} /></div>
+                <input disabled={inh.user} value={c.user} onChange={(e) => set("user", e.target.value)} />
               </div>
-            ) : (
+              <div className="fld">
+                <div className="fld-head"><span>Porta</span><InheritToggle checked={inh.port} onChange={(v) => setInh("port", v)} /></div>
+                <input type="number" disabled={inh.port} value={c.port} onChange={(e) => set("port", Number(e.target.value))} />
+              </div>
+            </div>
+            {inh.user && <p className="hint-inh">Usuário: {inheritedHint(viewField(view, "user"), (v) => v)}</p>}
+            {inh.port && <p className="hint-inh">Porta: {inheritedHint(viewField(view, "port"), (v) => String(v))}</p>}
+
+            <div className="fld-head"><span className="lbl">Autenticação</span><InheritToggle checked={inh.auth} onChange={(v) => setInh("auth", v)} /></div>
+            {!showAuthFields && <p className="hint-inh">{inheritedHint(viewField(view, "auth"), (a) => authSummary(a))}</p>}
+            {showAuthFields && (
               <>
-                <label>{method === "interactive" ? "Senha (opcional)" : "Senha"}
-                  <input type="password" value={password} disabled={clearPassword} onChange={(e) => setPassword(e.target.value)}
-                    placeholder={target.hasSecret ? "•••••• (em branco mantém a atual)" : ""} />
-                </label>
-                {target.hasSecret && (
-                  <label className="check"><input type="checkbox" checked={clearPassword} onChange={(e) => setClearPassword(e.target.checked)} /> Remover senha salva</label>
+                <div className="seg">
+                  <button type="button" className={method === "password" ? "on" : ""} onClick={() => setMethod("password")}>Senha</button>
+                  <button type="button" className={method === "key" ? "on" : ""} onClick={() => setMethod("key")}>Chave privada</button>
+                  <button type="button" className={method === "agent" ? "on" : ""} onClick={() => setMethod("agent")}>Agente SSH</button>
+                  <button type="button" className={method === "interactive" ? "on" : ""} onClick={() => setMethod("interactive")}>Interativa</button>
+                </div>
+                {method === "agent" ? (
+                  <p className="hint">Usa as chaves carregadas no agente SSH (SSH_AUTH_SOCK no Linux/macOS; no Windows, o serviço “OpenSSH Authentication Agent” ou o Pageant).</p>
+                ) : useKey ? (
+                  <div className="grid2 keyrow">
+                    <input readOnly value={c.key_path ?? ""} placeholder="~/.ssh/id_ed25519" />
+                    <button type="button" onClick={async () => {
+                      const p = await openFile({ multiple: false });
+                      if (typeof p === "string") set("key_path", p);
+                    }}>Escolher…</button>
+                  </div>
+                ) : (
+                  <>
+                    <label>{method === "interactive" ? "Senha (opcional)" : "Senha"}
+                      <input type="password" value={password} disabled={clearPassword} onChange={(e) => setPassword(e.target.value)}
+                        placeholder={target.hasSecret ? "•••••• (em branco mantém a atual)" : ""} />
+                    </label>
+                    {target.hasSecret && (
+                      <label className="check"><input type="checkbox" checked={clearPassword} onChange={(e) => setClearPassword(e.target.checked)} /> Remover senha salva</label>
+                    )}
+                    <p className="hint">
+                      {method === "interactive"
+                        ? "O servidor pergunta (senha, código do 2FA…). A senha guardada, se houver, responde sozinha ao pedido de senha; o resto é perguntado a cada conexão."
+                        : "Guardada no cofre criptografado."}
+                    </p>
+                  </>
                 )}
-                <p className="hint">
-                  {method === "interactive"
-                    ? "O servidor pergunta (senha, código do 2FA…). A senha guardada, se houver, responde sozinha ao pedido de senha; o resto é perguntado a cada conexão."
-                    : "Guardada no cofre criptografado."}
-                </p>
               </>
             )}
-          </>
-        )}
 
-        <div className="fld">
-          <div className="fld-head"><span>Jump host (opcional)</span><InheritToggle checked={inh.jump_host} onChange={(v) => setInh("jump_host", v)} /></div>
-          <JumpSelect value={c.jump_host ?? null} connections={connections} exclude={c.id} disabled={inh.jump_host} onChange={(v) => set("jump_host", v)} />
+            <div className="fld">
+              <div className="fld-head"><span>Jump host (opcional)</span><InheritToggle checked={inh.jump_host} onChange={(v) => setInh("jump_host", v)} /></div>
+              <JumpSelect value={c.jump_host ?? null} connections={connections} exclude={c.id} disabled={inh.jump_host} onChange={(v) => set("jump_host", v)} />
+            </div>
+            {inh.jump_host && (
+              <p className="hint-inh">
+                {inheritedHint(viewField(view, "jump_host"), (id) => {
+                  const j = connections.find((x) => x.id === id);
+                  return j ? `${j.name} (${j.host})` : id;
+                })}
+              </p>
+            )}
+
+
+            <div className="fld-head check-row">
+              <label className="check">
+                <input type="checkbox" disabled={inh.auto_reconnect} checked={inh.auto_reconnect ? (viewField(view, "auto_reconnect")?.value ?? false) : c.auto_reconnect === true}
+                  onChange={(e) => set("auto_reconnect", e.target.checked)} />
+                Reconectar automaticamente se a conexão cair
+              </label>
+              <InheritToggle checked={inh.auto_reconnect} onChange={(v) => setInh("auto_reconnect", v)} />
+            </div>
+            {inh.auto_reconnect && <p className="hint-inh">{inheritedHint(viewField(view, "auto_reconnect"), (v) => (v ? "ligada" : "desligada"))}</p>}
+          </div>
         </div>
-        {inh.jump_host && (
-          <p className="hint-inh">
-            {inheritedHint(viewField(view, "jump_host"), (id) => {
-              const j = connections.find((x) => x.id === id);
-              return j ? `${j.name} (${j.host})` : id;
-            })}
-          </p>
-        )}
-
-        <label>Descrição<input value={c.description} onChange={(e) => set("description", e.target.value)} /></label>
-
-        <div className="fld-head check-row">
-          <label className="check">
-            <input type="checkbox" disabled={inh.auto_reconnect} checked={inh.auto_reconnect ? (viewField(view, "auto_reconnect")?.value ?? false) : c.auto_reconnect === true}
-              onChange={(e) => set("auto_reconnect", e.target.checked)} />
-            Reconectar automaticamente se a conexão cair
-          </label>
-          <InheritToggle checked={inh.auto_reconnect} onChange={(v) => setInh("auto_reconnect", v)} />
-        </div>
-        {inh.auto_reconnect && <p className="hint-inh">{inheritedHint(viewField(view, "auto_reconnect"), (v) => (v ? "ligada" : "desligada"))}</p>}
-
         <label className="check"><input type="checkbox" checked={connectAfter} onChange={(e) => setConnectAfter(e.target.checked)} /> Conectar ao salvar</label>
         {error && <p className="error">{error}</p>}
         <div className="actions">
