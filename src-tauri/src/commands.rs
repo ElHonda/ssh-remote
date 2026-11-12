@@ -1,6 +1,6 @@
 use crate::import::apply;
 use crate::import::merge::{plan_merge, MergeMode, MergePlan, MergeSummary};
-use crate::import::sshconfig;
+use crate::import::{native, sshconfig};
 use crate::keystore::{auto_unlock, AutoUnlock, OsStore, SecretStore};
 use crate::model::{ImportReport, Node};
 use crate::resolve::{self, Effective, FolderView};
@@ -337,6 +337,56 @@ pub fn import_preview(
         needs_vault: !p.plan.secrets.is_empty() && guard.is_none(),
         report: p.report,
         summary: p.plan.summary,
+    })
+}
+
+/// Exporta as conexões (todas, ou só `node_id` com o que há dentro) para um arquivo JSON, **sem senhas**.
+#[tauri::command]
+pub fn export_connections(
+    path: String,
+    node_id: Option<String>,
+) -> Result<native::Counts, CmdError> {
+    let roots = store::load_connections().roots;
+    let (json, counts) = native::export(&roots, node_id.as_deref()).map_err(msg)?;
+    std::fs::write(&path, json).map_err(msg)?;
+    Ok(counts)
+}
+
+fn native_plan(path: &str, mode: MergeMode) -> Result<(ImportReport, MergePlan, u32), CmdError> {
+    let imported = native::load(std::path::Path::new(path)).map_err(msg)?;
+    let existing = store::load_connections();
+    let plan = plan_merge(&existing.roots, &imported, &HashMap::new(), mode, &|_| None);
+    let report = ImportReport {
+        imported: native::count(&imported).connections,
+        ..Default::default()
+    };
+    Ok((report, plan, existing.version))
+}
+
+/// Prévia da importação de um arquivo exportado pelo próprio app.
+#[tauri::command]
+pub fn import_native_preview(path: String, mode: MergeMode) -> Result<ImportPreview, CmdError> {
+    let (report, plan, _) = native_plan(&path, mode)?;
+    Ok(ImportPreview {
+        needs_vault: false,
+        report,
+        summary: plan.summary,
+    })
+}
+
+/// Aplica a importação (sem senhas: o cofre não é tocado).
+#[tauri::command]
+pub fn import_native(path: String, mode: MergeMode) -> Result<ImportPreview, CmdError> {
+    let (report, plan, version) = native_plan(&path, mode)?;
+    store::save_connections(&store::Connections {
+        version: version.max(1),
+        roots: plan.roots.clone(),
+    })
+    .map_err(msg)?;
+    Ok(ImportPreview {
+        needs_vault: false,
+        report,
+        summary: plan.summary,
     })
 }
 
