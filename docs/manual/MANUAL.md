@@ -1235,7 +1235,7 @@ Comece a digitar um comando que você já usou: o **complemento** aparece em **c
 
 ### 21.2 Escolhendo com ↑
 
-Digitou o começo de um comando? Aperte **↑** para ver os **últimos comandos com aquele começo**, do mais recente ao mais antigo, e **↑ ↓** para escolher. **Enter** **executa** o escolhido, **→** só o **completa** (para você editar) e **Esc** cancela. Sem nada digitado, **↑** continua sendo do próprio terminal (o histórico do servidor).
+Com a opção **Prévia: ↑ abre a lista de comandos lembrados** ligada (Preferências > Assistente de comandos), digitou o começo de um comando? Aperte **↑** para ver os **últimos comandos com aquele começo**, do mais recente ao mais antigo, e **↑ ↓** para escolher. **Enter** **executa** o escolhido, **→** só o **completa** (para você editar) e **Esc** cancela. Com a opção **desligada** (o padrão), o **↑** é sempre do próprio terminal (o histórico do servidor).
 
 ![Escolhendo com ↑](img/21-escolha.png)
 
@@ -1260,6 +1260,6 @@ Em **Preferências > Assistente de comandos** você escolhe **lembrar neste comp
 
 > **Atenção:** **Senhas não são lembradas**: o que você digita depois de um pedido de senha (sudo, ssh…) é ignorado, assim como comandos com **tokens, chaves ou senhas** (por exemplo, \`export API_TOKEN=…\`, \`curl -u usuario:senha\`, \`mysql -pSenha\`) e linhas que **começam com espaço**. Mesmo assim, o histórico fica em um arquivo **sem criptografia** neste computador: se preferir não guardar, use **Só enquanto o aplicativo está aberto**.
 
-> **Dica:** **Prévia:** em **Preferências > Assistente de comandos** há a opção **↑ numa linha vazia mostra os comandos lembrados**. Ligada, apertar **↑** com a linha vazia (logo após o prompt de um shell) abre a lista dos comandos mais recentes, com **↑/↓** para escolher, **Enter** para executar e **Esc** para cancelar. Desligada (o padrão), o **↑** vai ao histórico do próprio servidor, como em qualquer terminal.
+> **Dica:** **Prévia:** o **↑** do assistente só funciona com **Preferências > Assistente de comandos > ↑ abre a lista de comandos lembrados** ligada (desligada, o padrão, o **↑** vai ao histórico do servidor, e a sugestão em cinza e o **→** continuam). Ligada, o **↑** também funciona com a **linha vazia** (logo após o prompt de um shell): mostra os comandos mais recentes.
 
 > **Dica:** O assistente só age quando tem **certeza** do que está na linha. Se você edita com as **setas**, **Home/End** ou **Tab**, ele deixa aquela linha de lado (não sugere e não grava), porque não vê o cursor do servidor (o aviso diz qual tecla causou isso). O app ignora as respostas automáticas do terminal (cores, posição do cursor), que não são teclas. Também fica **desligado** em programas de tela cheia (vim, less, htop) e em prompts que não são de shell (python, mysql…).
