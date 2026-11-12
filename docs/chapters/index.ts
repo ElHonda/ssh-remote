@@ -16,9 +16,10 @@ import ajuda from "./14-ajuda";
 import preferencias from "./15-preferencias";
 import autenticacaoInterativa from "./16-autenticacao-interativa";
 import importarSshConfig from "./17-importar-ssh-config";
+import exportar from "./18-exportar";
 
 /** Ordem do manual. Para incluir um capítulo novo, crie o arquivo e acrescente-o aqui. */
 export const chapters: Chapter[] = [
   visaoGeral, cofre, criarConexoes, conexaoRapida, pastas, sessoes, reconexao,
-  reabrir, heranca, jumpHost, importar, seguranca, duvidas, ajuda, preferencias, autenticacaoInterativa, importarSshConfig,
+  reabrir, heranca, jumpHost, importar, seguranca, duvidas, ajuda, preferencias, autenticacaoInterativa, importarSshConfig, exportar,
 ];

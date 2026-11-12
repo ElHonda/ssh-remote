@@ -33,7 +33,8 @@
     sessions: new Map(),
     blackout: false,
     behavior: clone(seed.behavior) ?? {}, // connId -> { authFail, unknownHost, refuse }
-    dialogs: { ask: seed.askAnswer ?? "Yes", open: seed.openPath ?? "/home/usuario/exportacao-mremoteng.xml" },
+    dialogs: { ask: seed.askAnswer ?? "Yes", open: seed.openPath ?? "/home/usuario/exportacao-mremoteng.xml", save: seed.savePath ?? "/home/usuario/conexoes.json" },
+    exports: {}, // caminho -> conteúdo do arquivo exportado (o "disco" dos cenários de exportar/importar)
     log: [],
   };
 
@@ -147,6 +148,30 @@
     const existing = new Set(); walk(disk.roots, (n) => existing.add(n.id));
     const add = (nodes, into) => { for (const n of nodes) { if (existing.has(n.id)) { if (n.kind === "folder") add(n.children, disk.roots); continue; } if (n.kind === "folder") { const f = { ...n, children: [] }; into.push(f); existing.add(n.id); add(n.children, f.children); } else { into.push(n); existing.add(n.id); } } };
     add(tree, disk.roots);
+  };
+
+  // ---- exportar / importar no formato do próprio app (espelha native.rs: sem senhas) ----
+  const stripSecrets = (nodes) => nodes.map((n) => {
+    if (n.kind === "connection") return { ...n, secret_ref: null };
+    const defaults = n.defaults?.auth ? { ...n.defaults, auth: { ...n.defaults.auth, secret_ref: null } } : n.defaults;
+    return { ...n, defaults, children: stripSecrets(n.children) };
+  });
+  const countNodes = (nodes) => { let connections = 0, folders = 0; walk(nodes, (n) => { n.kind === "folder" ? folders++ : connections++; }); return { connections, folders }; };
+  const exportNodes = (nodeId) => {
+    let picked = disk.roots;
+    if (nodeId) { picked = []; walk(disk.roots, (n) => { if (n.id === nodeId) picked = [n]; }); if (!picked.length) throw typed("message", { message: "item não encontrado" }); }
+    return stripSecrets(clone(picked));
+  };
+  const readExport = (path) => {
+    let file;
+    try { file = JSON.parse(mem.exports[path]); } catch { throw typed("message", { message: "este arquivo não é uma exportação do SSH Remote" }); }
+    if (file?.format !== "ssh-remote-connections") throw typed("message", { message: "este arquivo não é uma exportação do SSH Remote" });
+    return stripSecrets(file.roots);
+  };
+  const previewNative = ({ path, mode }) => {
+    const roots = readExport(path);
+    const { summary } = countImport(mode, roots);
+    return { report: { imported: countNodes(roots).connections, skipped_non_ssh: 0, unsupported_ssh1: 0, passwords_decrypted: 0, passwords_failed: 0, folder_defaults: 0, warnings: [] }, summary, needs_vault: false };
   };
 
   // ---- sessões simuladas ----
@@ -285,6 +310,9 @@
     resolve_connections: () => { const out = {}; walk(disk.roots, (n, p) => { if (n.kind === "connection") out[n.id] = resolve(n, p); }); return out; },
     folder_view: ({ parent }) => folderView(parent),
     import_preview: previewImport,
+    export_connections: ({ path, nodeId }) => { const roots = exportNodes(nodeId); mem.exports[path] = JSON.stringify({ format: "ssh-remote-connections", version: 1, roots }); return countNodes(roots); },
+    import_native_preview: previewNative,
+    import_native: (a) => { const prev = previewNative(a); addToRoots(readExport(a.path)); save(); return prev; },
     default_ssh_config_path: () => (seed.noSshConfig ? null : "/home/usuario/.ssh/config"),
     import_sshconfig_preview: previewSshConfig,
     import_sshconfig: (a) => { const prev = previewSshConfig(a); addToRoots(sshConfigTree()); save(); return prev; },
@@ -323,6 +351,7 @@
     // Plugin de diálogo: `ask` vira `message` com YesNo e espera "Yes"/"No".
     "plugin:dialog|message": () => mem.dialogs.ask,
     "plugin:dialog|open": () => mem.dialogs.open,
+    "plugin:dialog|save": () => mem.dialogs.save,
     // Área de transferência (plugin do Tauri): guardada em memória para os cenários lerem.
     "plugin:clipboard-manager|write_text": ({ text }) => { mem.clipboard = text; },
     "plugin:clipboard-manager|read_text": () => mem.clipboard ?? "",
@@ -356,6 +385,10 @@
     behavior(connId, b) { mem.behavior[connId] = { ...(mem.behavior[connId] || {}), ...b }; },
     answerAsk(a) { mem.dialogs.ask = a; },
     clipboard: () => mem.clipboard ?? "",
+    exported: (path) => (path ? mem.exports[path] : { ...mem.exports }),
+    setOpenPath(p) { mem.dialogs.open = p; },
+    setExport(path, text) { mem.exports[path] = text; },
+    setSavePath(p) { mem.dialogs.save = p; },
     setClipboard(t) { mem.clipboard = t; },
     log: () => clone(mem.log),
   };

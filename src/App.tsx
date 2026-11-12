@@ -4,7 +4,7 @@ import {
   type IWatermarkPanelProps,
 } from "dockview";
 import "dockview/dist/styles/dockview.css";
-import { open as openFile } from "@tauri-apps/plugin-dialog";
+import { open as openFile, save as saveFile } from "@tauri-apps/plugin-dialog";
 import { useConfirm } from "./lib/confirm-context";
 import { useAskPrompt } from "./lib/prompt-context";
 import { api, asCmdError } from "./lib/api";
@@ -86,8 +86,8 @@ const listChildren = (nodes: Node[], folderId: string): number | undefined => {
 };
 
 type Tone = "info" | "ok" | "error";
-/** De onde vem a importação: arquivo do mRemoteNG (XML) ou o ~/.ssh/config do OpenSSH. */
-type ImportSource = "mremoteng" | "sshconfig";
+/** De onde vem a importação: arquivo do mRemoteNG (XML), o ~/.ssh/config do OpenSSH ou uma exportação do próprio app (JSON). */
+type ImportSource = "mremoteng" | "sshconfig" | "native";
 type Modal =
   | null
   | { kind: "unlock"; resolve: (ok: boolean) => void }
@@ -307,6 +307,7 @@ export default function App() {
         { label: "Nova subpasta aqui", onSelect: () => startNew("folder", undefined, false, n.id) },
         { label: "Duplicar", onSelect: () => void duplicateNode(n) },
         { label: "Editar", onSelect: () => void editNode(n) },
+        { label: "Exportar…", onSelect: () => void exportNode(n) },
         colorRow,
         del,
       ];
@@ -316,6 +317,7 @@ export default function App() {
       { label: "Testar (só autentica)", onSelect: () => void testNode(n) },
       { label: "Duplicar", onSelect: () => void duplicateNode(n) },
       { label: "Editar", onSelect: () => void editNode(n) },
+      { label: "Exportar…", onSelect: () => void exportNode(n) },
       colorRow,
       del,
     ];
@@ -507,14 +509,19 @@ export default function App() {
 
   /** Lê o arquivo e mostra o que a importação faria (nada é gravado ainda). */
   const previewFor = (source: ImportSource, path: string, master: string | undefined, mode: MergeMode) =>
-    source === "sshconfig" ? api.importSshconfigPreview(path, mode) : api.importPreview(path, master, mode);
+    source === "sshconfig" ? api.importSshconfigPreview(path, mode)
+      : source === "native" ? api.importNativePreview(path, mode)
+      : api.importPreview(path, master, mode);
 
   const startImportPreview = async (path: string, master: string | undefined, mode: MergeMode, source: ImportSource = "mremoteng") => {
     try {
       const preview = await previewFor(source, path, master, mode);
       setModal({ kind: "importPreview", source, path, master, preview, mode, busy: false });
     } catch (raw) {
-      importFailed(raw, path);
+      if (source === "mremoteng") { importFailed(raw, path); return; } // erra a senha mestra? volta ao diálogo dela
+      // Sem senha mestra para corrigir: o motivo aparece na barra de status.
+      const e = asCmdError(raw);
+      setStatus(`Não foi possível importar: ${e.kind === "message" ? e.message : e.kind}`, "error");
     }
   };
 
@@ -525,6 +532,20 @@ export default function App() {
       setModal({ kind: "importPreview", source: m.source, path: m.path, master: m.master, preview, mode, busy: false });
     } catch (raw) {
       importFailed(raw, m.path);
+    }
+  };
+
+  /** Exporta todas as conexões (ou só `n`, com o que há dentro) num arquivo JSON, sem senhas. */
+  const exportNode = async (n: Node | null) => {
+    const base = n ? n.name.replace(/[^\w.-]+/g, "-").replace(/^-+|-+$/g, "") || "conexoes" : "ssh-remote-conexoes";
+    const path = await saveFile({ defaultPath: `${base}.json`, filters: [{ name: "SSH Remote (JSON)", extensions: ["json"] }], title: "Exportar conexões" });
+    if (typeof path !== "string") return;
+    try {
+      const c = await api.exportConnections(path, n?.id ?? null);
+      setStatus(`Exportado: ${plural(c.connections, "conexão", "conexões")}${c.folders ? ` em ${plural(c.folders, "pasta", "pastas")}` : ""}, sem senhas`, "ok");
+    } catch (raw) {
+      const e = asCmdError(raw);
+      setStatus(`Falha ao exportar: ${e.kind === "message" ? e.message : e.kind}`, "error");
     }
   };
 
@@ -540,7 +561,9 @@ export default function App() {
     if (m.preview.needs_vault && !(await ensureVault())) { setStatus("Importação cancelada: cofre bloqueado", "error"); setModal(null); return; }
     setModal({ ...m, busy: true });
     try {
-      const r = m.source === "sshconfig" ? await api.importSshconfig(m.path, m.mode) : await api.importMremoteng(m.path, m.master, m.mode);
+      const r = m.source === "sshconfig" ? await api.importSshconfig(m.path, m.mode)
+        : m.source === "native" ? await api.importNative(m.path, m.mode)
+        : await api.importMremoteng(m.path, m.master, m.mode);
       setModal(null);
       setNodes(await api.listConnections());
       await refreshEffective();
@@ -718,9 +741,13 @@ export default function App() {
           <button title={`Nova conexão (${shortcutKeys("newConnection")})`} onClick={() => startNew("connection")}><Icon name="plus" /></button>
           <button title="Nova pasta" onClick={() => startNew("folder")}><Icon name="folderPlus" /></button>
           <button title="Importar do mRemoteNG" onClick={async () => {
-            const p = await openFile({ filters: [{ name: "mRemoteNG", extensions: ["xml"] }] });
-            if (typeof p === "string") setModal({ kind: "import", path: p, error: null });
+            const p = await openFile({ filters: [{ name: "mRemoteNG (XML) ou SSH Remote (JSON)", extensions: ["xml", "json"] }] });
+            if (typeof p !== "string") return;
+            // O arquivo exportado pelo próprio app (.json) não tem senha mestra para perguntar: vai direto à prévia.
+            if (p.toLowerCase().endsWith(".json")) void startImportPreview(p, undefined, "add_only", "native");
+            else setModal({ kind: "import", path: p, error: null });
           }}><Icon name="upload" /></button>
+          <button title="Exportar conexões (sem senhas)" aria-label="Exportar conexões" onClick={() => void exportNode(null)}><Icon name="download" /></button>
           <button title="Importar do ~/.ssh/config" aria-label="Importar do ~/.ssh/config" onClick={() => void startSshConfigImport()}><Icon name="sshconfig" /></button>
           <button
             title={theme === "dark" ? "Mudar para o tema claro" : "Mudar para o tema escuro"}
