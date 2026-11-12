@@ -26,7 +26,8 @@
         "**Tema**: Escuro, Claro ou **Sistema** (acompanha o tema do computador, inclusive quando ele muda).",
         "**Esquema de cores** do terminal.",
         "**Tamanho da fonte** do terminal (de 8 a 32).",
-        "Aviso ao fechar uma sessão conectada."
+        "Aviso ao fechar uma sessão conectada.",
+        "**Segurança**: como lembrar (ou esquecer) a senha mestra neste computador."
       ],
       "image": "img/15-preferencias.png"
     },

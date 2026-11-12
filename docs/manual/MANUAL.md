@@ -95,13 +95,14 @@ Com o cofre criado, o indicador no topo muda para **Aberto** (em verde). Enquant
 
 ### 2.4 Desbloqueando nas próximas vezes
 
-A cada vez que você abre o aplicativo, ele pede a senha mestra para **desbloquear** o cofre.
+A cada vez que você abre o aplicativo, ele pede a senha mestra para **desbloquear** o cofre. Se preferir não digitá-la sempre, marque **Lembrar neste computador** (veja o próximo passo).
 
 ![Desbloqueando nas próximas vezes](img/02-desbloquear.png)
 
 **Na imagem:**
 
 1. Confirma a senha mestra.
+2. **Lembrar neste computador**: guarda a senha mestra no cofre do sistema.
 
 ### 2.5 Senha incorreta
 
@@ -122,6 +123,20 @@ Se você escolher **Agora não**, o aplicativo abre com o cofre **Bloqueado**. C
 **Na imagem:**
 
 1. Indicador do cofre: **Bloqueado** (clique para desbloquear).
+
+### 2.7 Abrindo sozinho com a senha lembrada
+
+Com **Lembrar neste computador** marcado, a senha mestra fica guardada no **cofre do sistema** (Credential Manager no Windows, Keychain no macOS, Secret Service no Linux), protegida pela sua conta. Na próxima abertura o cofre **abre sozinho**, sem pedir nada. As **senhas das conexões** continuam no arquivo criptografado do aplicativo; o sistema guarda só a chave que o abre.
+
+![Abrindo sozinho com a senha lembrada](img/02-lembrada.png)
+
+**Na imagem:**
+
+1. O cofre já abriu **sozinho** ao iniciar.
+
+> **Atenção:** Quem usa o seu computador **já logado na sua conta** consegue abrir o cofre. Use esta opção só em máquinas que são suas.
+
+> **Dica:** Para voltar a digitar a senha, abra **Preferências** > **Segurança** e clique em **Esquecer a senha guardada**. Se o sistema não tiver cofre disponível, o aplicativo avisa e continua pedindo a senha normalmente.
 
 ## 3. Criando conexões
 
@@ -901,6 +916,7 @@ Clique em **Preferências** (a engrenagem) para ajustar o aplicativo. Não há b
 2. **Esquema de cores** do terminal.
 3. **Tamanho da fonte** do terminal (de 8 a 32).
 4. Aviso ao fechar uma sessão conectada.
+5. **Segurança**: como lembrar (ou esquecer) a senha mestra neste computador.
 
 > **Dica:** Escolheu **Não perguntar novamente** ao fechar uma aba e mudou de ideia? É aqui que o aviso volta.
 

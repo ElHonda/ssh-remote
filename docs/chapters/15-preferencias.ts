@@ -40,6 +40,7 @@ const chapter: Chapter = {
         { target: prefs.getByLabel("Esquema de cores"), at: "tl", label: "**Esquema de cores** do terminal." },
         { target: prefs.getByLabel("Tamanho da fonte"), at: "tl", label: "**Tamanho da fonte** do terminal (de 8 a 32)." },
         { target: prefs.getByLabel("Perguntar antes de fechar uma sessão ativa"), at: "tl", label: "Aviso ao fechar uma sessão conectada." },
+        { target: prefs.getByText("Para não digitar a senha mestra toda vez"), at: "tl", label: "**Segurança**: como lembrar (ou esquecer) a senha mestra neste computador." },
       ],
       notes: [{ kind: "dica", text: "Escolheu **Não perguntar novamente** ao fechar uma aba e mudou de ideia? É aqui que o aviso volta." }],
     });
