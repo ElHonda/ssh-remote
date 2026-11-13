@@ -19,7 +19,7 @@ type N = { id: string; name: string; kind: string; children?: N[]; secret_ref?: 
 const disk = (page: Page) =>
   page.evaluate(() => JSON.parse(sessionStorage.getItem("__mock_state__") ?? "{}") as {
     roots: N[]; secrets: Record<string, string>;
-    settings?: { confirm_close_session: boolean; theme?: string; terminal_scheme?: string; terminal_font_size?: number; terminal_mouse?: string; command_up_list?: boolean };
+    settings?: { confirm_close_session: boolean; theme?: string; terminal_scheme?: string; terminal_font_size?: number; terminal_mouse?: string; command_up_list?: boolean; session_log?: boolean; log_format?: string; log_dir?: string };
   });
 const find = (ns: N[], f: (n: N) => boolean): N | undefined => {
   for (const n of ns) { if (f(n)) return n; const r = n.children && find(n.children, f); if (r) return r; }
@@ -1813,6 +1813,108 @@ try {
     await mock(page, "behavior", "web-01", { noSftp: false });
     await pane(page, "right").getByRole("button", { name: "Tentar de novo" }).click();
     await expect(pane(page, "right").getByRole("grid", { name: "Arquivos" })).toBeVisible();
+  });
+
+  // ---- logs das sessões (U21) ----
+  const rec = (page: Page) => page.getByRole("button", { name: "Sessão sendo gravada em log" });
+  const openPrefsDlg = async (page: Page) => {
+    await page.getByRole("button", { name: "Preferências" }).click();
+    return page.getByRole("dialog", { name: "Preferências" });
+  };
+  const editConn = async (page: Page, name: string) => {
+    await treeRow(page, name).hover();
+    await treeRow(page, name).getByTitle("Editar").click();
+    return page.locator(".modal").first();
+  };
+
+  await scenario("logs: ligados por padrão; o indicador REC mostra o arquivo e abre a pasta da conexão", async (page) => {
+    await openSession(page, "web-01");
+    await expect(rec(page)).toBeVisible();
+    await expect(rec(page)).toHaveAttribute("title", /\/logs\/web-01\/.*\.log/);
+    await rec(page).click();
+    await expect.poll(() => mock<{ op: string; connId: string }[]>(page, "logOps")).toEqual([{ op: "open", connId: "web-01" }]);
+    const files = await mock<{ conn: string; format: string }[]>(page, "logFiles");
+    expect(files).toMatchObject([{ conn: "web-01", format: "text" }]);
+  });
+
+  await scenario("logs: Preferências liga/desliga, escolhe o formato e a pasta (e guarda)", async (page) => {
+    const prefs = await openPrefsDlg(page);
+    await expect(prefs.getByLabel("Gravar cada sessão em um arquivo de log")).toBeChecked(); // padrão ligado
+    await expect(prefs.getByRole("radio", { name: "Legível" })).toHaveAttribute("aria-checked", "true");
+    await prefs.getByRole("radio", { name: "Bruto" }).click();
+    await expect.poll(async () => (await disk(page)).settings).toMatchObject({ log_format: "raw" });
+    await mock(page, "setOpenDir", "D:/meus-logs");
+    await prefs.getByRole("button", { name: "Escolher…" }).click();
+    await expect(prefs.getByLabel("Pasta dos logs")).toHaveValue("D:/meus-logs");
+    await prefs.getByRole("button", { name: "Usar a pasta padrão" }).click();
+    await expect(prefs.getByLabel("Pasta dos logs")).toHaveValue(/ssh-remote\/logs/);
+    await page.keyboard.press("Escape");
+    await openSession(page, "web-01");
+    await expect(rec(page)).toHaveAttribute("title", /\.raw\.log/); // o formato escolhido vale para a sessão nova
+    await prefs.getByLabel("Gravar cada sessão em um arquivo de log").uncheck().catch(() => undefined);
+  });
+
+  await scenario("logs: desligar nas Preferências não grava as sessões novas (e a escolha persiste)", async (page) => {
+    const prefs = await openPrefsDlg(page);
+    await prefs.getByLabel("Gravar cada sessão em um arquivo de log").uncheck();
+    await expect.poll(async () => (await disk(page)).settings).toMatchObject({ session_log: false });
+    await expect(prefs.getByRole("radiogroup", { name: "Formato do log" })).toHaveCount(0); // os detalhes somem
+    await page.keyboard.press("Escape");
+    await openSession(page, "web-01");
+    await expect(rec(page)).toHaveCount(0);
+    expect(await mock<unknown[]>(page, "logFiles")).toEqual([]);
+    await page.reload();
+    await ready(page);
+    const again = await openPrefsDlg(page);
+    await expect(again.getByLabel("Gravar cada sessão em um arquivo de log")).not.toBeChecked();
+  });
+
+  await scenario("logs: a conexão escolhe o contrário do global, o formato e a limpeza (e guarda)", async (page) => {
+    const dlg = await editConn(page, "web-01");
+    await expect(dlg.getByLabel("Log da sessão")).toHaveValue(""); // usa o global
+    await dlg.getByLabel("Log da sessão").selectOption("off");
+    await expect(dlg.getByLabel("Formato do log")).toHaveCount(0); // sem log, sem detalhes
+    await dlg.getByLabel("Log da sessão").selectOption("on");
+    await dlg.getByLabel("Formato do log").selectOption("raw");
+    await dlg.getByLabel(/Limpar logs antigos/).check();
+    await dlg.getByRole("button", { name: "Salvar" }).click();
+    await expect.poll(async () => find((await disk(page)).roots, (n) => n.id === "web-01")).toMatchObject({ session_log: true, log_format: "raw", log_cleanup: true });
+    await openSession(page, "web-01");
+    await expect(rec(page)).toHaveAttribute("title", /\.raw\.log/);
+    // outra conexão: "Não gravar" vence o global ligado
+    const d2 = await editConn(page, "web-02");
+    await d2.getByLabel("Log da sessão").selectOption("off");
+    await d2.getByRole("button", { name: "Salvar" }).click();
+    await openSession(page, "web-02");
+    await expect(page.locator(".dv-tab", { hasText: "web-02" })).toBeVisible();
+    await expect(rec(page)).toHaveCount(0); // a aba ativa é a da web-02, sem log
+    await page.locator(".dv-tab", { hasText: "web-01" }).click();
+    await expect(rec(page)).toBeVisible(); // e a da web-01 segue gravando
+  });
+
+  await scenario("logs: o REC de uma conexão desligada não aparece mesmo com o global ligado", async (page) => {
+    const d = await editConn(page, "web-02");
+    await d.getByLabel("Log da sessão").selectOption("off");
+    await d.getByRole("button", { name: "Salvar" }).click();
+    await openSession(page, "web-02");
+    await expect(rec(page)).toHaveCount(0);
+  });
+
+  await scenario("logs: Apagar todos pede confirmação e mostra quantos arquivos e quanto ocupam", async (page) => {
+    await mock(page, "seedLogs", [
+      { conn: "web-01", folder: "web-01", path: "/l/web-01/a.log", format: "text", size: 3 * 1024 * 1024 },
+      { conn: "web-02", folder: "web-02", path: "/l/web-02/b.log", format: "text", size: 1024 * 1024 },
+    ]);
+    const prefs = await openPrefsDlg(page);
+    await expect(prefs).toContainText("2 arquivos, 4 MB");
+    await prefs.getByRole("button", { name: "Apagar todos…" }).click();
+    await expect(dialog(page)).toContainText("2");
+    await dialog(page).getByRole("button", { name: "Cancelar" }).click();
+    await expect(prefs).toContainText("2 arquivos");
+    await prefs.getByRole("button", { name: "Apagar todos…" }).click();
+    await dialog(page).getByRole("button", { name: "Apagar logs" }).click();
+    await expect(prefs).toContainText("Nenhum log ainda.");
+    await expect(prefs.getByRole("button", { name: "Apagar todos…" })).toBeDisabled();
   });
 
   // ---- janela separada (pop-out, experimental) ----
