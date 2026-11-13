@@ -18,6 +18,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_clipboard_manager::init())
         .manage(commands::AppState::default())
+        .manage(popout::Popouts::default())
         // A janela principal é criada aqui (e não pelo tauri.conf.json) para tratar `window.open`.
         .setup(|app| {
             popout::create_main_window(app.handle())?;
@@ -58,6 +59,7 @@ pub fn run() {
             commands::session_write,
             commands::session_resize,
             commands::session_close,
+            popout::close_popout,
             commands::sftp_open,
             commands::sftp_list,
             commands::sftp_resolve,
