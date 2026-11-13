@@ -126,6 +126,15 @@ pub struct Connection {
     /// Mouse no terminal desta conexão ("menu", "putty" ou "windows"); ausente = usa a preferência global.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub terminal_mouse: Option<String>,
+    /// Gravar a sessão em arquivo de log: ausente = usa a preferência global.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub session_log: Option<bool>,
+    /// Formato do log desta conexão ("text" legível ou "raw" bruto); ausente = usa a preferência global.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub log_format: Option<String>,
+    /// Limpar sozinho os logs antigos desta conexão (mais de 30 dias e acima de 500 MB no total).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub log_cleanup: bool,
 }
 
 #[derive(Debug, Default, Serialize)]
@@ -159,6 +168,32 @@ mod color_tests {
         assert_eq!(f.color.as_deref(), Some("red"));
         let again: Folder = serde_json::from_str(&serde_json::to_string(&f).unwrap()).unwrap();
         assert_eq!(again, f);
+    }
+
+    #[test]
+    fn log_fields_are_optional_and_omitted_when_unset() {
+        let c: Connection = serde_json::from_str(
+            r#"{"id":"a","name":"a","host":"h","port":22,"user":"u","protocol":"ssh2"}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            (c.session_log, c.log_format.clone(), c.log_cleanup),
+            (None, None, false)
+        );
+        let json = serde_json::to_string(&c).unwrap();
+        assert!(
+            !json.contains("session_log")
+                && !json.contains("log_format")
+                && !json.contains("log_cleanup")
+        );
+        let c: Connection = serde_json::from_str(
+            r#"{"id":"a","name":"a","host":"h","port":22,"user":"u","protocol":"ssh2","session_log":false,"log_format":"raw","log_cleanup":true}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            (c.session_log, c.log_format.as_deref(), c.log_cleanup),
+            (Some(false), Some("raw"), true)
+        );
     }
 
     #[test]

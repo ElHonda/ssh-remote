@@ -5,6 +5,7 @@ use crate::import::{native, sshconfig};
 use crate::keystore::{auto_unlock, AutoUnlock, OsStore, SecretStore};
 use crate::model::{ImportReport, Node};
 use crate::resolve::{self, Effective, FolderView};
+use crate::session_log::{self, LogFormat, LogSpec, SessionLog};
 use crate::sessions::{Prompts, Sessions};
 use crate::ssh::session::{self, CloseReason, Input, Output, Prompter, SshError, Target};
 use crate::ssh::sftp::{Entry, Sftp};
@@ -616,20 +617,28 @@ pub async fn session_open(
     on_output: Channel<InvokeResponseBody>,
     on_close: Channel<CloseInfo>,
     on_prompt: Channel<PromptEvent>,
-) -> Result<(), CmdError> {
+) -> Result<Option<String>, CmdError> {
     let target =
         target_for(&state, &id, passphrase)?.with_prompter(make_prompter(&state, on_prompt));
     let (otx, mut orx) = mpsc::unbounded_channel::<Output>();
-    let tx = session::open_shell(target, cols, rows, otx).await?;
+    let tx = session::open_shell(target.clone(), cols, rows, otx).await?;
     state.sessions.insert(session_id.clone(), tx);
+    let log = start_session_log(&id, &target).await;
+    let log_path = log.as_ref().map(|l| l.path.to_string_lossy().into_owned());
     let registry = state.sessions.clone();
     tauri::async_runtime::spawn(async move {
         while let Some(o) = orx.recv().await {
             match o {
                 Output::Data(d) => {
+                    if let Some(l) = &log {
+                        l.write(&d);
+                    }
                     let _ = on_output.send(InvokeResponseBody::Raw(d));
                 }
                 Output::Closed(r) => {
+                    if let Some(l) = &log {
+                        l.close(&close_reason_text(&r));
+                    }
                     // Sessão encerrada por qualquer motivo: libera o id (não acumula no registro).
                     registry.remove(&session_id);
                     let _ = on_close.send(r.into());
@@ -638,7 +647,7 @@ pub async fn session_open(
             }
         }
     });
-    Ok(())
+    Ok(log_path)
 }
 
 #[tauri::command]
@@ -965,4 +974,146 @@ pub async fn fs_copy(
     .await;
     state.transfers.lock().unwrap().remove(&transfer_id);
     Ok(r?)
+}
+
+// ---------------------------------------------------------------------------------------------
+// Logs das sessões
+// ---------------------------------------------------------------------------------------------
+
+/// Pasta raiz dos logs: a escolhida nas preferências ou a padrão (dentro dos dados do app).
+fn logs_root(settings: &store::Settings) -> std::path::PathBuf {
+    let custom = settings.log_dir.trim();
+    if custom.is_empty() {
+        store::data_dir().join("logs")
+    } else {
+        std::path::PathBuf::from(custom)
+    }
+}
+
+fn close_reason_text(r: &CloseReason) -> String {
+    match r {
+        CloseReason::Exited(code) => format!("o shell terminou, código {code}"),
+        CloseReason::Dropped(m) => format!("conexão perdida: {m}"),
+        CloseReason::Local => "encerrada por você".into(),
+    }
+}
+
+/// Abre o log da sessão se estiver ligado (a escolha da conexão vence a preferência global). Falha de
+/// disco nunca impede a sessão: ela só fica sem log.
+async fn start_session_log(conn_id: &str, target: &Target) -> Option<SessionLog> {
+    let conns = store::load_connections();
+    let settings = store::load_settings();
+    let (c, _) = resolve::find_with_path(&conns.roots, conn_id)?;
+    if !c.session_log.unwrap_or(settings.session_log) {
+        return None;
+    }
+    let format = LogFormat::parse(c.log_format.as_deref().unwrap_or(&settings.log_format));
+    let dir = session_log::connection_dir(&logs_root(&settings), &c.name);
+    if c.log_cleanup {
+        session_log::cleanup_connection(&dir);
+    }
+    let header = format!(
+        "# SSH Remote — {} ({}@{}:{})",
+        c.name, target.user, target.host, target.port
+    );
+    SessionLog::start(LogSpec {
+        dir,
+        format,
+        header,
+        max_file_bytes: session_log::MAX_FILE_BYTES,
+    })
+    .await
+    .ok()
+}
+
+/// Ao abrir o app: limpa os logs antigos das conexões em que o usuário ligou a limpeza.
+pub fn cleanup_logs_at_startup() {
+    let conns = store::load_connections();
+    let settings = store::load_settings();
+    let root = logs_root(&settings);
+    fn walk(nodes: &[Node], root: &std::path::Path) {
+        for n in nodes {
+            match n {
+                Node::Connection(c) if c.log_cleanup => {
+                    session_log::cleanup_connection(&session_log::connection_dir(root, &c.name));
+                }
+                Node::Folder(f) => walk(&f.children, root),
+                _ => {}
+            }
+        }
+    }
+    walk(&conns.roots, &root);
+}
+
+#[derive(Serialize)]
+pub struct LogsInfo {
+    dir: String,
+    files: usize,
+    bytes: u64,
+}
+
+/// Onde ficam os logs e quanto ocupam.
+#[tauri::command]
+pub fn logs_info() -> LogsInfo {
+    let root = logs_root(&store::load_settings());
+    let (files, bytes) = session_log::stats(&root);
+    LogsInfo {
+        dir: root.to_string_lossy().into_owned(),
+        files,
+        bytes,
+    }
+}
+
+fn log_dir_of(conn_id: Option<&str>) -> std::path::PathBuf {
+    let root = logs_root(&store::load_settings());
+    match conn_id {
+        Some(id) => {
+            let conns = store::load_connections();
+            match resolve::find_with_path(&conns.roots, id) {
+                Some((c, _)) => session_log::connection_dir(&root, &c.name),
+                None => root,
+            }
+        }
+        None => root,
+    }
+}
+
+/// Abre a pasta dos logs (de uma conexão ou de todas) no gerenciador de arquivos do sistema.
+#[tauri::command]
+pub fn logs_open_folder(conn_id: Option<String>) -> Result<(), CmdError> {
+    let mut dir = log_dir_of(conn_id.as_deref());
+    if !dir.exists() {
+        dir = logs_root(&store::load_settings());
+    }
+    std::fs::create_dir_all(&dir).map_err(msg)?;
+    #[cfg(target_os = "windows")]
+    let opener = "explorer";
+    #[cfg(target_os = "macos")]
+    let opener = "open";
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+    let opener = "xdg-open";
+    std::process::Command::new(opener)
+        .arg(&dir)
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| msg(format!("não consegui abrir a pasta: {e}")))
+}
+
+#[derive(Serialize)]
+pub struct LogsDeleted {
+    files: usize,
+    bytes: u64,
+}
+
+/// Apaga os logs de uma conexão (ou de todas). Arquivos de sessões abertas agora ficam.
+#[tauri::command]
+pub fn logs_delete(conn_id: Option<String>) -> LogsDeleted {
+    let r = match conn_id.as_deref() {
+        Some(_) => session_log::delete_connection_logs(&log_dir_of(conn_id.as_deref())),
+        None => session_log::delete_all_logs(&logs_root(&store::load_settings())),
+    };
+    LogsDeleted {
+        files: r.files,
+        bytes: r.bytes,
+    }
 }

@@ -132,6 +132,12 @@ pub struct Settings {
     /// Prévia: o ↑ abre a lista de comandos lembrados do assistente, com algo digitado ou na linha vazia
     /// (desligado = o ↑ sempre vai ao histórico do shell).
     pub command_up_list: bool,
+    /// Gravar cada sessão em um arquivo de log (padrão: ligado). Cada conexão pode escolher o contrário.
+    pub session_log: bool,
+    /// Formato do log: "text" (legível) ou "raw" (bruto, com os escapes do terminal).
+    pub log_format: String,
+    /// Pasta dos logs; vazio = a pasta padrão, dentro dos dados do app.
+    pub log_dir: String,
 }
 
 pub const MIN_FONT_SIZE: u8 = 8;
@@ -148,6 +154,9 @@ impl Default for Settings {
             command_assist: "saved".into(),
             command_scope: "connection".into(),
             command_up_list: false,
+            session_log: true,
+            log_format: "text".into(),
+            log_dir: String::new(),
         }
     }
 }
@@ -251,6 +260,21 @@ mod settings_tests {
             parse_settings(br#"{"terminal_mouse":"putty"}"#).terminal_mouse,
             "putty"
         );
+    }
+
+    #[test]
+    fn session_log_defaults_to_on_and_old_files_get_the_defaults() {
+        let d = Settings::default();
+        assert!(d.session_log);
+        assert_eq!((d.log_format.as_str(), d.log_dir.as_str()), ("text", ""));
+        let old = parse_settings(br#"{"theme":"light"}"#);
+        assert!(
+            old.session_log,
+            "arquivos antigos também ganham o padrão ligado"
+        );
+        let s = parse_settings(br#"{"session_log":false,"log_format":"raw","log_dir":"D:\\logs"}"#);
+        assert!(!s.session_log);
+        assert_eq!(s.log_format, "raw");
     }
 
     #[test]

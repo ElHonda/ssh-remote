@@ -6,6 +6,7 @@ pub mod keystore;
 pub mod model;
 pub mod popout;
 pub mod resolve;
+pub mod session_log;
 pub mod sessions;
 pub mod snippets;
 pub mod ssh;
@@ -22,6 +23,7 @@ pub fn run() {
         // A janela principal é criada aqui (e não pelo tauri.conf.json) para tratar `window.open`.
         .setup(|app| {
             popout::create_main_window(app.handle())?;
+            std::thread::spawn(commands::cleanup_logs_at_startup);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -60,6 +62,9 @@ pub fn run() {
             commands::session_resize,
             commands::session_close,
             popout::close_popout,
+            commands::logs_info,
+            commands::logs_open_folder,
+            commands::logs_delete,
             commands::sftp_open,
             commands::sftp_list,
             commands::sftp_resolve,

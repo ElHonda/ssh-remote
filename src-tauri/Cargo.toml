@@ -37,6 +37,7 @@ keyring = "4.2"
 # pré-montados quando o NASM não existe, e quem compila no Windows não precisa instalar nada extra.
 # (Dependência declarada só para ligar a feature; a versão acompanha a do aws-lc-rs.)
 aws-lc-sys = { version = "0.47", features = ["prebuilt-nasm"] }
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
 russh-sftp = "3.0.1"
 
 [dev-dependencies]

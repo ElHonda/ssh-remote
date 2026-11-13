@@ -224,6 +224,9 @@ pub fn import(xml: &str, master_password: Option<&str>) -> Result<Import, Import
                         },
                         color: None,
                         terminal_mouse: None,
+                        session_log: None,
+                        log_format: None,
+                        log_cleanup: false,
                     }));
             }
             _ => {}
