@@ -264,6 +264,32 @@ function ConnectionForm({ target, onSave, onCancel, connections }: Props & { tar
               </select>
             </label>
             <label>Descrição<input value={c.description} onChange={(e) => set("description", e.target.value)} /></label>
+            <label>Log da sessão
+              <select
+                value={c.session_log === true ? "on" : c.session_log === false ? "off" : ""}
+                onChange={(e) => set("session_log", e.target.value === "on" ? true : e.target.value === "off" ? false : null)}
+              >
+                <option value="">Usar a preferência global</option>
+                <option value="on">Gravar</option>
+                <option value="off">Não gravar</option>
+              </select>
+            </label>
+            {c.session_log !== false && (
+              <>
+                <label>Formato do log
+                  <select value={c.log_format ?? ""} onChange={(e) => set("log_format", e.target.value === "raw" || e.target.value === "text" ? e.target.value : null)}>
+                    <option value="">Usar a preferência global</option>
+                    <option value="text">Legível (texto sem códigos do terminal)</option>
+                    <option value="raw">Bruto (bytes do terminal)</option>
+                  </select>
+                </label>
+                <label className="check" title="Apaga, ao abrir o aplicativo e ao conectar, os logs desta conexão com mais de 30 dias e o que passar de 500 MB no total (os mais antigos primeiro). Desligado, nada é apagado sozinho.">
+                  <input type="checkbox" checked={c.log_cleanup === true} onChange={(e) => set("log_cleanup", e.target.checked)} />
+                  Limpar logs antigos desta conexão (30 dias, 500 MB)
+                </label>
+              </>
+            )}
+
           </div>
           <div className="conn-col">
             <h4>Acesso</h4>

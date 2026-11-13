@@ -1,4 +1,9 @@
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { open as openDialog } from "@tauri-apps/plugin-dialog";
+import { api } from "../lib/api";
+import { useConfirm } from "../lib/confirm-context";
+import { formatSize } from "../lib/sftp";
+import type { LogFormat } from "../types";
 import { useSettings } from "../lib/settings-context";
 import { MAX_FONT_SIZE, MIN_FONT_SIZE } from "../lib/settings";
 import { SCHEMES, resolveScheme } from "../lib/terminal-schemes";
@@ -11,6 +16,11 @@ const ASSIST_MODES: { id: CommandAssistMode; label: string; hint: string }[] = [
   { id: "saved", label: "Lembrar neste computador", hint: "O histórico fica guardado entre uma abertura e outra do aplicativo." },
   { id: "session", label: "Só enquanto o aplicativo está aberto", hint: "Nada é gravado em disco; ao fechar, o histórico some." },
   { id: "off", label: "Desligado", hint: "Sem sugestões e sem lembrar o que você digita." },
+];
+
+const LOG_FORMATS: { id: LogFormat; label: string; hint: string }[] = [
+  { id: "text", label: "Legível", hint: "Texto limpo, sem os códigos de cor e de cursor; telas cheias (vim, less…) não são gravadas." },
+  { id: "raw", label: "Bruto", hint: "Os bytes exatamente como o terminal recebeu, com os códigos de controle (serve para reproduzir a sessão)." },
 ];
 
 const THEME_OPTIONS: { id: ThemePref; label: string }[] = [
@@ -47,6 +57,12 @@ interface PrefsProps {
 
 export function PreferencesDialog({ vault, onForgetVault, onClearHistory, onClose }: PrefsProps) {
   const { settings, update } = useSettings();
+  const confirm = useConfirm();
+  const [logs, setLogs] = useState<{ dir: string; files: number; bytes: number } | null>(null);
+  const [logsError, setLogsError] = useState<string | null>(null);
+  const refreshLogs = () => void api.logsInfo().then(setLogs).catch(() => setLogs(null));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(refreshLogs, [settings.log_dir]);
   const remembered = useSyncExternalStore((cb) => commandHistory.onChange(cb), () => commandHistory.size());
 
   useEffect(() => {
@@ -150,6 +166,68 @@ export function PreferencesDialog({ vault, onForgetVault, onClearHistory, onClos
               Sugere comandos que <b>você já digitou</b> (texto cinza depois do cursor; <b>→</b> completa; <b>↑</b> (opção de prévia) escolhe entre os que começam igual).
               Tudo fica <b>neste computador</b> e o aplicativo <b>nunca escreve nada no servidor</b> além do que você digitaria. Senhas e comandos com
               segredos não são lembrados.
+            </p>
+          </section>
+          <section>
+            <h4>Logs das sessões</h4>
+            <label className="check">
+              <input type="checkbox" checked={settings.session_log} onChange={(e) => update({ session_log: e.target.checked })} />
+              Gravar cada sessão em um arquivo de log
+            </label>
+            {settings.session_log && (
+              <>
+                <div className="fld">
+                  <span className="lbl">Formato</span>
+                  <div className="seg" role="radiogroup" aria-label="Formato do log">
+                    {LOG_FORMATS.map((o) => (
+                      <button
+                        key={o.id} type="button" role="radio" aria-checked={settings.log_format === o.id} title={o.hint}
+                        className={settings.log_format === o.id ? "on" : ""} onClick={() => update({ log_format: o.id })}
+                      >
+                        {o.label}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="hint">{LOG_FORMATS.find((o) => o.id === settings.log_format)?.hint}</p>
+                </div>
+                <div className="fld">
+                  <span className="lbl">Pasta dos logs</span>
+                  <div className="grid2 keyrow">
+                    <input readOnly aria-label="Pasta dos logs" value={logs?.dir ?? ""} />
+                    <button type="button" onClick={async () => {
+                      const p = await openDialog({ directory: true, multiple: false, title: "Pasta dos logs" });
+                      if (typeof p === "string") update({ log_dir: p });
+                    }}>Escolher…</button>
+                  </div>
+                  {settings.log_dir !== "" && <div><button type="button" onClick={() => update({ log_dir: "" })}>Usar a pasta padrão</button></div>}
+                </div>
+                <div className="assist-clear">
+                  <span className="hint">{logs === null ? "" : logs.files === 0 ? "Nenhum log ainda." : `${logs.files} ${logs.files === 1 ? "arquivo" : "arquivos"}, ${formatSize(logs.bytes)}.`}</span>
+                  <span className="log-actions">
+                    <button type="button" onClick={() => void api.logsOpenFolder().catch((e) => setLogsError(String(e?.message ?? e)))}>Abrir pasta</button>
+                    <button
+                      type="button" disabled={!logs || logs.files === 0}
+                      onClick={async () => {
+                        const ok = (await confirm({
+                          tone: "danger", title: "Apagar todos os logs?",
+                          message: <>Os <b>{logs?.files}</b> arquivos de log de <b>todas as conexões</b> serão apagados deste computador. Isso não pode ser desfeito. Sessões abertas agora continuam gravando.</>,
+                          confirmLabel: "Apagar logs",
+                        })).ok;
+                        if (ok) { await api.logsDelete(); refreshLogs(); }
+                      }}
+                    >
+                      Apagar todos…
+                    </button>
+                  </span>
+                </div>
+                {logsError && <p className="error" role="alert">{logsError}</p>}
+              </>
+            )}
+            <p className="hint">
+              O log guarda o que <b>aparece no terminal</b> (inclusive resultados de comandos, que podem conter dados sensíveis). Fica
+              <b> só neste computador</b>, com acesso restrito ao seu usuário. Senhas digitadas sem eco não são gravadas. Cada conexão pode
+              ligar, desligar ou trocar o formato, e escolher a <b>limpeza automática</b> (30 dias e 500 MB no total); sem essa opção
+              nada é apagado sozinho.
             </p>
           </section>
           <section>

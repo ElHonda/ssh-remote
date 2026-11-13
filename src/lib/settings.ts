@@ -14,6 +14,9 @@ export const DEFAULT_SETTINGS: Settings = {
   command_assist: "saved",
   command_scope: "connection",
   command_up_list: false,
+  session_log: true,
+  log_format: "text",
+  log_dir: "",
 };
 
 const ASSIST_MODES: readonly CommandAssistMode[] = ["off", "session", "saved"];
@@ -34,5 +37,8 @@ export function normalizeSettings(raw: unknown): Settings {
     command_assist: ASSIST_MODES.includes(r.command_assist as CommandAssistMode) ? (r.command_assist as CommandAssistMode) : DEFAULT_SETTINGS.command_assist,
     command_scope: SCOPES.includes(r.command_scope as CommandScope) ? (r.command_scope as CommandScope) : DEFAULT_SETTINGS.command_scope,
     command_up_list: typeof r.command_up_list === "boolean" ? r.command_up_list : DEFAULT_SETTINGS.command_up_list,
+    session_log: typeof r.session_log === "boolean" ? r.session_log : DEFAULT_SETTINGS.session_log,
+    log_format: r.log_format === "raw" || r.log_format === "text" ? r.log_format : DEFAULT_SETTINGS.log_format,
+    log_dir: typeof r.log_dir === "string" ? r.log_dir : DEFAULT_SETTINGS.log_dir,
   };
 }

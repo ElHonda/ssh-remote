@@ -24,14 +24,15 @@ class FakeApi implements SessionApi {
   trusted: { host: string; port: number; fp: string }[] = [];
   live = new Set<string>();
   autoResolve = false;
+  logPath: string | null = null;
 
   open(_c: string, sessionId: string, _cols: number, _rows: number, passphrase: string | undefined,
     onOutput: (b: Uint8Array) => void, onClose: (i: CloseInfo) => void,
-    askPrompt: (r: PromptRequest) => Promise<string[] | null>): Promise<void> {
-    return new Promise<void>((resolve, reject) => {
+    askPrompt: (r: PromptRequest) => Promise<string[] | null>): Promise<string | null | void> {
+    return new Promise<string | null | void>((resolve, reject) => {
       const p: PendingOpen = {
         sessionId, passphrase, onOutput, onClose, askPrompt, settled: false,
-        resolve: () => { if (p.settled) return; p.settled = true; this.live.add(sessionId); resolve(); },
+        resolve: () => { if (p.settled) return; p.settled = true; this.live.add(sessionId); resolve(this.logPath); },
         reject: (e) => { if (p.settled) return; p.settled = true; reject(e); },
       };
       this.opens.push(p);
@@ -62,6 +63,8 @@ class FakeUi implements SessionUi {
   async confirmTrust(host: string, port: number, fp: string) { this.trustAsked.push({ host, port, fp }); return this.trustAnswers.shift() ?? true; }
   async askPrompt(r: PromptRequest) { this.prompts.push(r); return this.promptAnswers.shift() ?? null; }
   async askPassphrase() { this.passphraseAsked++; return this.passphraseAnswers.shift() ?? null; }
+  logs: (string | null)[] = [];
+  onLog(p: string | null) { this.logs.push(p); }
   onState(s: SessionState) { this.states.push(s); }
   get state(): SessionState { return this.states[this.states.length - 1]; }
   get text(): string { return this.written.map((w) => (typeof w === "string" ? w : new TextDecoder().decode(w))).join(""); }
@@ -93,6 +96,26 @@ async function connected(opts: Parameters<typeof make>[0] = {}) {
 
 beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(1_000_000); });
 afterEach(() => { vi.useRealTimers(); });
+
+describe("log da sessão", () => {
+  it("informa o arquivo ao conectar e limpa quando a sessão acaba", async () => {
+    const m = make();
+    m.api.logPath = "/logs/web-01/2026-11-13_120000.log";
+    m.c.start();
+    await settle();
+    m.api.last.resolve();
+    await settle();
+    expect(m.ui.logs.at(-1)).toBe("/logs/web-01/2026-11-13_120000.log");
+    m.api.remoteClose(m.api.last, { kind: "exited", code: 0 });
+    await settle();
+    expect(m.ui.logs.at(-1)).toBeNull();
+  });
+
+  it("sem log (desligado), informa null", async () => {
+    const m = await connected();
+    expect(m.ui.logs.at(-1)).toBeNull();
+  });
+});
 
 describe("backoff", () => {
   it("segue a tabela e repete o último valor", () => {
