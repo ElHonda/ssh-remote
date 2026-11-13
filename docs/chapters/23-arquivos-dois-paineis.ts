@@ -12,17 +12,19 @@ const chapter: Chapter = {
     await ready(page);
     await page.evaluate(() => (window as unknown as { __mock: { setTransferDelay(n: number): void } }).__mock.setTransferDelay(5));
     await treeRow(page, "web-01").click({ button: "right" });
-    await page.getByRole("menuitem", { name: "Abrir arquivos em dois painéis" }).click();
+    await page.getByRole("menuitem", { name: "Abrir arquivos (SFTP)" }).click();
+    await page.getByRole("radio", { name: "Dois painéis" }).click();
     const left = page.getByRole("region", { name: /Painel esquerdo/ });
     const right = page.getByRole("region", { name: /Painel direito/ });
     await expect(left.getByRole("grid", { name: "Arquivos" })).toBeVisible();
     await expect(right.getByRole("grid", { name: "Arquivos" })).toBeVisible();
     await m.step(page, {
       title: "Abrindo a visão em dois painéis",
-      text: `Clique com o **botão direito** numa conexão e escolha **Abrir arquivos em dois painéis** (ou use o botão **Dois painéis** na lista simples). À **esquerda** fica **este computador** e à **direita** a conexão. O seletor no topo de cada painel troca a **origem**: **Este computador** ou **qualquer conexão**. A lista simples continua existindo; as duas visões são independentes.`,
+      text: `Abra o painel de arquivos pelo caminho de sempre (**botão direito** na conexão, **Abrir arquivos (SFTP)**) e, na barra do topo, troque **Lista** por **Dois painéis**. É a **mesma aba** e a mesma conexão; dá para voltar à lista quando quiser, e o aplicativo **lembra a última visão** escolhida para abrir a próxima aba do mesmo jeito. À **esquerda** fica **este computador** e à **direita** a conexão. O seletor no topo de cada painel troca a **origem**: **Este computador** ou **qualquer conexão**. `,
       shot: "paineis",
       crop: page.locator(".commander"),
       callouts: [
+        { target: page.getByRole("radiogroup", { name: "Visão dos arquivos" }), at: "br", label: "Troque a **visão** (Lista ou Dois painéis)." },
         { target: left.getByLabel(/Origem do painel/), at: "bl", label: "Troque a **origem** de cada lado." },
         { target: page.getByRole("button", { name: /Copiar para a direita/ }), at: "br", label: "**Copiar** a seleção para o outro lado." },
       ],

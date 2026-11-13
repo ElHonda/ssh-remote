@@ -840,7 +840,7 @@ Clique com o botão direito na conexão e escolha **Abrir arquivos (SFTP)**. O p
 
 ### 13.14 Dá para copiar arquivos de um servidor para outro?
 
-Dá. Abra a **visão em dois painéis** (botão direito na conexão, **Abrir arquivos em dois painéis**), escolha um servidor em cada lado e copie com **F5** ou arrastando. Também copia **pastas inteiras** e entre **este computador** e os servidores. Veja o capítulo *Arquivos em dois painéis*.
+Dá. Abra os arquivos (botão direito na conexão, **Abrir arquivos (SFTP)**), troque a visão para **Dois painéis** no topo do painel, escolha um servidor em cada lado e copie com **F5** ou arrastando. Também copia **pastas inteiras** e entre **este computador** e os servidores. Veja o capítulo *Arquivos em dois painéis*.
 
 ### 13.15 Posso levar uma sessão para outro monitor?
 
@@ -1304,7 +1304,7 @@ Clique com o **botão direito** numa conexão e escolha **Abrir arquivos (SFTP)*
 
 > **Atenção:** Se o arquivo já existir no destino, o aplicativo **pergunta** antes de substituir; nunca sobrescreve em silêncio.
 
-> **Dica:** Esta lista simples baixa **arquivos**. Para copiar **pastas inteiras**, ou copiar **entre dois servidores**, use a **visão em dois painéis** (próximo capítulo).
+> **Dica:** Esta **lista** baixa **arquivos**. Para copiar **pastas inteiras**, ou copiar **entre dois servidores**, troque para a visão **Dois painéis** (botão no topo do painel; veja o próximo capítulo).
 
 ### 22.3 Renomear, criar pasta e apagar
 
@@ -1324,14 +1324,15 @@ Além da lista simples, há uma **visão em dois painéis**, como a do WinSCP: *
 
 ### 23.1 Abrindo a visão em dois painéis
 
-Clique com o **botão direito** numa conexão e escolha **Abrir arquivos em dois painéis** (ou use o botão **Dois painéis** na lista simples). À **esquerda** fica **este computador** e à **direita** a conexão. O seletor no topo de cada painel troca a **origem**: **Este computador** ou **qualquer conexão**. A lista simples continua existindo; as duas visões são independentes.
+Abra o painel de arquivos pelo caminho de sempre (**botão direito** na conexão, **Abrir arquivos (SFTP)**) e, na barra do topo, troque **Lista** por **Dois painéis**. É a **mesma aba** e a mesma conexão; dá para voltar à lista quando quiser, e o aplicativo **lembra a última visão** escolhida para abrir a próxima aba do mesmo jeito. À **esquerda** fica **este computador** e à **direita** a conexão. O seletor no topo de cada painel troca a **origem**: **Este computador** ou **qualquer conexão**.
 
 ![Abrindo a visão em dois painéis](img/23-paineis.png)
 
 **Na imagem:**
 
-1. Troque a **origem** de cada lado.
-2. **Copiar** a seleção para o outro lado.
+1. Troque a **visão** (Lista ou Dois painéis).
+2. Troque a **origem** de cada lado.
+3. **Copiar** a seleção para o outro lado.
 
 > **Dica:** Cada lado navega por conta própria (duplo clique, trilha, **Backspace**, campo de caminho). No Windows, a **trilha** começa em **Unidades** para trocar de disco.
 
