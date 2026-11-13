@@ -1,3 +1,4 @@
+use crate::files::{self, CopyProgress, CopySummary, Endpoint, Existing};
 use crate::import::apply;
 use crate::import::merge::{plan_merge, MergeMode, MergePlan, MergeSummary};
 use crate::import::{native, sshconfig};
@@ -848,4 +849,120 @@ pub async fn sftp_close(state: State<'_, AppState>, sftp_id: String) -> Result<(
         s.close().await;
     }
     Ok(())
+}
+
+// ---------------------------------------------------------------------------------------------
+// Visão em dois painéis: cada lado é "local" (este computador) ou uma sessão SFTP aberta.
+// ---------------------------------------------------------------------------------------------
+
+fn endpoint(state: &AppState, ep: &str) -> Result<Endpoint, CmdError> {
+    if ep == "local" {
+        Ok(Endpoint::Local)
+    } else {
+        Ok(Endpoint::Remote(sftp_of(state, ep)?))
+    }
+}
+
+fn plain(name: &str) -> Result<(), CmdError> {
+    if crate::ssh::sftp::is_plain_name(name) {
+        Ok(())
+    } else {
+        Err(msg("nome inválido"))
+    }
+}
+
+#[tauri::command]
+pub async fn fs_home(state: State<'_, AppState>, ep: String) -> Result<String, CmdError> {
+    Ok(endpoint(&state, &ep)?.home().await?)
+}
+
+#[tauri::command]
+pub async fn fs_resolve(
+    state: State<'_, AppState>,
+    ep: String,
+    path: String,
+) -> Result<String, CmdError> {
+    Ok(endpoint(&state, &ep)?.resolve(&path).await?)
+}
+
+#[tauri::command]
+pub async fn fs_list(
+    state: State<'_, AppState>,
+    ep: String,
+    path: String,
+) -> Result<Vec<Entry>, CmdError> {
+    Ok(endpoint(&state, &ep)?.list(&path).await?)
+}
+
+#[tauri::command]
+pub async fn fs_mkdir(
+    state: State<'_, AppState>,
+    ep: String,
+    dir: String,
+    name: String,
+) -> Result<(), CmdError> {
+    plain(&name)?;
+    let e = endpoint(&state, &ep)?;
+    Ok(e.mkdir(&e.join(&dir, &name)).await?)
+}
+
+#[tauri::command]
+pub async fn fs_rename(
+    state: State<'_, AppState>,
+    ep: String,
+    dir: String,
+    from: String,
+    to: String,
+) -> Result<(), CmdError> {
+    plain(&from)?;
+    plain(&to)?;
+    let e = endpoint(&state, &ep)?;
+    Ok(e.rename(&e.join(&dir, &from), &e.join(&dir, &to)).await?)
+}
+
+#[tauri::command]
+pub async fn fs_remove(
+    state: State<'_, AppState>,
+    ep: String,
+    dir: String,
+    name: String,
+    recursive: bool,
+) -> Result<(), CmdError> {
+    plain(&name)?;
+    let e = endpoint(&state, &ep)?;
+    Ok(e.remove(&e.join(&dir, &name), recursive).await?)
+}
+
+/// Copia `src_dir/name` (arquivo ou pasta) de `src_ep` para dentro de `dst_dir` em `dst_ep`.
+#[allow(clippy::too_many_arguments)]
+#[tauri::command]
+pub async fn fs_copy(
+    state: State<'_, AppState>,
+    src_ep: String,
+    src_dir: String,
+    name: String,
+    dst_ep: String,
+    dst_dir: String,
+    existing: Existing,
+    transfer_id: String,
+    on_progress: Channel<CopyProgress>,
+) -> Result<CopySummary, CmdError> {
+    plain(&name)?;
+    let src = endpoint(&state, &src_ep)?;
+    let dst = endpoint(&state, &dst_ep)?;
+    let flag = begin_transfer(&state, &transfer_id);
+    let r = files::copy_item(
+        &src,
+        &src.join(&src_dir, &name),
+        &dst,
+        &dst_dir,
+        existing,
+        &flag,
+        &|p| {
+            let _ = on_progress.send(p);
+        },
+    )
+    .await;
+    state.transfers.lock().unwrap().remove(&transfer_id);
+    Ok(r?)
 }

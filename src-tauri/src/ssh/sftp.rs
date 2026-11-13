@@ -299,6 +299,43 @@ impl Sftp {
         result.map(|_| done)
     }
 
+    /// Tipo e tamanho de um caminho (seguindo links); `None` se não existe.
+    pub async fn stat(&self, path: &str) -> Result<Option<(Kind, u64)>, SshError> {
+        if !self.sftp.try_exists(path.to_string()).await.map_err(err)? {
+            return Ok(None);
+        }
+        let m = self.sftp.metadata(path.to_string()).await.map_err(err)?;
+        Ok(Some((kind_of(m.file_type()), m.len())))
+    }
+
+    /// Abre um arquivo remoto para leitura (para copiar entre origens).
+    pub async fn open_read(&self, path: &str) -> Result<russh_sftp::client::fs::File, SshError> {
+        self.sftp.open(path).await.map_err(err)
+    }
+
+    /// Abre (cria) um arquivo remoto para escrita. Sem `overwrite`, falha se já existe.
+    pub async fn open_write(
+        &self,
+        path: &str,
+        overwrite: bool,
+    ) -> Result<russh_sftp::client::fs::File, SshError> {
+        let flags = OpenFlags::WRITE
+            | OpenFlags::CREATE
+            | if overwrite {
+                OpenFlags::TRUNCATE
+            } else {
+                OpenFlags::EXCLUDE
+            };
+        self.sftp
+            .open_with_flags(path, flags)
+            .await
+            .map_err(|e| SshError::Other(format!("não foi possível criar {path}: {e}")))
+    }
+
+    pub async fn remove_file(&self, path: &str) -> Result<(), SshError> {
+        self.sftp.remove_file(path).await.map_err(err)
+    }
+
     pub async fn close(&self) {
         let _ = self.sftp.close().await;
     }
