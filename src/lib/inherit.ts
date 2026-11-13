@@ -86,6 +86,12 @@ export function inheritedHint<T>(view: Resolved<T> | null | undefined, show: (v:
   return `Herdado de ${where}: ${show(view.value)}`;
 }
 
+/** Dica curta (tooltip) de onde vem um valor herdado, para não ocupar espaço no formulário. */
+export function inheritedTitle<T>(view: Resolved<T> | null | undefined): string {
+  if (!view) return "Nenhuma pasta define este valor: vale o da conexão.";
+  return view.source.kind === "folder" ? `Herdado da pasta «${view.source.name}»` : "Valor da própria conexão";
+}
+
 export const viewField = <K extends keyof FolderView>(view: FolderView | null, key: K): FolderView[K] | null =>
   view ? view[key] : null;
 

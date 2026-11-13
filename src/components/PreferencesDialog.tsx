@@ -18,6 +18,15 @@ const ASSIST_MODES: { id: CommandAssistMode; label: string; hint: string }[] = [
   { id: "off", label: "Desligado", hint: "Sem sugestões e sem lembrar o que você digita." },
 ];
 
+type PrefsTab = "appearance" | "terminal" | "assistant" | "logs" | "security";
+const TABS: { id: PrefsTab; label: string }[] = [
+  { id: "appearance", label: "Aparência" },
+  { id: "terminal", label: "Terminal" },
+  { id: "assistant", label: "Assistente de comandos" },
+  { id: "logs", label: "Logs das sessões" },
+  { id: "security", label: "Segurança" },
+];
+
 const LOG_FORMATS: { id: LogFormat; label: string; hint: string }[] = [
   { id: "text", label: "Legível", hint: "Texto limpo, sem os códigos de cor e de cursor; telas cheias (vim, less…) não são gravadas." },
   { id: "raw", label: "Bruto", hint: "Os bytes exatamente como o terminal recebeu, com os códigos de controle (serve para reproduzir a sessão)." },
@@ -58,6 +67,7 @@ interface PrefsProps {
 export function PreferencesDialog({ vault, onForgetVault, onClearHistory, onClose }: PrefsProps) {
   const { settings, update } = useSettings();
   const confirm = useConfirm();
+  const [tab, setTab] = useState<PrefsTab>("appearance");
   const [logs, setLogs] = useState<{ dir: string; files: number; bytes: number } | null>(null);
   const [logsError, setLogsError] = useState<string | null>(null);
   const refreshLogs = () => void api.logsInfo().then(setLogs).catch(() => setLogs(null));
@@ -76,8 +86,20 @@ export function PreferencesDialog({ vault, onForgetVault, onClearHistory, onClos
       <div className="modal wide prefs" role="dialog" aria-labelledby="prefs-title">
         <h3 id="prefs-title">Preferências</h3>
 
-        <div className="prefs-cols">
-          <div className="prefs-col">
+        <div className="prefs-layout">
+          <div className="prefs-tabs" role="tablist" aria-label="Seções das preferências" aria-orientation="vertical">
+            {TABS.map((t) => (
+              <button
+                key={t.id} type="button" role="tab" id={`prefs-tab-${t.id}`} aria-selected={tab === t.id} aria-controls={`prefs-panel-${t.id}`}
+                className={tab === t.id ? "on" : ""} onClick={() => setTab(t.id)}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+          <div className="prefs-body">
+          {tab === "appearance" && (
+            <div className="prefs-panel" role="tabpanel" id="prefs-panel-appearance" aria-labelledby="prefs-tab-appearance">
           <section>
             <h4>Aparência</h4>
             <div className="fld">
@@ -96,7 +118,7 @@ export function PreferencesDialog({ vault, onForgetVault, onClearHistory, onClos
             </div>
           </section>
           <section>
-            <h4>Terminal</h4>
+            <h4>Terminal: cores e fonte</h4>
             <div className="grid-eq">
               <label>Esquema de cores
                 <select value={settings.terminal_scheme} onChange={(e) => update({ terminal_scheme: e.target.value })}>
@@ -112,6 +134,13 @@ export function PreferencesDialog({ vault, onForgetVault, onClearHistory, onClos
               </label>
             </div>
             <SchemePreview id={settings.terminal_scheme} size={settings.terminal_font_size} />
+          </section>
+            </div>
+          )}
+          {tab === "terminal" && (
+            <div className="prefs-panel" role="tabpanel" id="prefs-panel-terminal" aria-labelledby="prefs-tab-terminal">
+          <section>
+            <h4>Mouse</h4>
             <div className="fld">
               <span className="lbl">Mouse no terminal</span>
               <div className="mouse-modes" role="radiogroup" aria-label="Mouse no terminal">
@@ -132,8 +161,10 @@ export function PreferencesDialog({ vault, onForgetVault, onClearHistory, onClos
               Perguntar antes de fechar uma sessão ativa
             </label>
           </section>
-          </div>
-          <div className="prefs-col">
+            </div>
+          )}
+          {tab === "assistant" && (
+            <div className="prefs-panel" role="tabpanel" id="prefs-panel-assistant" aria-labelledby="prefs-tab-assistant">
           <section>
             <h4>Assistente de comandos</h4>
             <div className="mouse-modes" role="radiogroup" aria-label="Assistente de comandos">
@@ -168,6 +199,10 @@ export function PreferencesDialog({ vault, onForgetVault, onClearHistory, onClos
               segredos não são lembrados.
             </p>
           </section>
+            </div>
+          )}
+          {tab === "logs" && (
+            <div className="prefs-panel" role="tabpanel" id="prefs-panel-logs" aria-labelledby="prefs-tab-logs">
           <section>
             <h4>Logs das sessões</h4>
             <label className="check">
@@ -230,6 +265,10 @@ export function PreferencesDialog({ vault, onForgetVault, onClearHistory, onClos
               nada é apagado sozinho.
             </p>
           </section>
+            </div>
+          )}
+          {tab === "security" && (
+            <div className="prefs-panel" role="tabpanel" id="prefs-panel-security" aria-labelledby="prefs-tab-security">
           <section>
             <h4>Segurança</h4>
             {vault.remembered ? (
@@ -244,6 +283,8 @@ export function PreferencesDialog({ vault, onForgetVault, onClearHistory, onClos
               </p>
             )}
           </section>
+            </div>
+          )}
           </div>
         </div>
 
