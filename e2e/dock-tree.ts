@@ -517,24 +517,54 @@ try {
 
   await scenario("o esquema do terminal vale ao vivo para a sessão aberta e na amostra (U5)", async (page) => {
     await openSession(page, "web-01");
-    expect(await bgOf(page, ".terminal")).toBe("rgb(10, 15, 28)"); // SSH Remote escuro (padrão)
+    expect(await bgOf(page, ".term-host")).toBe("rgb(10, 15, 28)"); // SSH Remote escuro (padrão)
     await openPrefs(page);
     await prefs(page).getByLabel("Esquema de cores").selectOption("dracula");
     expect(await bgOf(page, '[data-testid="scheme-preview"]')).toBe("rgb(40, 42, 54)");
-    await expect.poll(() => bgOf(page, ".terminal")).toBe("rgb(40, 42, 54)");
+    await expect.poll(() => bgOf(page, ".term-host")).toBe("rgb(40, 42, 54)");
     await expect.poll(async () => (await disk(page)).settings?.terminal_scheme).toBe("dracula");
     await prefs(page).getByLabel("Esquema de cores").selectOption("auto");
-    await expect.poll(() => bgOf(page, ".terminal")).toBe("rgb(10, 15, 28)");
+    await expect.poll(() => bgOf(page, ".term-host")).toBe("rgb(10, 15, 28)");
   });
 
   await scenario("'Automático' acompanha o tema, e um esquema escolhido vence o tema (U5)", async (page) => {
     await page.getByRole("button", { name: "Alternar tema" }).click(); // claro
     await openSession(page, "web-01");
-    expect(await bgOf(page, ".terminal")).toBe("rgb(251, 252, 254)"); // SSH Remote claro
+    expect(await bgOf(page, ".term-host")).toBe("rgb(251, 252, 254)"); // SSH Remote claro
     await openPrefs(page);
     await prefs(page).getByLabel("Esquema de cores").selectOption("nord");
-    await expect.poll(() => bgOf(page, ".terminal")).toBe("rgb(46, 52, 64)");
+    await expect.poll(() => bgOf(page, ".term-host")).toBe("rgb(46, 52, 64)");
     expect(await themeOf(page)).toBe("light"); // a interface continua clara
+  });
+
+  /** Cor do texto e do fundo que o usuário realmente enxerga no terminal (primeiro fundo opaco acima do texto). */
+  const visibleColors = (page: Page) => page.evaluate(`(() => {
+    var rows = document.querySelector(".xterm-rows");
+    var fg = getComputedStyle(rows).color;
+    var e = rows, bg = "rgba(0, 0, 0, 0)";
+    while (e) { var c = getComputedStyle(e).backgroundColor; if (c !== "rgba(0, 0, 0, 0)" && c !== "transparent") { bg = c; break; } e = e.parentElement; }
+    return { fg: fg, bg: bg };
+  })()`) as Promise<{ fg: string; bg: string }>;
+  const lumOf = (css: string) => {
+    const [r, g, b] = (css.match(/\d+/g) ?? ["0", "0", "0"]).slice(0, 3).map((n) => Number(n) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const ratio = (a: string, b: string) => { const [x, y] = [lumOf(a), lumOf(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+
+  await scenario("o terminal é sempre legível: o fundo visível é o do esquema (e há contraste) em qualquer tema da interface", async (page) => {
+    await openSession(page, "web-01");
+    for (const theme of ["dark", "light"] as const) {
+      if ((await themeOf(page)) !== theme) await page.getByRole("button", { name: "Alternar tema" }).click();
+      await expect.poll(() => themeOf(page)).toBe(theme);
+      for (const [id, bg] of [["auto", theme === "dark" ? "rgb(10, 15, 28)" : "rgb(251, 252, 254)"], ["dracula", "rgb(40, 42, 54)"], ["sshr-light", "rgb(251, 252, 254)"], ["sshr-dark", "rgb(10, 15, 28)"]] as const) {
+        await openPrefs(page);
+        await prefs(page).getByLabel("Esquema de cores").selectOption(id);
+        await page.keyboard.press("Escape");
+        await expect.poll(async () => (await visibleColors(page)).bg).toBe(bg); // não o fundo da interface
+        const { fg, bg: seen } = await visibleColors(page);
+        expect(ratio(fg, seen), `${theme}/${id}: ${fg} sobre ${seen}`).toBeGreaterThan(4.5);
+      }
+    }
   });
 
   await scenario("tamanho da fonte do terminal: vale ao vivo, fica nos limites e persiste (U5)", async (page) => {
@@ -558,6 +588,7 @@ try {
   await scenario("Preferências reativa o aviso de fechar sessão (U9)", async (page) => {
     await openSession(page, "web-01");
     await openPrefs(page);
+    await page.getByRole("tab", { name: "Terminal" }).click();
     await prefs(page).getByLabel("Perguntar antes de fechar uma sessão ativa").uncheck();
     await expect.poll(async () => (await disk(page)).settings?.confirm_close_session).toBe(false);
     await page.keyboard.press("Escape");
@@ -566,6 +597,7 @@ try {
 
     await openSession(page, "web-01");
     await openPrefs(page);
+    await page.getByRole("tab", { name: "Terminal" }).click();
     await prefs(page).getByLabel("Perguntar antes de fechar uma sessão ativa").check();
     await page.keyboard.press("Escape");
     await tabs(page, "web-01").first().getByRole("button", { name: /^Fechar/ }).click();
@@ -858,6 +890,7 @@ try {
     await expect(unlockDialog(page)).toBeVisible();
     await unlockWith(page, false);
     await page.getByRole("button", { name: "Preferências" }).click();
+    await page.getByRole("tab", { name: "Segurança" }).click();
     const prefs = page.getByRole("dialog", { name: "Preferências" });
     await expect(prefs).toContainText("Lembrar neste computador"); // dica: ainda não está guardada
     await expect(prefs.getByRole("button", { name: "Esquecer a senha guardada" })).toHaveCount(0);
@@ -866,6 +899,7 @@ try {
     await page.reload();
     await unlockWith(page, true);
     await page.getByRole("button", { name: "Preferências" }).click();
+    await page.getByRole("tab", { name: "Segurança" }).click();
     await expect(prefs).toContainText("cofre do sistema");
     await prefs.getByRole("button", { name: "Esquecer a senha guardada" }).click();
     await expect.poll(() => remembered(page)).toBeUndefined();
@@ -1279,6 +1313,7 @@ try {
   // ---- preferência "Mouse no terminal" (U15) ----
   const setMouse = async (page: Page, label: string) => {
     await page.getByRole("button", { name: "Preferências" }).click();
+    await page.getByRole("tab", { name: "Terminal" }).click();
     const prefs = page.getByRole("dialog", { name: "Preferências" });
     await prefs.getByRole("radio", { name: new RegExp(label) }).check();
     await page.keyboard.press("Escape");
@@ -1294,6 +1329,7 @@ try {
   await scenario("mouse: o padrão é o menu e a preferência persiste e vale na hora", async (page) => {
     await openSession(page, "web-01");
     await page.getByRole("button", { name: "Preferências" }).click();
+    await page.getByRole("tab", { name: "Terminal" }).click();
     const prefs = page.getByRole("dialog", { name: "Preferências" });
     await expect(prefs.getByRole("radio", { name: /^Menu/ })).toBeChecked(); // padrão: o comportamento de sempre
     await expect(prefs).toContainText("Shift + botão direito");
@@ -1305,6 +1341,7 @@ try {
     await page.reload();
     await ready(page);
     await page.getByRole("button", { name: "Preferências" }).click();
+    await page.getByRole("tab", { name: "Terminal" }).click();
     await expect(page.getByRole("dialog", { name: "Preferências" }).getByRole("radio", { name: /PuTTY/ })).toBeChecked();
   });
 
@@ -1433,7 +1470,7 @@ try {
   });
 
   // ---- layout dos diálogos de configuração (U18) ----
-  await scenario("layout: o cadastro da conexão e as Preferências são largos e em duas colunas, sem rolagem horizontal", async (page) => {
+  await scenario("layout: o cadastro da conexão é largo e em duas colunas; as Preferências têm abas na lateral, sem rolagem horizontal", async (page) => {
     await treeRow(page, "web-01").hover();
     await treeRow(page, "web-01").getByTitle("Editar").click();
     const form = page.locator(".modal.conn");
@@ -1444,9 +1481,20 @@ try {
     await page.getByRole("button", { name: "Cancelar" }).click();
     await page.getByRole("button", { name: "Preferências" }).click();
     const prefs = page.getByRole("dialog", { name: "Preferências" });
-    expect((await prefs.boundingBox())!.width).toBeGreaterThan(800);
-    expect(await prefs.locator(".prefs-col").count()).toBe(2);
-    expect(await prefs.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
+    expect((await prefs.boundingBox())!.width).toBeGreaterThan(780);
+    const tabs = prefs.getByRole("tablist", { name: "Seções das preferências" }).getByRole("tab");
+    await expect(tabs).toHaveText(["Aparência", "Terminal", "Assistente de comandos", "Logs das sessões", "Segurança"]);
+    await expect(tabs.first()).toHaveAttribute("aria-selected", "true"); // abre em Aparência
+    const tabLeft = (await tabs.first().boundingBox())!.x;
+    expect((await prefs.getByRole("tabpanel").boundingBox())!.x).toBeGreaterThan(tabLeft + 150); // abas ao lado do conteúdo
+    const height = (await prefs.boundingBox())!.height;
+    for (const name of ["Terminal", "Assistente de comandos", "Logs das sessões", "Segurança", "Aparência"]) {
+      await prefs.getByRole("tab", { name }).click();
+      await expect(prefs.getByRole("tab", { name })).toHaveAttribute("aria-selected", "true");
+      await expect(prefs.getByRole("tabpanel")).toHaveCount(1); // só a aba escolhida
+      expect(Math.abs((await prefs.boundingBox())!.height - height)).toBeLessThan(2); // o diálogo não muda de tamanho entre abas
+      expect(await prefs.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
+    }
   });
 
   await scenario("layout: em janela estreita os diálogos viram uma coluna e cabem na tela", async (page) => {
@@ -1455,7 +1503,7 @@ try {
     const prefs = page.getByRole("dialog", { name: "Preferências" });
     const box = (await prefs.boundingBox())!;
     expect(box.width).toBeLessThanOrEqual(700);
-    const lefts = await prefs.locator(".prefs-col").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().left)));
+    const lefts = [(await prefs.getByRole("tablist").boundingBox())!.x, (await prefs.getByRole("tabpanel").boundingBox())!.x];
     expect(lefts[1]).toBe(lefts[0]); // empilhadas
   });
 
@@ -1819,6 +1867,7 @@ try {
   const rec = (page: Page) => page.getByRole("button", { name: "Sessão sendo gravada em log" });
   const openPrefsDlg = async (page: Page) => {
     await page.getByRole("button", { name: "Preferências" }).click();
+    await page.getByRole("tab", { name: "Logs das sessões" }).click();
     return page.getByRole("dialog", { name: "Preferências" });
   };
   const editConn = async (page: Page, name: string) => {
@@ -1826,6 +1875,25 @@ try {
     await treeRow(page, name).getByTitle("Editar").click();
     return page.locator(".modal").first();
   };
+
+  // ---- edição da conexão: campos herdados aparecem desabilitados, sem textos "Herdado de…" ----
+  await scenario("conexão: os campos herdados mostram o valor da pasta, desabilitados e sem texto explicativo", async (page) => {
+    const dlg = await editConn(page, "web-01"); // web-01 herda usuário, autenticação e reconexão de «Produção»
+    await expect(dlg).not.toContainText("Herdado de"); // nada de texto fixo ocupando a janela
+    const user = dlg.locator(".fld", { hasText: "Usuário" }).locator("input:not([type=checkbox])");
+    await expect(user).toBeDisabled();
+    await expect(user).toHaveValue("deploy"); // o valor da pasta
+    await expect(user).toHaveAttribute("title", /Produção/); // a origem fica na dica
+    await expect(dlg.getByLabel("Senha herdada da pasta")).toBeDisabled(); // o mesmo campo, sem mostrar a senha
+    await expect(dlg.getByLabel("Senha herdada da pasta")).toHaveValue("");
+    await expect(dlg.getByRole("button", { name: "Chave privada" })).toBeDisabled();
+    await expect(dlg.getByRole("button", { name: "Senha", exact: true })).toHaveClass(/on/); // o método herdado aparece marcado
+    await expect(dlg.getByLabel(/Reconectar automaticamente/)).toBeDisabled();
+    await expect(dlg.getByLabel(/Reconectar automaticamente/)).toBeChecked(); // o da pasta (ligado)
+    // desmarcar "Herdar da pasta" libera o campo
+    await dlg.locator(".fld", { hasText: "Usuário" }).getByLabel("Herdar da pasta").uncheck();
+    await expect(user).toBeEnabled();
+  });
 
   await scenario("logs: ligados por padrão; o indicador REC mostra o arquivo e abre a pasta da conexão", async (page) => {
     await openSession(page, "web-01");
@@ -2106,6 +2174,7 @@ try {
   const note = (page: Page) => page.locator(".assist-note");
   const upListPref = async (page: Page) => {
     await page.getByRole("button", { name: "Preferências" }).click();
+    await page.getByRole("tab", { name: "Assistente de comandos" }).click();
     const prefs = page.getByRole("dialog", { name: "Preferências" });
     await prefs.getByLabel(/Prévia/).check();
     await page.keyboard.press("Escape");
@@ -2115,6 +2184,7 @@ try {
   const termText = (page: Page) => page.locator(".xterm-rows").last();
   const setAssist = async (page: Page, label: RegExp) => {
     await page.getByRole("button", { name: "Preferências" }).click();
+    await page.getByRole("tab", { name: "Assistente de comandos" }).click();
     await page.getByRole("dialog", { name: "Preferências" }).getByRole("radio", { name: label }).check();
     await page.keyboard.press("Escape");
   };
@@ -2218,6 +2288,7 @@ try {
   await scenario("assistente (prévia): com a opção desligada o ↑ numa linha vazia continua do shell", async (page) => {
     await openSession(page, "web-01");
     await page.getByRole("button", { name: "Preferências" }).click();
+    await page.getByRole("tab", { name: "Assistente de comandos" }).click();
     await expect(page.getByRole("dialog", { name: "Preferências" }).getByLabel(/Prévia/)).not.toBeChecked();
     await page.keyboard.press("Escape");
     await run(page, "echo um");
@@ -2279,6 +2350,7 @@ try {
     await expect(ghost(page)).toHaveCount(0); // outra conexão: sem sugestão
     await page.keyboard.press("Backspace");
     await page.getByRole("button", { name: "Preferências" }).click();
+    await page.getByRole("tab", { name: "Assistente de comandos" }).click();
     await page.getByRole("dialog", { name: "Preferências" }).getByLabel("Histórico usado nas sugestões").selectOption("global");
     await page.keyboard.press("Escape");
     await typeOnly(page, "u");
@@ -2319,6 +2391,7 @@ try {
     await run(page, "uptime");
     await expect.poll(async () => JSON.stringify(await savedHistory(page)), { timeout: 8000 }).toContain("uptime");
     await page.getByRole("button", { name: "Preferências" }).click();
+    await page.getByRole("tab", { name: "Assistente de comandos" }).click();
     const prefs = page.getByRole("dialog", { name: "Preferências" });
     await expect(prefs).toContainText("1 comando lembrado");
     await prefs.getByRole("button", { name: "Apagar histórico" }).click();
@@ -2350,6 +2423,7 @@ try {
 
   await scenario("assistente: Preferências mostra o padrão (lembrar, por conexão) e o aviso de privacidade", async (page) => {
     await page.getByRole("button", { name: "Preferências" }).click();
+    await page.getByRole("tab", { name: "Assistente de comandos" }).click();
     const prefs = page.getByRole("dialog", { name: "Preferências" });
     await expect(prefs.getByRole("radio", { name: /Lembrar neste computador/ })).toBeChecked();
     await expect(prefs.getByLabel("Histórico usado nas sugestões")).toHaveValue("connection");
