@@ -18,6 +18,10 @@ export interface DefaultsForm {
   auto: boolean;
   scriptOn: boolean;
   script: string;
+  prefixOn: boolean;
+  prefix: string;
+  suffixOn: boolean;
+  suffix: string;
 }
 
 export const emptyDefaultsForm = (): DefaultsForm => ({
@@ -27,6 +31,8 @@ export const emptyDefaultsForm = (): DefaultsForm => ({
   jumpOn: false, jump: "",
   autoOn: false, auto: true,
   scriptOn: false, script: "",
+  prefixOn: false, prefix: "",
+  suffixOn: false, suffix: "",
 });
 
 export function formFromDefaults(d: FolderDefaults | undefined): DefaultsForm {
@@ -38,6 +44,8 @@ export function formFromDefaults(d: FolderDefaults | undefined): DefaultsForm {
   if (d.jump_host != null) { f.jumpOn = true; f.jump = d.jump_host; }
   if (d.auto_reconnect != null) { f.autoOn = true; f.auto = d.auto_reconnect; }
   if (d.startup_script != null) { f.scriptOn = true; f.script = d.startup_script; }
+  if (d.host_prefix != null) { f.prefixOn = true; f.prefix = d.host_prefix; }
+  if (d.host_suffix != null) { f.suffixOn = true; f.suffix = d.host_suffix; }
   return f;
 }
 
@@ -62,6 +70,8 @@ export function defaultsFromForm(f: DefaultsForm, folderId: string, hasSecret: b
     jump_host: f.jumpOn && f.jump ? f.jump : null,
     auto_reconnect: f.autoOn ? f.auto : null,
     startup_script: f.scriptOn && f.script.trim() !== "" ? f.script : null,
+    host_prefix: f.prefixOn && f.prefix.trim() !== "" ? f.prefix.trim() : null,
+    host_suffix: f.suffixOn && f.suffix.trim() !== "" ? f.suffix.trim() : null,
   };
 }
 
@@ -80,7 +90,23 @@ export function validateDefaultsForm(f: DefaultsForm): string | null {
   if (f.authOn && f.authMethod === "key" && !f.keyPath.trim()) return "Escolha o arquivo da chave padrão";
   if (f.jumpOn && !f.jump) return "Escolha o jump host padrão (ou desmarque)";
   if (f.scriptOn) { const e = validateScript(f.script); if (e) return e; }
+  if (f.prefixOn) { const e = hostPartProblem(f.prefix, "prefixo"); if (e) return e; }
+  if (f.suffixOn) { const e = hostPartProblem(f.suffix, "sufixo"); if (e) return e; }
   return null;
+}
+
+/** Prefixo/sufixo de host: só caracteres de nome de máquina ou IP (letras, números, ponto, hífen, dois-pontos e sublinhado). */
+export function hostPartProblem(text: string, what: "prefixo" | "sufixo"): string | null {
+  const t = text.trim();
+  if (t === "") return null; // vazio = sem prefixo/sufixo
+  if (t.length > 100) return `O ${what} do host é grande demais.`;
+  if (!/^[A-Za-z0-9._:-]+$/.test(t)) return `O ${what} do host só pode ter letras, números, ponto, hífen e dois-pontos.`;
+  return null;
+}
+
+/** O host que será usado: prefixo + o que a conexão guarda + sufixo (com «completar pela pasta» ligado). */
+export function completedHost(own: string, prefix: string | null | undefined, suffix: string | null | undefined): string {
+  return `${prefix ?? ""}${own.trim()}${suffix ?? ""}`;
 }
 
 export const authSummary = (a: AuthDefaults | null | undefined): string =>

@@ -38,7 +38,7 @@
     exports: {}, // caminho -> conteúdo do arquivo exportado (o "disco" dos cenários de exportar/importar)
     log: [],
     // SFTP: sessões abertas, sistema de arquivos falso por conexão, arquivos "locais", transferências e histórico de operações
-    logFiles: [], logOps: [], sftps: new Map(), fsByConn: new Map(), sftpLog: [], localFiles: new Map(), localSizes: {}, transfers: new Map(), transferDelay: 30,
+    logFiles: [], logOps: [], opened: [], sftps: new Map(), fsByConn: new Map(), sftpLog: [], localFiles: new Map(), localSizes: {}, transfers: new Map(), transferDelay: 30,
   };
   const sftpFs = (connId) => {
     if (!mem.fsByConn.has(connId)) {
@@ -121,10 +121,15 @@
       jump_host: jump,
       auto_reconnect: pick(inh.auto_reconnect, (d) => d.auto_reconnect, !!c.auto_reconnect),
       startup_script: pick(inh.startup_script, (d) => d.startup_script, c.startup_script || ""),
+      host: (() => {
+        if (!inh.host) return { value: c.host, source: { kind: "own" } };
+        const pf = nearest(path, (d) => d.host_prefix), sf = nearest(path, (d) => d.host_suffix);
+        return { value: (pf ? pf.value : "") + String(c.host).trim() + (sf ? sf.value : ""), source: (pf || sf) ? (pf || sf).source : { kind: "own" } };
+      })(),
     };
   };
   const folderView = (parent) => {
-    if (parent === null || parent === undefined) return { user: null, port: null, auth: null, jump_host: null, auto_reconnect: null, startup_script: null };
+    if (parent === null || parent === undefined) return { user: null, port: null, auth: null, jump_host: null, auto_reconnect: null, startup_script: null, host_prefix: null, host_suffix: null };
     let path = null;
     const dfs = (nodes, stack) => { for (const n of nodes) if (n.kind === "folder") { const s = [...stack, n]; if (n.id === parent) { path = s; return true; } if (dfs(n.children, s)) return true; } return false; };
     dfs(disk.roots, []);
@@ -133,6 +138,7 @@
       user: nearest(path, (d) => d.user), port: nearest(path, (d) => d.port), auth: nearest(path, (d) => d.auth),
       jump_host: nearest(path, (d) => d.jump_host), auto_reconnect: nearest(path, (d) => d.auto_reconnect),
       startup_script: nearest(path, (d) => d.startup_script),
+      host_prefix: nearest(path, (d) => d.host_prefix), host_suffix: nearest(path, (d) => d.host_suffix),
     };
   };
 
@@ -274,7 +280,8 @@
     if (!found) throw typed("message", { message: "conexão não encontrada" });
     const eff = resolve(found.conn, found.path);
     const b = mem.behavior[a.id] || {};
-    const hostKey = `${found.conn.host}:${eff.port.value}`;
+    const hostKey = `${eff.host.value}:${eff.port.value}`;
+    mem.opened.push({ id: a.id, host: eff.host.value });
     await sleep(60);
     if (mem.blackout || b.refuse) throw typed("message", { message: "Connection refused (os error 111)" });
     if (b.unknownHost && !disk.trusted.includes(hostKey)) throw typed("host_key_unknown", { host: found.conn.host, port: eff.port.value, fingerprint: "SHA256:Lq8mVx3Dk2uJ0nR7sYw1bT9cZfA4eHgP6oXi5vKjNuE" });
@@ -638,6 +645,7 @@
     log: () => clone(mem.log),
     sftpLog: () => clone(mem.sftpLog),
     logFiles: () => clone(mem.logFiles),
+    opened: () => clone(mem.opened),
     logOps: () => clone(mem.logOps),
     seedLogs(list) { mem.logFiles.push(...list); },
     sftpFs: (connId) => [...sftpFs(connId).keys()],

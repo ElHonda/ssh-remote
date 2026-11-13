@@ -548,3 +548,13 @@ button.primary.warn-solid { background: var(--warn); color: var(--on-warn); }
 .modal textarea:disabled { opacity: .6; }
 .script-badge { position: absolute; left: 12px; bottom: 56px; z-index: 6; display: inline-flex; align-items: center; gap: 10px; max-width: min(560px, calc(100% - 24px)); padding: 6px 12px; background: var(--elevated); border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 8px; color: var(--fg); font-size: 12.5px; box-shadow: 0 8px 24px var(--shadow); }
 .script-badge button { border: 1px solid var(--line); border-radius: 5px; background: transparent; color: var(--accent); padding: 2px 8px; font-size: 12px; }
+
+/* ---- edição da conexão em abas ---- */
+.modal.conn { width: min(780px, 94vw); height: min(640px, 92vh); grid-template-rows: auto minmax(0, 1fr); overflow: hidden; }
+.modal.conn .prefs-panel { gap: 14px; }
+.host-group { display: flex; align-items: stretch; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); overflow: hidden; }
+.host-group:focus-within { border-color: var(--accent); }
+.host-group input:not([type=checkbox]) { border: 0 !important; border-radius: 0 !important; flex: 1; min-width: 60px; }
+.host-group .affix { display: inline-flex; align-items: center; padding: 0 10px; background: var(--elevated); color: var(--muted); font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12.5px; white-space: nowrap; }
+.host-group .affix:first-child { border-right: 1px solid var(--line); }
+.host-group .affix:last-child { border-left: 1px solid var(--line); }

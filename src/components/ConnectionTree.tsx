@@ -50,7 +50,7 @@ function makeRow(actions: RowActions, effective: Record<string, Effective>, colo
         <span className={"kind " + n.kind}>
           <Icon name={n.kind === "folder" ? (node.isOpen ? "folderOpen" : "folder") : "terminal"} size={15} />
         </span>
-        <span className="name" title={n.kind === "connection" ? `${effective[n.id]?.user.value ?? n.user}@${n.host}:${effective[n.id]?.port.value ?? n.port}` : n.name}>{n.name}</span>
+        <span className="name" title={n.kind === "connection" ? `${effective[n.id]?.user.value ?? n.user}@${effective[n.id]?.host?.value ?? n.host}:${effective[n.id]?.port.value ?? n.port}` : n.name}>{n.name}</span>
         {n.kind === "connection" && n.protocol === "ssh1" && <span className="badge" title="SSH-1 não é suportado">v1</span>}
         <span className="row-actions">
           <button title={n.kind === "folder" ? "Abrir todas" : "Conectar"} onClick={stop(actions.onOpen)}><Icon name="play" size={13} /></button>
