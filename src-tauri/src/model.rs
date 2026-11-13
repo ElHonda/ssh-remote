@@ -63,6 +63,9 @@ pub struct FolderDefaults {
     pub jump_host: Option<String>,
     #[serde(default)]
     pub auto_reconnect: Option<bool>,
+    /// Script de inicialização do terminal (várias linhas) que as conexões da pasta herdam.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub startup_script: Option<String>,
 }
 
 impl FolderDefaults {
@@ -85,6 +88,8 @@ pub struct Inherit {
     pub jump_host: bool,
     #[serde(default)]
     pub auto_reconnect: bool,
+    #[serde(default)]
+    pub startup_script: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -135,6 +140,9 @@ pub struct Connection {
     /// Limpar sozinho os logs antigos desta conexão (mais de 30 dias e acima de 500 MB no total).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub log_cleanup: bool,
+    /// Script de inicialização: linhas digitadas na sessão sempre que o terminal inicia (inclusive ao reconectar).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub startup_script: Option<String>,
 }
 
 #[derive(Debug, Default, Serialize)]

@@ -31,6 +31,8 @@ pub struct Effective {
     pub auth: Resolved<AuthDefaults>,
     pub jump_host: Resolved<Option<String>>,
     pub auto_reconnect: Resolved<bool>,
+    /// Texto do script de inicialização (vazio = nenhum).
+    pub startup_script: Resolved<String>,
 }
 
 /// O que uma conexão nova colocada numa pasta herdaria (nada = nenhuma pasta define o campo).
@@ -41,6 +43,7 @@ pub struct FolderView {
     pub auth: Option<Resolved<AuthDefaults>>,
     pub jump_host: Option<Resolved<String>>,
     pub auto_reconnect: Option<Resolved<bool>>,
+    pub startup_script: Option<Resolved<String>>,
 }
 
 /// Autenticação definida na própria conexão.
@@ -111,6 +114,12 @@ pub fn resolve(c: &Connection, ancestors: &[&Folder]) -> Effective {
     let (port_v, port_s) = port.unwrap_or((c.port, Source::Own));
     let (auth_v, auth_s) = auth.unwrap_or_else(|| (own_auth(c), Source::Own));
     let (auto_v, auto_s) = auto.unwrap_or((c.auto_reconnect, Source::Own));
+    let script = pick_or_own(
+        c.inherit.startup_script,
+        nearest(ancestors, |d| d.startup_script.clone()),
+    );
+    let (script_v, script_s) =
+        script.unwrap_or_else(|| (c.startup_script.clone().unwrap_or_default(), Source::Own));
 
     Effective {
         user: Resolved {
@@ -132,6 +141,10 @@ pub fn resolve(c: &Connection, ancestors: &[&Folder]) -> Effective {
         auto_reconnect: Resolved {
             value: auto_v,
             source: auto_s,
+        },
+        startup_script: Resolved {
+            value: script_v,
+            source: script_s,
         },
     }
 }
@@ -217,6 +230,7 @@ pub fn folder_view(roots: &[Node], parent: Option<&str>) -> Option<FolderView> {
         auth: wrap(nearest(&path, |d| d.auth.clone())),
         jump_host: wrap(nearest(&path, |d| d.jump_host.clone())),
         auto_reconnect: wrap(nearest(&path, |d| d.auto_reconnect)),
+        startup_script: wrap(nearest(&path, |d| d.startup_script.clone())),
     })
 }
 
@@ -319,6 +333,7 @@ pub(crate) mod testkit {
             session_log: None,
             log_format: None,
             log_cleanup: false,
+            startup_script: None,
         }
     }
 
@@ -339,6 +354,7 @@ pub(crate) mod testkit {
             auth: true,
             jump_host: true,
             auto_reconnect: true,
+            startup_script: true,
         }
     }
 
@@ -388,6 +404,7 @@ pub(crate) mod testkit {
             }),
             jump_host: r.chance(30).then(|| format!("j{}", r.below(8))),
             auto_reconnect: r.chance(40).then(|| r.chance(50)),
+            startup_script: r.chance(40).then(|| format!("echo f{n}")),
         }
     }
 
@@ -397,6 +414,7 @@ pub(crate) mod testkit {
         c.user = format!("own{n}");
         c.port = 2000 + (*n as u16);
         c.auto_reconnect = r.chance(50);
+        c.startup_script = r.chance(50).then(|| format!("echo own{n}"));
         c.jump_host = r.chance(30).then(|| format!("j{}", r.below(8)));
         match r.below(3) {
             0 => c.secret_ref = Some(format!("cs{n}")),
@@ -409,6 +427,7 @@ pub(crate) mod testkit {
             auth: r.chance(50),
             jump_host: r.chance(50),
             auto_reconnect: r.chance(50),
+            startup_script: r.chance(50),
         };
         c
     }
@@ -475,6 +494,7 @@ mod tests {
             auth: Some(password_auth("fs")),
             jump_host: Some("pj".into()),
             auto_reconnect: Some(false),
+            startup_script: None,
         };
         let tree = vec![folder("f", d, vec![Node::Connection(c)])];
         let e = eff(&tree, "c");
@@ -673,6 +693,34 @@ mod tests {
     }
 
     #[test]
+    fn startup_script_is_inherited_from_the_nearest_folder_or_stays_own() {
+        let mut c = conn("c");
+        c.startup_script = Some("echo proprio".into());
+        let d = FolderDefaults {
+            startup_script: Some("cd /srv\nls".into()),
+            ..Default::default()
+        };
+        // sem herdar: vale o da conexão
+        let tree = vec![folder("f", d.clone(), vec![Node::Connection(c.clone())])];
+        let e = eff(&tree, "c");
+        assert_eq!(e.startup_script.value, "echo proprio");
+        assert_eq!(e.startup_script.source, Source::Own);
+        // herdando: vale o da pasta, e a pasta é a origem
+        c.inherit.startup_script = true;
+        let tree = vec![folder("f", d, vec![Node::Connection(c.clone())])];
+        let e = eff(&tree, "c");
+        assert_eq!(e.startup_script.value, "cd /srv\nls");
+        assert!(matches!(e.startup_script.source, Source::Folder { .. }));
+        // herdando de uma pasta que não define nada: volta para o da conexão
+        let tree = vec![folder(
+            "f",
+            FolderDefaults::default(),
+            vec![Node::Connection(c)],
+        )];
+        assert_eq!(eff(&tree, "c").startup_script.value, "echo proprio");
+    }
+
+    #[test]
     fn auto_reconnect_false_in_folder_overrides_own_true() {
         let mut c = conn("c");
         c.auto_reconnect = true;
@@ -846,12 +894,26 @@ mod tests {
                 source: Source::Own,
             },
         };
+        let startup_script = match (
+            c.inherit.startup_script,
+            climb(&|d| d.startup_script.is_some()),
+        ) {
+            (true, Some(f)) => Resolved {
+                value: f.defaults.startup_script.clone().unwrap(),
+                source: src(f),
+            },
+            _ => Resolved {
+                value: c.startup_script.clone().unwrap_or_default(),
+                source: Source::Own,
+            },
+        };
         Effective {
             user,
             port,
             auth,
             jump_host,
             auto_reconnect,
+            startup_script,
         }
     }
 
@@ -1182,7 +1244,8 @@ mod tests {
                 port: false,
                 auth: false,
                 jump_host: false,
-                auto_reconnect: false
+                auto_reconnect: false,
+                startup_script: false
             }
         );
     }

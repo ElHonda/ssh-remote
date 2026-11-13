@@ -58,6 +58,35 @@ pub fn strip_secrets(nodes: &mut [Node]) {
     }
 }
 
+/// Remove os scripts de inicialização, em toda a árvore, e devolve quantos havia. Um arquivo de terceiros
+/// nunca pode trazer comandos que o app digitaria em um servidor: quem importa reescreve o script.
+pub fn strip_scripts(nodes: &mut [Node]) -> usize {
+    let mut n = 0;
+    for node in nodes {
+        match node {
+            Node::Connection(c) => {
+                if c.startup_script
+                    .take()
+                    .is_some_and(|s| !s.trim().is_empty())
+                {
+                    n += 1;
+                }
+            }
+            Node::Folder(f) => {
+                if f.defaults
+                    .startup_script
+                    .take()
+                    .is_some_and(|s| !s.trim().is_empty())
+                {
+                    n += 1;
+                }
+                n += strip_scripts(&mut f.children);
+            }
+        }
+    }
+    n
+}
+
 fn find<'a>(nodes: &'a [Node], id: &str) -> Option<&'a Node> {
     for n in nodes {
         if node_id(n) == id {
@@ -111,6 +140,11 @@ fn depth(nodes: &[Node]) -> usize {
 /// Lê e valida um arquivo exportado. Recusa outro formato, versão mais nova e árvores profundas
 /// demais; descarta as referências de senha.
 pub fn parse(text: &str) -> Result<Vec<Node>, String> {
+    parse_counting(text).map(|(roots, _)| roots)
+}
+
+/// Como `parse`, e diz quantos scripts de inicialização foram descartados.
+pub fn parse_counting(text: &str) -> Result<(Vec<Node>, usize), String> {
     let file: File = serde_json::from_str(text).map_err(|e| {
         // O serde_json recusa aninhamento fundo antes do nosso limite: mesma mensagem.
         if e.to_string().contains("recursion limit") {
@@ -133,11 +167,17 @@ pub fn parse(text: &str) -> Result<Vec<Node>, String> {
     }
     let mut roots = file.roots;
     strip_secrets(&mut roots);
-    Ok(roots)
+    let scripts = strip_scripts(&mut roots);
+    Ok((roots, scripts))
 }
 
 /// Lê o arquivo do disco, com limite de tamanho.
 pub fn load(path: &std::path::Path) -> Result<Vec<Node>, String> {
+    load_counting(path).map(|(roots, _)| roots)
+}
+
+/// Como `load`, e diz quantos scripts de inicialização foram descartados.
+pub fn load_counting(path: &std::path::Path) -> Result<(Vec<Node>, usize), String> {
     let meta = std::fs::metadata(path)
         .map_err(|e| format!("não foi possível ler {}: {e}", path.display()))?;
     if meta.len() > MAX_FILE_BYTES {
@@ -145,7 +185,7 @@ pub fn load(path: &std::path::Path) -> Result<Vec<Node>, String> {
     }
     let text = std::fs::read_to_string(path)
         .map_err(|e| format!("não foi possível ler {}: {e}", path.display()))?;
-    parse(&text)
+    parse_counting(&text)
 }
 
 #[cfg(test)]
@@ -178,6 +218,7 @@ mod tests {
             session_log: Some(false),
             log_format: Some("raw".into()),
             log_cleanup: true,
+            startup_script: None,
         })
     }
 
@@ -304,6 +345,39 @@ mod tests {
         let mut refs = vec![];
         all_secret_refs(&parse(evil).unwrap(), &mut refs);
         assert!(refs.is_empty());
+    }
+
+    #[test]
+    fn startup_scripts_are_exported_but_never_imported() {
+        let mut c = conn("a", None);
+        if let Node::Connection(c) = &mut c {
+            c.startup_script = Some("cd /var/log\nls".into());
+        }
+        let mut f = Folder {
+            id: "f".into(),
+            name: "pasta".into(),
+            children: vec![conn("b", None)],
+            defaults: FolderDefaults {
+                startup_script: Some("export X=1".into()),
+                ..Default::default()
+            },
+            color: None,
+        };
+        if let Node::Connection(b) = &mut f.children[0] {
+            b.startup_script = Some("   ".into()); // só espaços: não conta como script
+        }
+        let (json, _) = export(&[c, Node::Folder(f)], None).unwrap();
+        assert!(
+            json.contains("cd /var/log"),
+            "a exportação mantém o script (backup do próprio usuário)"
+        );
+        let (roots, dropped) = parse_counting(&json).unwrap();
+        assert_eq!(
+            dropped, 2,
+            "script da conexão e da pasta; o de espaços não conta"
+        );
+        let again = serde_json::to_string(&roots).unwrap();
+        assert!(!again.contains("startup_script\":\""), "{again}");
     }
 
     #[test]

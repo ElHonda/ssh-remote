@@ -305,6 +305,7 @@ pub fn parse(text: &str, env: &Env) -> SshConfigImport {
             session_log: None,
             log_format: None,
             log_cleanup: false,
+            startup_script: None,
         });
     }
 

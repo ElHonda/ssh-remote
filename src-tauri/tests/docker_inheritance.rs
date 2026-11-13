@@ -69,6 +69,7 @@ fn wrong_conn(id: &str, host: &str, port: u16) -> Connection {
         session_log: None,
         log_format: None,
         log_cleanup: false,
+        startup_script: None,
     }
 }
 
