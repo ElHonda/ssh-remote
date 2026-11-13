@@ -32,22 +32,21 @@ const chapter: Chapter = {
     await expect(prefs).toBeVisible();
     await m.step(page, {
       title: "A janela de Preferências",
-      text: `Clique em **Preferências** (a engrenagem) para ajustar o aplicativo. Não há botão de salvar: cada mudança vale **imediatamente** e é gravada sozinha.`,
+      text: `Clique em **Preferências** (a engrenagem) para ajustar o aplicativo. As opções ficam em **abas** na lateral: **Aparência**, **Terminal**, **Assistente de comandos**, **Logs das sessões** e **Segurança**. Não há botão de salvar: cada mudança vale **imediatamente** e é gravada sozinha.`,
       shot: "preferencias",
       crop: prefs,
       callouts: [
         { target: prefs.getByRole("radiogroup", { name: "Tema" }), at: "tl", label: "**Tema**: Escuro, Claro ou **Sistema** (acompanha o tema do computador, inclusive quando ele muda)." },
         { target: prefs.getByLabel("Esquema de cores"), at: "tl", label: "**Esquema de cores** do terminal." },
         { target: prefs.getByLabel("Tamanho da fonte"), at: "tl", label: "**Tamanho da fonte** do terminal (de 8 a 32)." },
-        { target: prefs.getByLabel("Perguntar antes de fechar uma sessão ativa"), at: "tl", label: "Aviso ao fechar uma sessão conectada." },
-        { target: prefs.getByText("Para não digitar a senha mestra toda vez"), at: "tl", label: "**Segurança**: como lembrar (ou esquecer) a senha mestra neste computador." },
+        { target: prefs.getByRole("tablist"), at: "tr", label: "As **abas** das Preferências: Terminal (mouse e aviso ao fechar), Assistente, Logs e **Segurança** (senha mestra)." },
       ],
-      notes: [{ kind: "dica", text: "Escolheu **Não perguntar novamente** ao fechar uma aba e mudou de ideia? É aqui que o aviso volta." }],
+      notes: [{ kind: "dica", text: "Escolheu **Não perguntar novamente** ao fechar uma aba e mudou de ideia? O aviso volta na aba **Terminal** (opção *Perguntar antes de fechar uma sessão ativa*)." }],
     });
 
     await prefs.getByLabel("Esquema de cores").selectOption("dracula");
     await prefs.getByLabel("Tamanho da fonte").fill("15");
-    await expect.poll(() => page.locator(".terminal").first().evaluate((e) => getComputedStyle(e).backgroundColor)).toBe("rgb(40, 42, 54)");
+    await expect.poll(() => page.locator(".term-host").first().evaluate((e) => getComputedStyle(e).backgroundColor)).toBe("rgb(40, 42, 54)");
     await m.step(page, {
       title: "Esquemas de cores do terminal",
       text: `Há **dez esquemas** prontos: SSH Remote (escuro e claro), Dracula, Nord, Gruvbox, One Dark, Monokai, Solarized (escuro e claro) e GitHub (claro). A **amostra** mostra como ficam o texto, as cores do \`ls\` e a seleção. O padrão, **Automático**, usa o esquema do tema atual; se você escolher um esquema, ele vale em qualquer tema.`,
@@ -64,7 +63,7 @@ const chapter: Chapter = {
       text: `Ao fechar as Preferências, o terminal que já estava aberto aparece com o esquema e a fonte novos, **sem reconectar**. Sessões abertas depois também usam a sua escolha.`,
       shot: "aplicado",
       callouts: [
-        { target: page.locator(".terminal").first(), at: "tr", label: "O terminal **já está** com o esquema e a fonte novos." },
+        { target: page.locator(".term-host").first(), at: "tr", label: "O terminal **já está** com o esquema e a fonte novos." },
         { target: treeRow(page, "web-01"), at: "tr", label: "As conexões e suas cores continuam como estavam." },
       ],
       notes: [{ kind: "dica", text: "Quer que a interface acompanhe o computador? Em **Tema**, escolha **Sistema**: ao mudar do claro para o escuro no sistema, o aplicativo muda junto." }],
@@ -73,6 +72,7 @@ const chapter: Chapter = {
     // Mouse no terminal.
     await page.getByRole("button", { name: "Preferências" }).click();
     const prefs2 = page.getByRole("dialog", { name: "Preferências" });
+    await prefs2.getByRole("tab", { name: "Terminal" }).click();
     await prefs2.getByRole("radio", { name: /PuTTY/ }).check();
     await m.step(page, {
       title: "Mouse no terminal: menu, mRemoteNG ou Windows Terminal",

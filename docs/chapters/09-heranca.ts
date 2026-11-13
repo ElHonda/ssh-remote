@@ -29,16 +29,17 @@ const chapter: Chapter = {
 
     await rowAction(page, "web-01", "Editar");
     await expect(dlg.getByRole("heading", { name: "Editar conexão" })).toBeVisible();
-    await expect(dlg.locator(".hint-inh").first()).toBeVisible();
+    await expect(dlg.locator(".fld", { hasText: "Usuário" }).locator("input:not([type=checkbox])")).toHaveValue("deploy"); // o valor da pasta, desabilitado
+    await expect(dlg.locator(".fld", { hasText: "Usuário" }).locator("input:not([type=checkbox])")).toBeDisabled();
     await m.step(page, {
       title: "Herdando na conexão",
-      text: `Na conexão, cada campo tem **Herdar da pasta**. Quando marcado, o campo próprio fica desabilitado e o aplicativo mostra **de qual pasta** vem o valor. Aqui, **web-01** não tem usuário nem senha próprios: usa os da pasta *Produção*.`,
+      text: `Na conexão, cada campo tem **Herdar da pasta**. Quando marcado, o mesmo campo fica **desabilitado** e mostra o **valor da pasta** (a senha nunca é exibida); passe o mouse sobre o campo para ver **de qual pasta** vem. Aqui, **web-01** não tem usuário nem senha próprios: usa os da pasta *Produção*.`,
       shot: "heranca-na-conexao",
       crop: dlg,
       callouts: [
         { target: dlg.locator(".fld", { hasText: "Usuário" }).locator(".inh"), label: "**Herdar da pasta** marcado para o usuário." },
-        { target: dlg.locator(".hint-inh", { hasText: "Usuário" }), label: "A origem do valor: *Herdado de «Produção»: deploy*." },
-        { target: dlg.locator(".hint-inh", { hasText: "Senha" }), label: "A autenticação também vem da pasta." },
+        { target: dlg.locator(".fld", { hasText: "Usuário" }).locator("input:not([type=checkbox])"), at: "bl", label: "O valor da pasta (**deploy**), desabilitado." },
+        { target: dlg.getByLabel("Senha herdada da pasta"), at: "bl", label: "A senha também vem da pasta (não é mostrada)." },
       ],
       notes: [{ kind: "dica", text: "Cada campo herda **separadamente**: dá para herdar a senha da pasta e ter uma porta própria, por exemplo." }],
     });

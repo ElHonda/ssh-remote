@@ -16,7 +16,7 @@
     },
     {
       "title": "Herdando na conexão",
-      "text": "Na conexão, cada campo tem **Herdar da pasta**. Quando marcado, o campo próprio fica desabilitado e o aplicativo mostra **de qual pasta** vem o valor. Aqui, **web-01** não tem usuário nem senha próprios: usa os da pasta *Produção*.",
+      "text": "Na conexão, cada campo tem **Herdar da pasta**. Quando marcado, o mesmo campo fica **desabilitado** e mostra o **valor da pasta** (a senha nunca é exibida); passe o mouse sobre o campo para ver **de qual pasta** vem. Aqui, **web-01** não tem usuário nem senha próprios: usa os da pasta *Produção*.",
       "notes": [
         {
           "kind": "dica",
@@ -25,8 +25,8 @@
       ],
       "legend": [
         "**Herdar da pasta** marcado para o usuário.",
-        "A origem do valor: *Herdado de «Produção»: deploy*.",
-        "A autenticação também vem da pasta."
+        "O valor da pasta (**deploy**), desabilitado.",
+        "A senha também vem da pasta (não é mostrada)."
       ],
       "image": "img/09-heranca-na-conexao.png"
     },
