@@ -33,6 +33,8 @@ pub struct Effective {
     pub auto_reconnect: Resolved<bool>,
     /// Texto do script de inicialização (vazio = nenhum).
     pub startup_script: Resolved<String>,
+    /// Host completo (prefixo da pasta + host da conexão + sufixo da pasta) usado para conectar.
+    pub host: Resolved<String>,
 }
 
 /// O que uma conexão nova colocada numa pasta herdaria (nada = nenhuma pasta define o campo).
@@ -44,6 +46,8 @@ pub struct FolderView {
     pub jump_host: Option<Resolved<String>>,
     pub auto_reconnect: Option<Resolved<bool>>,
     pub startup_script: Option<Resolved<String>>,
+    pub host_prefix: Option<Resolved<String>>,
+    pub host_suffix: Option<Resolved<String>>,
 }
 
 /// Autenticação definida na própria conexão.
@@ -120,6 +124,7 @@ pub fn resolve(c: &Connection, ancestors: &[&Folder]) -> Effective {
     );
     let (script_v, script_s) =
         script.unwrap_or_else(|| (c.startup_script.clone().unwrap_or_default(), Source::Own));
+    let (host_v, host_s) = complete_host(c, ancestors);
 
     Effective {
         user: Resolved {
@@ -146,7 +151,33 @@ pub fn resolve(c: &Connection, ancestors: &[&Folder]) -> Effective {
             value: script_v,
             source: script_s,
         },
+        host: Resolved {
+            value: host_v,
+            source: host_s,
+        },
     }
+}
+
+/// Host usado para conectar: com «completar pela pasta» ligado, prefixo e sufixo vêm da pasta mais
+/// próxima que define cada um; sem nenhum, vale o host da própria conexão.
+fn complete_host(c: &Connection, ancestors: &[&Folder]) -> (String, Source) {
+    if !c.inherit.host {
+        return (c.host.clone(), Source::Own);
+    }
+    let prefix = nearest(ancestors, |d| d.host_prefix.clone());
+    let suffix = nearest(ancestors, |d| d.host_suffix.clone());
+    let source = prefix
+        .as_ref()
+        .map(|(_, f)| from_folder(f))
+        .or_else(|| suffix.as_ref().map(|(_, f)| from_folder(f)))
+        .unwrap_or(Source::Own);
+    let host = format!(
+        "{}{}{}",
+        prefix.map(|(p, _)| p).unwrap_or_default(),
+        c.host.trim(),
+        suffix.map(|(s, _)| s).unwrap_or_default()
+    );
+    (host, source)
 }
 
 /// Conexão e o caminho de pastas até ela.
@@ -231,6 +262,8 @@ pub fn folder_view(roots: &[Node], parent: Option<&str>) -> Option<FolderView> {
         jump_host: wrap(nearest(&path, |d| d.jump_host.clone())),
         auto_reconnect: wrap(nearest(&path, |d| d.auto_reconnect)),
         startup_script: wrap(nearest(&path, |d| d.startup_script.clone())),
+        host_prefix: wrap(nearest(&path, |d| d.host_prefix.clone())),
+        host_suffix: wrap(nearest(&path, |d| d.host_suffix.clone())),
     })
 }
 
@@ -355,6 +388,7 @@ pub(crate) mod testkit {
             jump_host: true,
             auto_reconnect: true,
             startup_script: true,
+            host: true,
         }
     }
 
@@ -405,6 +439,8 @@ pub(crate) mod testkit {
             jump_host: r.chance(30).then(|| format!("j{}", r.below(8))),
             auto_reconnect: r.chance(40).then(|| r.chance(50)),
             startup_script: r.chance(40).then(|| format!("echo f{n}")),
+            host_prefix: r.chance(35).then(|| format!("p{n}.")),
+            host_suffix: r.chance(35).then(|| format!(".s{n}")),
         }
     }
 
@@ -428,6 +464,7 @@ pub(crate) mod testkit {
             jump_host: r.chance(50),
             auto_reconnect: r.chance(50),
             startup_script: r.chance(50),
+            host: r.chance(50),
         };
         c
     }
@@ -495,6 +532,8 @@ mod tests {
             jump_host: Some("pj".into()),
             auto_reconnect: Some(false),
             startup_script: None,
+            host_prefix: None,
+            host_suffix: None,
         };
         let tree = vec![folder("f", d, vec![Node::Connection(c)])];
         let e = eff(&tree, "c");
@@ -690,6 +729,50 @@ mod tests {
         c.jump_host = Some("c".into());
         let tree = vec![Node::Connection(c)];
         assert_eq!(eff(&tree, "c").jump_host.value, Some("c".into()));
+    }
+
+    #[test]
+    fn host_is_completed_with_the_prefix_and_suffix_of_the_nearest_folders() {
+        let mut c = conn("c");
+        c.host = "21".into();
+        c.inherit.host = true;
+        let outer = FolderDefaults {
+            host_prefix: Some("10.51.".into()),
+            host_suffix: Some(".corp".into()),
+            ..Default::default()
+        };
+        let inner = FolderDefaults {
+            host_prefix: Some("10.51.10.".into()), // vence o de fora
+            ..Default::default()
+        };
+        let tree = vec![folder(
+            "o",
+            outer,
+            vec![folder("i", inner, vec![Node::Connection(c.clone())])],
+        )];
+        let e = eff(&tree, "c");
+        assert_eq!(e.host.value, "10.51.10.21.corp"); // prefixo de dentro, sufixo de fora
+        assert!(matches!(&e.host.source, Source::Folder { id, .. } if id == "i"));
+        // sem "completar": vale o host da conexão como está
+        c.inherit.host = false;
+        let tree = vec![folder(
+            "o",
+            FolderDefaults {
+                host_prefix: Some("x.".into()),
+                ..Default::default()
+            },
+            vec![Node::Connection(c.clone())],
+        )];
+        assert_eq!(eff(&tree, "c").host.value, "21");
+        assert_eq!(eff(&tree, "c").host.source, Source::Own);
+        // ligado, mas nenhuma pasta define: o host da conexão
+        c.inherit.host = true;
+        let tree = vec![folder(
+            "o",
+            FolderDefaults::default(),
+            vec![Node::Connection(c)],
+        )];
+        assert_eq!(eff(&tree, "c").host.value, "21");
     }
 
     #[test]
@@ -907,6 +990,31 @@ mod tests {
                 source: Source::Own,
             },
         };
+        // Oráculo: prefixo e sufixo vêm, cada um, da pasta mais próxima que o define.
+        let host = if c.inherit.host {
+            let pf = climb(&|d| d.host_prefix.is_some());
+            let sf = climb(&|d| d.host_suffix.is_some());
+            let source = match (pf, sf) {
+                (Some(f), _) | (None, Some(f)) => src(f),
+                _ => Source::Own,
+            };
+            Resolved {
+                value: format!(
+                    "{}{}{}",
+                    pf.map(|f| f.defaults.host_prefix.clone().unwrap())
+                        .unwrap_or_default(),
+                    c.host.trim(),
+                    sf.map(|f| f.defaults.host_suffix.clone().unwrap())
+                        .unwrap_or_default()
+                ),
+                source,
+            }
+        } else {
+            Resolved {
+                value: c.host.clone(),
+                source: Source::Own,
+            }
+        };
         Effective {
             user,
             port,
@@ -914,6 +1022,7 @@ mod tests {
             jump_host,
             auto_reconnect,
             startup_script,
+            host,
         }
     }
 
@@ -1245,7 +1354,8 @@ mod tests {
                 auth: false,
                 jump_host: false,
                 auto_reconnect: false,
-                startup_script: false
+                startup_script: false,
+                host: false
             }
         );
     }
