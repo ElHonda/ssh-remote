@@ -27,6 +27,7 @@ const chapter: Chapter = {
 
     await page.keyboard.type("ho", { delay: 10 });
     await page.getByRole("button", { name: "Preferências" }).click();
+    await page.getByRole("tab", { name: "Assistente de comandos" }).click();
     await page.getByRole("dialog", { name: "Preferências" }).getByLabel(/Prévia/).check();
     await page.keyboard.press("Escape");
     await page.locator(".xterm").last().click();
@@ -45,6 +46,7 @@ const chapter: Chapter = {
 
     await page.getByRole("button", { name: "Preferências" }).click();
     const prefs = page.getByRole("dialog", { name: "Preferências" });
+    await prefs.getByRole("tab", { name: "Assistente de comandos" }).click();
     await expect(prefs).toBeVisible();
     await prefs.getByRole("radiogroup", { name: "Assistente de comandos" }).scrollIntoViewIfNeeded();
     await m.step(page, {

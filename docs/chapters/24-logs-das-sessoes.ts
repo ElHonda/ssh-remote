@@ -24,6 +24,7 @@ const chapter: Chapter = {
 
     await page.getByRole("button", { name: "Preferências" }).click();
     const prefs = page.getByRole("dialog", { name: "Preferências" });
+    await prefs.getByRole("tab", { name: "Logs das sessões" }).click();
     const section = prefs.locator("section", { hasText: "Logs das sessões" });
     await section.scrollIntoViewIfNeeded();
     await m.step(page, {

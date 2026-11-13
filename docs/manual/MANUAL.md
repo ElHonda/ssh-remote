@@ -602,15 +602,15 @@ Edite a pasta e use a seção **Padrões da pasta**. Marque o que a pasta deve d
 
 ### 9.2 Herdando na conexão
 
-Na conexão, cada campo tem **Herdar da pasta**. Quando marcado, o campo próprio fica desabilitado e o aplicativo mostra **de qual pasta** vem o valor. Aqui, **web-01** não tem usuário nem senha próprios: usa os da pasta *Produção*.
+Na conexão, cada campo tem **Herdar da pasta**. Quando marcado, o mesmo campo fica **desabilitado** e mostra o **valor da pasta** (a senha nunca é exibida); passe o mouse sobre o campo para ver **de qual pasta** vem. Aqui, **web-01** não tem usuário nem senha próprios: usa os da pasta *Produção*.
 
 ![Herdando na conexão](img/09-heranca-na-conexao.png)
 
 **Na imagem:**
 
 1. **Herdar da pasta** marcado para o usuário.
-2. A origem do valor: *Herdado de «Produção»: deploy*.
-3. A autenticação também vem da pasta.
+2. O valor da pasta (**deploy**), desabilitado.
+3. A senha também vem da pasta (não é mostrada).
 
 > **Dica:** Cada campo herda **separadamente**: dá para herdar a senha da pasta e ter uma porta própria, por exemplo.
 
@@ -982,7 +982,7 @@ O botão **Alternar tema** (o sol ou a lua, na barra de ferramentas) troca entre
 
 ### 15.2 A janela de Preferências
 
-Clique em **Preferências** (a engrenagem) para ajustar o aplicativo. Não há botão de salvar: cada mudança vale **imediatamente** e é gravada sozinha.
+Clique em **Preferências** (a engrenagem) para ajustar o aplicativo. As opções ficam em **abas** na lateral: **Aparência**, **Terminal**, **Assistente de comandos**, **Logs das sessões** e **Segurança**. Não há botão de salvar: cada mudança vale **imediatamente** e é gravada sozinha.
 
 ![A janela de Preferências](img/15-preferencias.png)
 
@@ -991,10 +991,9 @@ Clique em **Preferências** (a engrenagem) para ajustar o aplicativo. Não há b
 1. **Tema**: Escuro, Claro ou **Sistema** (acompanha o tema do computador, inclusive quando ele muda).
 2. **Esquema de cores** do terminal.
 3. **Tamanho da fonte** do terminal (de 8 a 32).
-4. Aviso ao fechar uma sessão conectada.
-5. **Segurança**: como lembrar (ou esquecer) a senha mestra neste computador.
+4. As **abas** das Preferências: Terminal (mouse e aviso ao fechar), Assistente, Logs e **Segurança** (senha mestra).
 
-> **Dica:** Escolheu **Não perguntar novamente** ao fechar uma aba e mudou de ideia? É aqui que o aviso volta.
+> **Dica:** Escolheu **Não perguntar novamente** ao fechar uma aba e mudou de ideia? O aviso volta na aba **Terminal** (opção *Perguntar antes de fechar uma sessão ativa*).
 
 ### 15.3 Esquemas de cores do terminal
 
