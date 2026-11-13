@@ -10,6 +10,9 @@ export interface VaultStatus {
   remembered: boolean;
 }
 
+export interface CopyProgress { done: number; total: number; files_done: number; files_total: number; current: string }
+export interface CopySummary { files: number; bytes: number; skipped: number }
+
 export type AskPromptFn = (request: PromptRequest) => Promise<string[] | null>;
 
 /** Canal das perguntas do servidor: cada mensagem vira uma pergunta ao usuário e a resposta volta por `session_answer`. */
@@ -94,6 +97,22 @@ export const api = {
   },
   sftpCancel: (transferId: string) => invoke<void>("sftp_cancel", { transferId }),
   sftpClose: (sftpId: string) => invoke<void>("sftp_close", { sftpId }),
+  /** Dois painéis: `ep` é "local" (este computador) ou o id de uma sessão SFTP aberta. */
+  fsHome: (ep: string) => invoke<string>("fs_home", { ep }),
+  fsResolve: (ep: string, path: string) => invoke<string>("fs_resolve", { ep, path }),
+  fsList: (ep: string, path: string) => invoke<SftpEntry[]>("fs_list", { ep, path }),
+  fsMkdir: (ep: string, dir: string, name: string) => invoke<void>("fs_mkdir", { ep, dir, name }),
+  fsRename: (ep: string, dir: string, from: string, to: string) => invoke<void>("fs_rename", { ep, dir, from, to }),
+  fsRemove: (ep: string, dir: string, name: string, recursive: boolean) => invoke<void>("fs_remove", { ep, dir, name, recursive }),
+  /** Copia `srcDir/name` (arquivo ou pasta) para dentro de `dstDir`, entre quaisquer duas origens. */
+  fsCopy: (
+    srcEp: string, srcDir: string, name: string, dstEp: string, dstDir: string, existing: "fail" | "overwrite" | "skip",
+    transferId: string, onProgress: (p: CopyProgress) => void,
+  ) => {
+    const ch = new Channel<CopyProgress>();
+    ch.onmessage = onProgress;
+    return invoke<CopySummary>("fs_copy", { srcEp, srcDir, name, dstEp, dstDir, existing, transferId, onProgress: ch });
+  },
   sessionOpen: (
     id: string, sessionId: string, cols: number, rows: number, passphrase: string | undefined,
     onOutput: (b: Uint8Array) => void, onClose: (info: CloseInfo) => void, askPrompt: AskPromptFn,

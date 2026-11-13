@@ -500,3 +500,21 @@ button.primary.warn-solid { background: var(--warn); color: var(--on-warn); }
 .sftp-transfer.done .sftp-tinfo { color: var(--ok); }
 .sftp-tname { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .sftp-transfer button { border: 0; background: transparent; color: var(--muted); padding: 0; }
+
+/* ---- visão em dois painéis ---- */
+.commander-bar { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.commander-bar button { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border: 1px solid var(--line); border-radius: 6px; color: var(--fg); background: transparent; }
+.commander-bar button:hover { background: var(--hover); }
+.commander-hint { margin-left: auto !important; }
+.commander-panes { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 0; }
+.file-pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; border-right: 1px solid var(--line); position: relative; }
+.file-pane:last-child { border-right: 0; }
+.file-pane.active { box-shadow: inset 0 2px 0 var(--accent); }
+.file-pane.drop { background: var(--accent-bg); outline: 2px dashed var(--accent); outline-offset: -4px; }
+.pane-source { padding: 6px 10px 0; }
+.pane-source select { width: 100%; background: var(--elevated); color: var(--fg); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; font: inherit; }
+.file-pane .sftp-row { grid-template-columns: minmax(120px, 1fr) 76px 128px 90px; gap: 8px; }
+.file-pane .sftp-state { flex: 1; }
+.commander-transfer { grid-template-columns: 16px minmax(120px, 1fr) minmax(80px, 140px) minmax(160px, 2fr) 20px; }
+.commander-transfer small { color: var(--muted); margin-left: 6px; }
+@media (max-width: 760px) { .commander-panes { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; } .file-pane { border-right: 0; border-bottom: 1px solid var(--line); } }
