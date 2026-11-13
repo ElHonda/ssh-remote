@@ -54,6 +54,36 @@ pub fn close_popout(app: AppHandle, state: State<'_, Popouts>, id: String) {
     }
 }
 
+/// Posição e tamanho que vêm do `window.open` podem chegar absurdos (no Windows, uma coordenada
+/// negativa vira um número gigante) e o `tao` entra em pânico ao somar (`attempt to add with
+/// overflow`), derrubando o app. Valores fora de uma faixa razoável são trocados por um padrão.
+const MAX_COORD: f64 = 20_000.0;
+const FALLBACK_POSITION: (f64, f64) = (100.0, 100.0);
+
+pub fn sane_position(p: Option<(f64, f64)>) -> Option<(f64, f64)> {
+    p.map(|(x, y)| {
+        if x.is_finite() && y.is_finite() && x.abs() <= MAX_COORD && y.abs() <= MAX_COORD {
+            (x, y)
+        } else {
+            FALLBACK_POSITION
+        }
+    })
+}
+
+pub fn sane_size(s: Option<(f64, f64)>) -> Option<(f64, f64)> {
+    s.map(|(w, h)| {
+        if w.is_finite()
+            && h.is_finite()
+            && (200.0..=MAX_COORD).contains(&w)
+            && (150.0..=MAX_COORD).contains(&h)
+        {
+            (w, h)
+        } else {
+            (900.0, 600.0)
+        }
+    })
+}
+
 /// Cria a janela principal a partir do `tauri.conf.json` (que a declara com `create: false`) já com o
 /// tratamento de `window.open`.
 pub fn create_main_window(app: &AppHandle) -> tauri::Result<()> {
@@ -73,13 +103,23 @@ pub fn create_main_window(app: &AppHandle) -> tauri::Result<()> {
             let n = counter.fetch_add(1, Ordering::Relaxed);
             let label = format!("popout-{n}");
             let id = popout_id(&url);
-            let built =
+            let want_pos = sane_position(features.position().map(|p| (p.x, p.y)));
+            let want_size = sane_size(features.size().map(|z| (z.width, z.height)));
+            let mut builder =
                 WebviewWindowBuilder::new(&handle, label.clone(), WebviewUrl::External(url))
-                    .window_features(features)
-                    .title("SSH Remote")
-                    // O arrastar HTML5 (abas do dockview) precisa chegar à página, como na janela principal.
-                    .disable_drag_drop_handler()
-                    .build();
+                    .window_features(features);
+            // `window_features` repassa o que veio da página; o que for absurdo é trocado aqui.
+            if let Some((x, y)) = want_pos {
+                builder = builder.position(x, y);
+            }
+            if let Some((w, h)) = want_size {
+                builder = builder.inner_size(w, h);
+            }
+            let built = builder
+                .title("SSH Remote")
+                // O arrastar HTML5 (abas do dockview) precisa chegar à página, como na janela principal.
+                .disable_drag_drop_handler()
+                .build();
             match built {
                 Ok(window) => {
                     if let Some(id) = id {
@@ -105,6 +145,32 @@ mod tests {
 
     fn u(s: &str) -> Url {
         Url::parse(s).unwrap()
+    }
+
+    #[test]
+    fn absurd_window_features_are_replaced_so_tao_never_overflows() {
+        assert_eq!(sane_position(None), None);
+        assert_eq!(sane_position(Some((72.0, 80.0))), Some((72.0, 80.0)));
+        // monitor à esquerda da principal: coordenada negativa é válida
+        assert_eq!(sane_position(Some((-1848.0, 80.0))), Some((-1848.0, 80.0)));
+        // coordenada negativa convertida para u32 e depois para f64 (o que derrubou o app no Windows)
+        assert_eq!(
+            sane_position(Some((4_294_965_448.0, 80.0))),
+            Some(FALLBACK_POSITION)
+        );
+        assert_eq!(
+            sane_position(Some((f64::NAN, 1.0))),
+            Some(FALLBACK_POSITION)
+        );
+        assert_eq!(
+            sane_position(Some((1.0, f64::INFINITY))),
+            Some(FALLBACK_POSITION)
+        );
+        assert_eq!(sane_size(None), None);
+        assert_eq!(sane_size(Some((900.0, 600.0))), Some((900.0, 600.0)));
+        assert_eq!(sane_size(Some((0.0, 0.0))), Some((900.0, 600.0)));
+        assert_eq!(sane_size(Some((1e12, 600.0))), Some((900.0, 600.0)));
+        assert_eq!(sane_size(Some((f64::NAN, 600.0))), Some((900.0, 600.0)));
     }
 
     #[test]
