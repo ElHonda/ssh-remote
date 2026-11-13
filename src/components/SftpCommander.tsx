@@ -7,12 +7,14 @@ import { isExistsError, formatSize } from "../lib/sftp";
 import { ConflictDialog } from "./ConflictDialog";
 import { FilePane, type PaneHandle } from "./FilePane";
 import { Icon } from "./Icon";
+import { FilesViewSwitch } from "./FilesViewSwitch";
+import type { FilesMode } from "../lib/files-view";
 
 export interface CommanderParams {
   connId?: string;
   /** "local" ou o id de uma conexão. */
-  left: string;
-  right: string;
+  left?: string;
+  right?: string;
 }
 
 type Side = "left" | "right";
@@ -31,9 +33,9 @@ interface Transfer {
  * lado é copiada para o outro (botão, F5 ou arrastando). Também copia de um servidor para outro.
  * Tudo por ação sua; o aplicativo não executa comandos nos servidores.
  */
-export function SftpCommander({ params, api: panel }: IDockviewPanelProps<CommanderParams>) {
+export function SftpCommander({ params, api: panel, mode, onMode }: IDockviewPanelProps<CommanderParams> & { mode: FilesMode; onMode: (m: FilesMode) => void }) {
   const connections = useConnectionList();
-  const [sources, setSources] = useState<Record<Side, string>>({ left: params.left ?? "local", right: params.right ?? "local" });
+  const [sources, setSources] = useState<Record<Side, string>>({ left: params.left ?? "local", right: params.right ?? params.connId ?? "local" });
   const [active, setActive] = useState<Side>("right");
   const [transfers, setTransfers] = useState<Transfer[]>([]);
   const [conflict, setConflict] = useState<{ name: string; where: string; resolve: (c: "overwrite" | "skip" | null) => void } | null>(null);
@@ -47,7 +49,9 @@ export function SftpCommander({ params, api: panel }: IDockviewPanelProps<Comman
   const setSource = (side: Side, src: string) => {
     setSources((s) => {
       const next = { ...s, [side]: src };
-      panel.updateParameters({ ...params, ...next });
+      // A conexão da aba acompanha o lado direito (é a que a visão em lista abre ao voltar), quando ele é um servidor.
+      const conn = next.right !== "local" ? next.right : next.left !== "local" ? next.left : params.connId;
+      panel.updateParameters({ ...params, ...next, connId: conn });
       return next;
     });
   };
@@ -101,6 +105,7 @@ export function SftpCommander({ params, api: panel }: IDockviewPanelProps<Comman
   return (
     <div className="sftp commander" onKeyDown={onKeyDown}>
       <div className="commander-bar">
+        <FilesViewSwitch mode={mode} onChange={onMode} />
         <button type="button" onClick={() => void copy("left")} title="Copiar a seleção do painel esquerdo para o direito"><Icon name="files" size={14} /> <span>Copiar para a direita</span> →</button>
         <button type="button" onClick={() => void copy("right")} title="Copiar a seleção do painel direito para o esquerdo">← <span>Copiar para a esquerda</span></button>
         <span className="hint commander-hint">F5 copia do painel ativo · arraste de um lado para o outro · Delete apaga · F2 renomeia · F7 nova pasta</span>

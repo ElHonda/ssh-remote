@@ -36,8 +36,8 @@ import { commandHistory } from "./lib/history-store";
 import { findConnection, findNode } from "./lib/tree";
 import { ConnectionTree } from "./components/ConnectionTree";
 import { TerminalPane } from "./components/TerminalPane";
-import { SftpPane } from "./components/SftpPane";
-import { SftpCommander } from "./components/SftpCommander";
+import { FilesPanel } from "./components/FilesPanel";
+import { lastFilesMode } from "./lib/files-view";
 import { PasswordModal } from "./components/PasswordModal";
 import { Icon } from "./components/Icon";
 import {
@@ -67,7 +67,7 @@ function Watermark(_: IWatermarkPanelProps) {
   );
 }
 
-const components = { terminal: TerminalPane, sftp: SftpPane, sftp2: SftpCommander };
+const components = { terminal: TerminalPane, sftp: FilesPanel };
 
 /** Onde um novo painel entra: ao lado/abaixo de um painel, ou relativo a um grupo (`within` = nova aba nele). */
 export type PanelPosition =
@@ -285,19 +285,9 @@ export default function App() {
     dock.current?.addPanel({
       id: `files-${c.id}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       component: "sftp", title: `Arquivos · ${c.name}`,
-      params: { connId: c.id, host: c.host, port: c.port },
+      params: { connId: c.id, host: c.host, port: c.port, mode: lastFilesMode(), left: "local", right: c.id },
     });
   }, [needsVault, ensureVault]);
-
-  /** Abre a visão em dois painéis: este computador à esquerda e a conexão à direita (cada lado pode trocar de origem). */
-  const openCommander = useCallback(async (c: Connection) => {
-    if (c.protocol === "ssh1") { setStatus(`${c.name}: SSH-1 não é suportado`, "error"); return; }
-    dock.current?.addPanel({
-      id: `files2-${c.id}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      component: "sftp2", title: `Dois painéis · ${c.name}`,
-      params: { connId: c.id, left: "local", right: c.id },
-    });
-  }, []);
 
   /** Desbloqueia o cofre se a conexão usa senha (os painéis de arquivos pedem isto antes de conectar). */
   const prepareConnection = async (connId: string): Promise<boolean> => {
@@ -379,8 +369,7 @@ export default function App() {
     },
     colorOf: (connId) => colors[connId]?.hex,
     prepareConnection: (connId) => prepareRef.current(connId),
-    openCommander: (connId) => { const c = lookup(connId); if (c) void openCommander(c); },
-  }), [lookup, openNode, closeTab, colors, openCommander]);
+  }), [lookup, openNode, closeTab, colors]);
 
   const tabMenuItems = (panelId: string): MenuItem[] => {
     const panel = dock.current?.getPanel(panelId);
@@ -413,7 +402,6 @@ export default function App() {
     return [
       { label: "Conectar", onSelect: () => void openNode(n) },
       { label: "Abrir arquivos (SFTP)", onSelect: () => void openFiles(n) },
-      { label: "Abrir arquivos em dois painéis", onSelect: () => void openCommander(n) },
       { label: "Testar (só autentica)", onSelect: () => void testNode(n) },
       { label: "Duplicar", onSelect: () => void duplicateNode(n) },
       { label: "Editar", onSelect: () => void editNode(n) },

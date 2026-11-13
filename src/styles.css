@@ -518,3 +518,6 @@ button.primary.warn-solid { background: var(--warn); color: var(--on-warn); }
 .commander-transfer { grid-template-columns: 16px minmax(120px, 1fr) minmax(80px, 140px) minmax(160px, 2fr) 20px; }
 .commander-transfer small { color: var(--muted); margin-left: 6px; }
 @media (max-width: 760px) { .commander-panes { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; } .file-pane { border-right: 0; border-bottom: 1px solid var(--line); } }
+.files-view { display: inline-flex; flex: none; }
+.files-view button { padding: 4px 10px; font-size: 12px; white-space: nowrap; }
+.files-view button[aria-checked="true"] { background: var(--accent-bg); color: var(--accent); }
