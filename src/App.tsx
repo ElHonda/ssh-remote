@@ -131,7 +131,7 @@ export default function App() {
   /** Último grupo da janela principal (grade) que esteve ativo: é onde as conexões novas entram. */
   const lastGridGroup = useRef<string | null>(null);
   /** Janelas separadas abertas e o temporizador que fecha as que ficaram sem grupo. */
-  const popouts = useRef(new Map<Window, string>());
+  const popouts = useRef(new Map<Window, { id: string; seenOwned: boolean }>());
   const reapTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const confirm = useConfirm();
   const [snippets, setSnippets] = useState<Snippet[]>([]);
@@ -283,13 +283,17 @@ export default function App() {
   const reapPopouts = useCallback(() => {
     const d = dock.current;
     if (!d) return;
-    for (const [w, id] of [...popouts.current]) {
+    for (const [w, info] of [...popouts.current]) {
+      const { id } = info;
       if (w.closed) { popouts.current.delete(w); void api.closePopout(id).catch(() => undefined); continue; }
       const owned = d.groups.some((g) => {
         if (g.api.location.type !== "popout") return false;
         try { return g.api.getWindow() === w; } catch { return false; }
       });
-      if (owned) continue;
+      if (owned) { info.seenOwned = true; continue; }
+      // Só fecha a janela que já teve um grupo e o perdeu (devolvido): uma janela recém-aberta, ainda
+      // carregando, pode demorar a receber o seu grupo e não deve ser tomada por abandonada.
+      if (!info.seenOwned) continue;
       popouts.current.delete(w);
       try { w.close(); } catch { /* já fechou */ }
       void api.closePopout(id).catch(() => undefined);
@@ -399,7 +403,7 @@ export default function App() {
     openSnippets: () => setModal({ kind: "snippets" }),
     notify: (text, tone) => setStatusRaw({ text, tone: tone ?? "info" }),
     popoutOpened: (w, id) => {
-      popouts.current.set(w, id);
+      popouts.current.set(w, { id, seenOwned: false });
       const run = () => { try { decoratePopoutDocument(w.document, themeRef.current); } catch { /* fechou */ } };
       run();
       w.addEventListener("load", run); // o contêiner do dockview só existe depois do carregamento
