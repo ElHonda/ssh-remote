@@ -1,0 +1,54 @@
+{
+  "id": "script-de-inicializacao",
+  "number": 25,
+  "title": "Script de inicialização do terminal",
+  "intro": "Sempre começa a sessão do mesmo jeito? Entrar numa pasta, ativar um ambiente, exportar uma variável? O **script de inicialização** faz isso por você: são linhas de comando que o aplicativo **digita na sessão** assim que o terminal inicia. Ele roda **também a cada reconexão**, porque a sessão nova é um terminal novo.",
+  "steps": [
+    {
+      "title": "Escrevendo o script na conexão",
+      "text": "No formulário da conexão, o campo **Script de inicialização** aceita **uma linha por comando**. Linhas em branco são ignoradas. Cada linha é digitada **na ordem** e o aplicativo **espera o prompt voltar** antes de mandar a próxima, então um comando demorado não é atropelado.",
+      "notes": [
+        {
+          "kind": "atencao",
+          "text": "**Não coloque senhas** no script: ele fica salvo em texto no arquivo de conexões. Para senhas, use o cofre."
+        }
+      ],
+      "legend": [
+        "Uma linha por comando, na ordem em que devem rodar."
+      ],
+      "image": "img/25-campo.png"
+    },
+    {
+      "title": "O que acontece ao conectar",
+      "text": "Ao conectar, o aplicativo espera o **primeiro prompt** e digita as linhas como se fossem suas (você as vê na tela). Enquanto roda, aparece o aviso **Script de inicialização: linha X de N**, com o botão **Pular** para interromper o que falta. Se o terminal não voltar ao prompt a tempo, o script **para** e avisa.",
+      "notes": [
+        {
+          "kind": "dica",
+          "text": "O que o script digita **não entra no histórico** do assistente de comandos e **não vai para a transmissão** de digitação. A saída aparece normalmente no **log** da sessão."
+        }
+      ],
+      "legend": [
+        "As linhas do script, digitadas na sessão."
+      ],
+      "image": "img/25-rodando.png"
+    },
+    {
+      "title": "Um script para a pasta inteira",
+      "text": "Uma **pasta** também pode definir o script (em **Padrões da pasta**). As conexões de dentro que marcarem **Herdar da pasta** no campo do script usam o da pasta mais próxima; com a herança ligada, o campo da conexão fica **desabilitado** e mostra o texto herdado. Desmarque **Herdar da pasta** para escrever um script só da conexão.",
+      "notes": [
+        {
+          "kind": "atencao",
+          "text": "**Importar** um arquivo (do mRemoteNG, do `~/.ssh/config` ou um JSON exportado) **nunca traz scripts**: eles são descartados e o relatório avisa. Assim, um arquivo de terceiros não consegue fazer o aplicativo digitar comandos nos seus servidores. A **exportação** mantém os scripts, mas ao importar de volta é preciso reescrevê-los."
+        },
+        {
+          "kind": "dica",
+          "text": "O **Testar** da conexão **nunca roda o script**: ele só autentica e desconecta."
+        }
+      ],
+      "legend": [
+        "O script que as conexões da pasta herdam."
+      ],
+      "image": "img/25-pasta.png"
+    }
+  ]
+}
