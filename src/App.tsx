@@ -128,6 +128,11 @@ export default function App() {
     openAbout: () => setModal({ kind: "about" }),
   }), []);
   const dock = useRef<DockviewApi | null>(null);
+  /** Último grupo da janela principal (grade) que esteve ativo: é onde as conexões novas entram. */
+  const lastGridGroup = useRef<string | null>(null);
+  /** Janelas separadas abertas e o temporizador que fecha as que ficaram sem grupo. */
+  const popouts = useRef(new Map<Window, string>());
+  const reapTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const confirm = useConfirm();
   const [snippets, setSnippets] = useState<Snippet[]>([]);
   const bcastMembers = useBroadcastMembers();
@@ -259,6 +264,38 @@ export default function App() {
     return e ? e.auth.value.method === "password" : !c.use_agent && !c.key_path;
   };
 
+  /**
+   * Onde um painel novo entra quando ninguém disse onde: no grupo ativo, **se ele é da janela principal**.
+   * Se o grupo ativo é de uma janela separada ou flutuante, vai para a janela principal (o último grupo
+   * dela que esteve ativo), em vez de cair sempre na janela separada.
+   */
+  const mainPosition = useCallback((): PanelPosition | undefined => {
+    const d = dock.current;
+    const active = d?.activeGroup;
+    if (!d || !active || active.api.location.type === "grid") return undefined;
+    const grids = d.groups.filter((g) => g.api.location.type === "grid");
+    const target = grids.find((g) => g.id === lastGridGroup.current) ?? grids[0];
+    // Sem nenhum grupo na janela principal (tudo está em janelas separadas): cria um na grade.
+    return target ? { referenceGroup: target.id, direction: "within" } : ({ direction: "right" } as unknown as PanelPosition);
+  }, []);
+
+  /** Fecha de verdade as janelas separadas que ficaram sem nenhum grupo (o `window.close()` da página não basta no Windows). */
+  const reapPopouts = useCallback(() => {
+    const d = dock.current;
+    if (!d) return;
+    for (const [w, id] of [...popouts.current]) {
+      if (w.closed) { popouts.current.delete(w); void api.closePopout(id).catch(() => undefined); continue; }
+      const owned = d.groups.some((g) => {
+        if (g.api.location.type !== "popout") return false;
+        try { return g.api.getWindow() === w; } catch { return false; }
+      });
+      if (owned) continue;
+      popouts.current.delete(w);
+      try { w.close(); } catch { /* já fechou */ }
+      void api.closePopout(id).catch(() => undefined);
+    }
+  }, []);
+
   const openConnection = useCallback(
     (c: Connection, position?: PanelPosition): string | undefined => {
       const d = dock.current;
@@ -268,11 +305,11 @@ export default function App() {
       d.addPanel({
         id, component: "terminal", title: c.name,
         params: { connId: c.id, host: c.host, port: c.port },
-        ...(position ? { position } : {}),
+        ...((position ?? mainPosition()) ? { position: position ?? mainPosition() } : {}),
       });
       return id;
     },
-    [],
+    [mainPosition],
   );
 
   /** Abre o painel de arquivos (SFTP) da conexão como nova aba. */
@@ -286,8 +323,9 @@ export default function App() {
       id: `files-${c.id}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       component: "sftp", title: `Arquivos · ${c.name}`,
       params: { connId: c.id, host: c.host, port: c.port, mode: lastFilesMode(), left: "local", right: c.id },
+      ...(mainPosition() ? { position: mainPosition() } : {}),
     });
-  }, [needsVault, ensureVault]);
+  }, [needsVault, ensureVault, mainPosition]);
 
   /** Desbloqueia o cofre se a conexão usa senha (os painéis de arquivos pedem isto antes de conectar). */
   const prepareConnection = async (connId: string): Promise<boolean> => {
@@ -360,7 +398,8 @@ export default function App() {
     openBroadcast: () => setModal({ kind: "broadcast" }),
     openSnippets: () => setModal({ kind: "snippets" }),
     notify: (text, tone) => setStatusRaw({ text, tone: tone ?? "info" }),
-    popoutOpened: (w) => {
+    popoutOpened: (w, id) => {
+      popouts.current.set(w, id);
       const run = () => { try { decoratePopoutDocument(w.document, themeRef.current); } catch { /* fechou */ } };
       run();
       w.addEventListener("load", run); // o contêiner do dockview só existe depois do carregamento
@@ -763,7 +802,10 @@ export default function App() {
   const onDockReady = async (e: DockviewReadyEvent) => {
     dock.current = e.api;
     e.api.onUnhandledDragOverEvent(acceptTreeDrag);
+    e.api.onDidActiveGroupChange((g) => { if (g?.api.location.type === "grid") lastGridGroup.current = g.id; });
     e.api.onDidLayoutChange(() => {
+      clearTimeout(reapTimer.current);
+      reapTimer.current = setTimeout(reapPopouts, 500); // dá tempo de uma janela recém-aberta ganhar o grupo antes de checar
       autosave.current.request(() => withoutPopouts(e.api.toJSON()));
       syncPopoutThemes(e.api, themeRef.current); // uma janela separada recém-aberta já nasce no tema atual
     });

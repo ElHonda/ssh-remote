@@ -113,6 +113,8 @@ export const api = {
     ch.onmessage = onProgress;
     return invoke<CopySummary>("fs_copy", { srcEp, srcDir, name, dstEp, dstDir, existing, transferId, onProgress: ch });
   },
+  /** Fecha de verdade uma janela separada (o `window.close()` da página não basta em todos os sistemas). */
+  closePopout: (id: string) => invoke<void>("close_popout", { id }),
   sessionOpen: (
     id: string, sessionId: string, cols: number, rows: number, passphrase: string | undefined,
     onOutput: (b: Uint8Array) => void, onClose: (info: CloseInfo) => void, askPrompt: AskPromptFn,

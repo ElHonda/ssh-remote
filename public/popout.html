@@ -9,20 +9,5 @@
     -->
     <style>html, body { margin: 0; height: 100%; background: #0a0f1c; overflow: hidden; }</style>
   </head>
-  <body>
-    <script>
-      // Quando o grupo volta para a janela principal o dockview esvazia esta página. Se a janela do sistema
-      // não fechar junto (acontece em alguns sistemas), ela se fecha sozinha em vez de ficar aberta e vazia.
-      // Só vale depois de ter tido conteúdo (no começo a página está vazia até o dockview preenchê-la).
-      (function () {
-        var had = false;
-        function check() {
-          if (document.body.children.length > 1) { had = true; return; } // 1 = este <script>
-          if (!had) return;
-          setTimeout(function () { if (document.body.children.length <= 1) window.close(); }, 300);
-        }
-        new MutationObserver(check).observe(document.body, { childList: true });
-      })();
-    </script>
-  </body>
+  <body></body>
 </html>

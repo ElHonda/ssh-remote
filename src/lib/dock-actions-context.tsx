@@ -13,7 +13,7 @@ export interface DockActions {
   /** Mensagem na barra de status (ex.: a janela separada não abriu). */
   notify: (text: string, tone?: "info" | "ok" | "error") => void;
   /** Uma janela separada abriu: aplica o tema do app a ela (e de novo quando terminar de carregar). */
-  popoutOpened: (win: Window) => void;
+  popoutOpened: (win: Window, id: string) => void;
   /** Abre a paleta de snippets. */
   openSnippets: () => void;
   /** Abre a janela de transmissão de digitação. */
