@@ -1237,11 +1237,12 @@ try {
     await expect(palette(page)).toHaveCount(0);
     await expect(page.locator(".xterm-rows").last()).toContainText("load average"); // uptime executou
     await expect(statusText(page)).toContainText("“Uptime” enviado e executado");
-    expect(await page.evaluate(() => !!document.activeElement?.closest(".xterm"))).toBe(true);
+    const focusInTerminal = () => page.evaluate(() => !!document.activeElement?.closest(".xterm"));
+    await expect.poll(focusInTerminal).toBe(true); // o foco volta num quadro de animação, não na hora
     await openPalette(page);
     await page.keyboard.press("Escape");
     await expect(palette(page)).toHaveCount(0);
-    expect(await page.evaluate(() => !!document.activeElement?.closest(".xterm"))).toBe(true);
+    await expect.poll(focusInTerminal).toBe(true);
   }, { snippets: [snip("Uptime", "uptime"), snip("Listar", "ls", false)] });
 
   await scenario("snippet sem Enter só cola no prompt: nada executa até você apertar Enter", async (page) => {
@@ -1875,6 +1876,79 @@ try {
     await treeRow(page, name).getByTitle("Editar").click();
     return page.locator(".modal").first();
   };
+
+  // ---- script de inicialização (U19) ----
+  const scriptField = (dlg: ReturnType<Page["locator"]>) => dlg.getByLabel("Script de inicialização", { exact: true });
+  const scriptTermText = async (page: Page) => (await termLines(page)).join("\n");
+  const savedScript = async (page: Page, id: string) => (find((await disk(page)).roots, (n) => n.id === id) as { startup_script?: string | null }).startup_script ?? null;
+
+  await scenario("script de inicialização: roda as linhas na ordem quando o terminal inicia, sem entrar no histórico do assistente", async (page) => {
+    const dlg = await editConn(page, "web-01");
+    await dlg.locator(".fld", { hasText: "Script de inicialização" }).getByLabel("Herdar da pasta").uncheck().catch(() => undefined);
+    await scriptField(dlg).fill("echo primeiro\n\necho segundo\necho terceiro");
+    await dlg.getByRole("button", { name: "Salvar" }).click();
+    await expect.poll(() => savedScript(page, "web-01")).toContain("primeiro");
+    await openSession(page, "web-01");
+    await expect.poll(() => scriptTermText(page), { timeout: 15000 }).toMatch(/primeiro[\s\S]*segundo[\s\S]*terceiro/);
+    await expect(page.locator(".script-badge")).toHaveCount(0); // terminou
+    // o que o script digita nunca vira histórico do assistente
+    await page.waitForTimeout(1200);
+    const hist = JSON.stringify((await page.evaluate(() => JSON.parse(sessionStorage.getItem("__mock_state__") ?? "{}").history ?? {})));
+    expect(hist).not.toContain("primeiro");
+  });
+
+  await scenario("script de inicialização: roda de novo a cada reconexão (a sessão nova é um terminal novo)", async (page) => {
+    const dlg = await editConn(page, "web-01");
+    await scriptField(dlg).fill("echo ola-script");
+    await dlg.getByLabel(/Reconectar automaticamente/).check().catch(() => undefined);
+    await dlg.getByRole("button", { name: "Salvar" }).click();
+    await openSession(page, "web-01");
+    await expect.poll(async () => ((await scriptTermText(page)).match(/ola-script/g) ?? []).length, { timeout: 15000 }).toBeGreaterThanOrEqual(2); // o comando e o eco
+    await page.evaluate(() => (window as unknown as { __mock: { drop(id: string): void } }).__mock.drop("web-01"));
+    await page.getByRole("button", { name: /Reconectar|Agora/ }).first().click();
+    await expect.poll(async () => ((await scriptTermText(page)).match(/ola-script/g) ?? []).length, { timeout: 20000 }).toBeGreaterThanOrEqual(4); // de novo, na sessão nova
+  });
+
+  await scenario("script de inicialização: a pasta define e a conexão herda (campo desabilitado com o texto da pasta)", async (page) => {
+    await treeRow(page, "Produção").hover();
+    await treeRow(page, "Produção").getByTitle("Editar").click();
+    const fdlg = page.locator(".modal").first();
+    await fdlg.getByLabel("Script de inicialização", { exact: false }).first().check().catch(() => undefined);
+    await fdlg.getByRole("checkbox", { name: "Script de inicialização" }).check();
+    await fdlg.getByLabel("Script de inicialização padrão").fill("echo da-pasta");
+    await fdlg.getByRole("button", { name: "Salvar" }).click();
+    const dlg = await editConn(page, "web-02");
+    await dlg.locator(".fld", { hasText: "Script de inicialização" }).getByLabel("Herdar da pasta").check();
+    await expect(scriptField(dlg)).toBeDisabled();
+    await expect(scriptField(dlg)).toHaveValue("echo da-pasta");
+    await expect(scriptField(dlg)).toHaveAttribute("title", /Produção/);
+    await dlg.getByRole("button", { name: "Salvar" }).click();
+    await openSession(page, "web-02");
+    await expect.poll(() => scriptTermText(page), { timeout: 15000 }).toContain("da-pasta");
+  });
+
+  await scenario("script de inicialização: Pular interrompe o resto", async (page) => {
+    const dlg = await editConn(page, "web-01");
+    await scriptField(dlg).fill(Array.from({ length: 8 }, (_, i) => `echo etapa${i + 1}`).join("\n"));
+    await dlg.getByRole("button", { name: "Salvar" }).click();
+    await openSession(page, "web-01");
+    await expect(page.locator(".script-badge")).toContainText("de 8");
+    await page.locator(".script-badge").getByRole("button", { name: "Pular" }).click();
+    await expect(page.locator(".script-badge")).toHaveCount(0);
+    await page.waitForTimeout(1500);
+    expect(await scriptTermText(page)).not.toContain("etapa8");
+  });
+
+  await scenario("script de inicialização: grande demais é recusado ao salvar e vazio não grava nada", async (page) => {
+    const dlg = await editConn(page, "web-01");
+    await scriptField(dlg).fill(Array.from({ length: 101 }, (_, i) => `echo ${i}`).join("\n"));
+    await dlg.getByRole("button", { name: "Salvar" }).click();
+    await expect(dlg).toContainText("linhas demais");
+    await scriptField(dlg).fill("   \n  ");
+    await dlg.getByRole("button", { name: "Salvar" }).click();
+    await expect(dlg).toHaveCount(0);
+    expect(await savedScript(page, "web-01")).toBeNull();
+  });
 
   // ---- edição da conexão: campos herdados aparecem desabilitados, sem textos "Herdado de…" ----
   await scenario("conexão: os campos herdados mostram o valor da pasta, desabilitados e sem texto explicativo", async (page) => {
