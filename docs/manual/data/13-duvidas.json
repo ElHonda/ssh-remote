@@ -65,6 +65,11 @@
       "legend": []
     },
     {
+      "title": "As sessões ficam gravadas? Onde estão os logs?",
+      "text": "Sim, por padrão cada sessão é gravada em um arquivo de log **neste computador** (aparece o selo **REC** no terminal). Clique no selo para abrir a pasta. Dá para desligar, trocar o formato e a pasta em **Preferências > Logs das sessões**, e cada conexão pode escolher o contrário. Veja o capítulo *Logs das sessões*.",
+      "legend": []
+    },
+    {
       "title": "Como envio ou baixo arquivos?",
       "text": "Clique com o botão direito na conexão e escolha **Abrir arquivos (SFTP)**. O painel lista as pastas do servidor e deixa **enviar**, **baixar**, **criar pasta**, **renomear** e **apagar** (sempre com confirmação). Veja o capítulo *Arquivos (SFTP)*.",
       "legend": []

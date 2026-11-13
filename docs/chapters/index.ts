@@ -22,9 +22,10 @@ import snippets from "./20-snippets";
 import assistente from "./21-assistente-de-comandos";
 import arquivos from "./22-arquivos-sftp";
 import doisPaineis from "./23-arquivos-dois-paineis";
+import logs from "./24-logs-das-sessoes";
 
 /** Ordem do manual. Para incluir um capítulo novo, crie o arquivo e acrescente-o aqui. */
 export const chapters: Chapter[] = [
   visaoGeral, cofre, criarConexoes, conexaoRapida, pastas, sessoes, reconexao,
-  reabrir, heranca, jumpHost, importar, seguranca, duvidas, ajuda, preferencias, autenticacaoInterativa, importarSshConfig, exportar, transmitir, snippets, assistente, arquivos, doisPaineis,
+  reabrir, heranca, jumpHost, importar, seguranca, duvidas, ajuda, preferencias, autenticacaoInterativa, importarSshConfig, exportar, transmitir, snippets, assistente, arquivos, doisPaineis, logs,
 ];
