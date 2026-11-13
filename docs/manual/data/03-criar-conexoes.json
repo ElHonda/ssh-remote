@@ -6,7 +6,7 @@
   "steps": [
     {
       "title": "O diálogo de nova conexão",
-      "text": "Clique em **＋** na barra lateral (ou em **Criar conexão**, quando a lista está vazia). Os campos obrigatórios são **Nome**, **Host** e **Usuário**.",
+      "text": "Clique em **＋** na barra lateral (ou em **Criar conexão**, quando a lista está vazia). O formulário tem **abas** na lateral: **Geral** (nome, pasta, host, descrição e cor), **Acesso** (usuário, porta, autenticação e jump host), **Terminal** (mouse, reconexão e script de inicialização) e **Logs**. Os campos obrigatórios são **Nome**, **Host** e **Usuário**.",
       "notes": [
         {
           "kind": "dica",
@@ -16,16 +16,14 @@
       "legend": [
         "**Nome** que aparece na árvore.",
         "**Host**: nome ou endereço IP do servidor.",
-        "**Usuário** com que você entra.",
-        "**Porta** do SSH (22 é a padrão).",
-        "**Forma de autenticação**: senha, chave privada, agente SSH ou interativa (servidores com código de verificação).",
+        "As **abas**: a de **Acesso** tem usuário, porta e autenticação.",
         "Marque para **abrir a sessão** assim que salvar."
       ],
       "image": "img/03-dialogo.png"
     },
     {
       "title": "Preenchendo os dados",
-      "text": "Preencha o nome, o host e o usuário. Em **Senha**, digite a senha do servidor: ela é guardada no **cofre criptografado** e nunca aparece em arquivos de configuração.",
+      "text": "Preencha o nome e o host (aba **Geral**) e o usuário (aba **Acesso**), com a **porta** do SSH (22 é a padrão) e a **forma de autenticação**: senha, chave privada, agente SSH ou interativa (servidores com código de verificação). Em **Senha**, digite a senha do servidor: ela é guardada no **cofre criptografado** e nunca aparece em arquivos de configuração.",
       "notes": [
         {
           "kind": "atencao",
@@ -33,6 +31,9 @@
         }
       ],
       "legend": [
+        "**Usuário** com que você entra.",
+        "**Porta** do SSH.",
+        "**Forma de autenticação**.",
         "A senha fica no cofre; o campo mostra só pontos."
       ],
       "image": "img/03-preenchido.png"

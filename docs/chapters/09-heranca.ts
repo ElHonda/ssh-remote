@@ -1,7 +1,7 @@
 import { expect } from "@playwright/test";
 import type { Chapter } from "../lib/manual";
 import { labSeed } from "../lib/seeds";
-import { modal, ready, rowAction, statusBar } from "../lib/actions";
+import { modal, ready, rowAction, statusBar, treeRow } from "../lib/actions";
 
 const chapter: Chapter = {
   id: "heranca",
@@ -29,6 +29,7 @@ const chapter: Chapter = {
 
     await rowAction(page, "web-01", "Editar");
     await expect(dlg.getByRole("heading", { name: "Editar conexão" })).toBeVisible();
+    await dlg.getByRole("tab", { name: "Acesso" }).click();
     await expect(dlg.locator(".fld", { hasText: "Usuário" }).locator("input:not([type=checkbox])")).toHaveValue("deploy"); // o valor da pasta, desabilitado
     await expect(dlg.locator(".fld", { hasText: "Usuário" }).locator("input:not([type=checkbox])")).toBeDisabled();
     await m.step(page, {
@@ -44,6 +45,47 @@ const chapter: Chapter = {
       notes: [{ kind: "dica", text: "Cada campo herda **separadamente**: dá para herdar a senha da pasta e ter uma porta própria, por exemplo." }],
     });
     await dlg.getByRole("button", { name: "Cancelar" }).click();
+
+    // Prefixo e sufixo do host definidos na pasta.
+    await treeRow(page, "Produção").hover();
+    await treeRow(page, "Produção").getByTitle("Editar").click();
+    const pasta = page.locator(".modal").first();
+    await pasta.getByRole("checkbox", { name: "Prefixo do host" }).check();
+    await pasta.getByLabel("Prefixo do host", { exact: true }).last().fill("10.20.0.");
+    await pasta.getByRole("checkbox", { name: "Sufixo do host" }).check();
+    await pasta.getByLabel("Sufixo do host", { exact: true }).last().fill(".corp");
+    await pasta.getByLabel("Prefixo do host", { exact: true }).last().scrollIntoViewIfNeeded();
+    await m.step(page, {
+      title: "Prefixo e sufixo do host na pasta",
+      text: `Quando muitos servidores de uma pasta compartilham o começo (ou o fim) do endereço, defina o **prefixo** e/ou o **sufixo do host** na pasta, por exemplo \`10.20.0.\` e \`.corp\`. As conexões da pasta guardam só a **parte que muda**: com o prefixo \`10.20.0.\`, a conexão \`21\` conecta em \`10.20.0.21\`.`,
+      shot: "prefixo",
+      crop: pasta,
+      callouts: [
+        { target: pasta.getByLabel("Prefixo do host", { exact: true }).last(), at: "tl", label: "**Prefixo**: o começo do endereço." },
+        { target: pasta.getByLabel("Sufixo do host", { exact: true }).last(), at: "bl", label: "**Sufixo**: o fim do endereço." },
+      ],
+      notes: [{ kind: "dica", text: "Pastas de dentro podem definir o seu: vale o prefixo (e o sufixo) da pasta **mais próxima** que o define." }],
+    });
+    await pasta.getByRole("button", { name: "Salvar" }).click();
+
+    await treeRow(page, "Produção").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Nova conexão aqui" }).click();
+    const nova = page.locator(".modal").first();
+    await nova.getByLabel("Nome").fill("app-21");
+    await nova.getByLabel("Host", { exact: true }).fill("21");
+    await expect(nova.getByTestId("host-full")).toHaveText("10.20.0.21.corp");
+    await m.step(page, {
+      title: "A conexão completa o host pela pasta",
+      text: `Numa conexão nova **dentro dessa pasta**, a opção **Completar o host com o prefixo/sufixo da pasta** já vem marcada: o campo **Host** mostra o prefixo e o sufixo ao redor e você digita só o meio. Abaixo, o aplicativo mostra o endereço completo em que vai **conectar**. Desmarque a opção para digitar um endereço inteiro, de outra rede.`,
+      shot: "host-completo",
+      crop: nova,
+      callouts: [
+        { target: nova.locator(".host-group"), at: "tl", label: "Só o meio é digitado; o resto vem da pasta." },
+        { target: nova.getByLabel("Completar o host com o prefixo/sufixo da pasta"), at: "bl", label: "Desmarque para usar um endereço completo." },
+      ],
+      notes: [{ kind: "atencao", text: "Conexões que já existiam **não mudam sozinhas**: marque a opção na conexão e deixe no campo Host só a parte final." }],
+    });
+    await nova.getByRole("button", { name: "Cancelar" }).click();
 
     await rowAction(page, "web-01", "Testar (só autentica)");
     await expect(statusBar(page)).toContainText("web-01: autenticação OK");

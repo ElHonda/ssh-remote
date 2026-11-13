@@ -21,6 +21,7 @@ const chapter: Chapter = {
 
     await rowAction(page, "bastiao", "Editar");
     const dlg = page.locator(".modal").first();
+    await dlg.getByRole("tab", { name: "Acesso" }).click();
     await dlg.getByRole("button", { name: "Interativa" }).click();
     await expect(dlg).toContainText("O servidor pergunta");
     await m.step(page, {

@@ -31,6 +31,36 @@
       "image": "img/09-heranca-na-conexao.png"
     },
     {
+      "title": "Prefixo e sufixo do host na pasta",
+      "text": "Quando muitos servidores de uma pasta compartilham o começo (ou o fim) do endereço, defina o **prefixo** e/ou o **sufixo do host** na pasta, por exemplo `10.20.0.` e `.corp`. As conexões da pasta guardam só a **parte que muda**: com o prefixo `10.20.0.`, a conexão `21` conecta em `10.20.0.21`.",
+      "notes": [
+        {
+          "kind": "dica",
+          "text": "Pastas de dentro podem definir o seu: vale o prefixo (e o sufixo) da pasta **mais próxima** que o define."
+        }
+      ],
+      "legend": [
+        "**Prefixo**: o começo do endereço.",
+        "**Sufixo**: o fim do endereço."
+      ],
+      "image": "img/09-prefixo.png"
+    },
+    {
+      "title": "A conexão completa o host pela pasta",
+      "text": "Numa conexão nova **dentro dessa pasta**, a opção **Completar o host com o prefixo/sufixo da pasta** já vem marcada: o campo **Host** mostra o prefixo e o sufixo ao redor e você digita só o meio. Abaixo, o aplicativo mostra o endereço completo em que vai **conectar**. Desmarque a opção para digitar um endereço inteiro, de outra rede.",
+      "notes": [
+        {
+          "kind": "atencao",
+          "text": "Conexões que já existiam **não mudam sozinhas**: marque a opção na conexão e deixe no campo Host só a parte final."
+        }
+      ],
+      "legend": [
+        "Só o meio é digitado; o resto vem da pasta.",
+        "Desmarque para usar um endereço completo."
+      ],
+      "image": "img/09-host-completo.png"
+    },
+    {
       "title": "Conferindo com o botão Testar",
       "text": "O botão **Testar** usa exatamente os valores efetivos (os herdados incluídos) e só confere se a **autenticação** funciona, sem executar nenhum comando no servidor.",
       "legend": [

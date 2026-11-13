@@ -15,6 +15,7 @@ const chapter: Chapter = {
     await expect(dlg.getByRole("heading", { name: "Nova conexão" })).toBeVisible();
     await labeled(dlg, "Nome").fill("interno-01");
     await labeled(dlg, "Host").fill("10.60.0.4");
+    await dlg.getByRole("tab", { name: "Acesso" }).click();
     await field(dlg, "Usuário").fill("suporte");
     await field(dlg, "Jump host").selectOption("bastiao");
     await m.step(page, {
@@ -24,7 +25,6 @@ const chapter: Chapter = {
       crop: dlg,
       callouts: [
         { target: field(dlg, "Jump host"), label: "A conexão **bastiao** será o caminho até o servidor." },
-        { target: labeled(dlg, "Host"), label: "Endereço do servidor final, visto de dentro da rede do bastião." },
       ],
       notes: [{ kind: "dica", text: "Também dá para **encadear** vários saltos (o bastião pode ter o seu próprio jump host) e definir o jump host **na pasta**, para que todas as conexões dela passem por ele (capítulo anterior)." }],
     });

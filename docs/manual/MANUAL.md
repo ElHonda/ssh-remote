@@ -153,7 +153,7 @@ Uma **conexão** guarda tudo o que é preciso para entrar num servidor: endereç
 
 ### 3.1 O diálogo de nova conexão
 
-Clique em **＋** na barra lateral (ou em **Criar conexão**, quando a lista está vazia). Os campos obrigatórios são **Nome**, **Host** e **Usuário**.
+Clique em **＋** na barra lateral (ou em **Criar conexão**, quando a lista está vazia). O formulário tem **abas** na lateral: **Geral** (nome, pasta, host, descrição e cor), **Acesso** (usuário, porta, autenticação e jump host), **Terminal** (mouse, reconexão e script de inicialização) e **Logs**. Os campos obrigatórios são **Nome**, **Host** e **Usuário**.
 
 ![O diálogo de nova conexão](img/03-dialogo.png)
 
@@ -161,22 +161,23 @@ Clique em **＋** na barra lateral (ou em **Criar conexão**, quando a lista est
 
 1. **Nome** que aparece na árvore.
 2. **Host**: nome ou endereço IP do servidor.
-3. **Usuário** com que você entra.
-4. **Porta** do SSH (22 é a padrão).
-5. **Forma de autenticação**: senha, chave privada, agente SSH ou interativa (servidores com código de verificação).
-6. Marque para **abrir a sessão** assim que salvar.
+3. As **abas**: a de **Acesso** tem usuário, porta e autenticação.
+4. Marque para **abrir a sessão** assim que salvar.
 
 > **Dica:** Os campos com **Herdar da pasta** pegam o valor definido pela pasta. Veja o capítulo *Pastas que passam valores adiante*.
 
 ### 3.2 Preenchendo os dados
 
-Preencha o nome, o host e o usuário. Em **Senha**, digite a senha do servidor: ela é guardada no **cofre criptografado** e nunca aparece em arquivos de configuração.
+Preencha o nome e o host (aba **Geral**) e o usuário (aba **Acesso**), com a **porta** do SSH (22 é a padrão) e a **forma de autenticação**: senha, chave privada, agente SSH ou interativa (servidores com código de verificação). Em **Senha**, digite a senha do servidor: ela é guardada no **cofre criptografado** e nunca aparece em arquivos de configuração.
 
 ![Preenchendo os dados](img/03-preenchido.png)
 
 **Na imagem:**
 
-1. A senha fica no cofre; o campo mostra só pontos.
+1. **Usuário** com que você entra.
+2. **Porta** do SSH.
+3. **Forma de autenticação**.
+4. A senha fica no cofre; o campo mostra só pontos.
 
 > **Atenção:** Para guardar uma senha, o cofre precisa estar **aberto**. Se estiver bloqueado, o aplicativo pede a senha mestra antes de salvar.
 
@@ -237,8 +238,8 @@ Ao apertar **Enter**, abre o diálogo de nova conexão com host, porta e usuári
 
 **Na imagem:**
 
-1. Host, porta e usuário vêm do que você digitou.
-2. Porta extraída do endereço.
+1. O host vem do que você digitou.
+2. Na aba **Acesso** já estão o **usuário** e a **porta** extraídos do endereço.
 3. Salva a conexão **e** abre a sessão.
 
 > **Dica:** A conexão rápida **fica salva** na árvore. Se não quiser guardá-la, exclua-a depois.
@@ -615,7 +616,33 @@ Na conexão, cada campo tem **Herdar da pasta**. Quando marcado, o mesmo campo f
 
 > **Dica:** Cada campo herda **separadamente**: dá para herdar a senha da pasta e ter uma porta própria, por exemplo.
 
-### 9.3 Conferindo com o botão Testar
+### 9.3 Prefixo e sufixo do host na pasta
+
+Quando muitos servidores de uma pasta compartilham o começo (ou o fim) do endereço, defina o **prefixo** e/ou o **sufixo do host** na pasta, por exemplo `10.20.0.` e `.corp`. As conexões da pasta guardam só a **parte que muda**: com o prefixo `10.20.0.`, a conexão `21` conecta em `10.20.0.21`.
+
+![Prefixo e sufixo do host na pasta](img/09-prefixo.png)
+
+**Na imagem:**
+
+1. **Prefixo**: o começo do endereço.
+2. **Sufixo**: o fim do endereço.
+
+> **Dica:** Pastas de dentro podem definir o seu: vale o prefixo (e o sufixo) da pasta **mais próxima** que o define.
+
+### 9.4 A conexão completa o host pela pasta
+
+Numa conexão nova **dentro dessa pasta**, a opção **Completar o host com o prefixo/sufixo da pasta** já vem marcada: o campo **Host** mostra o prefixo e o sufixo ao redor e você digita só o meio. Abaixo, o aplicativo mostra o endereço completo em que vai **conectar**. Desmarque a opção para digitar um endereço inteiro, de outra rede.
+
+![A conexão completa o host pela pasta](img/09-host-completo.png)
+
+**Na imagem:**
+
+1. Só o meio é digitado; o resto vem da pasta.
+2. Desmarque para usar um endereço completo.
+
+> **Atenção:** Conexões que já existiam **não mudam sozinhas**: marque a opção na conexão e deixe no campo Host só a parte final.
+
+### 9.5 Conferindo com o botão Testar
 
 O botão **Testar** usa exatamente os valores efetivos (os herdados incluídos) e só confere se a **autenticação** funciona, sem executar nenhum comando no servidor.
 
@@ -625,7 +652,7 @@ O botão **Testar** usa exatamente os valores efetivos (os herdados incluídos) 
 
 1. Resultado do teste: **autenticação OK**.
 
-### 9.4 Qual valor vale?
+### 9.6 Qual valor vale?
 
 Para cada campo marcado como herdado, vale o valor da **pasta mais próxima** que o define, subindo a partir da pasta onde a conexão está:
 
@@ -652,7 +679,6 @@ No diálogo da conexão, em **Jump host**, escolha **outra conexão já cadastra
 **Na imagem:**
 
 1. A conexão **bastiao** será o caminho até o servidor.
-2. Endereço do servidor final, visto de dentro da rede do bastião.
 
 > **Dica:** Também dá para **encadear** vários saltos (o bastião pode ter o seu próprio jump host) e definir o jump host **na pasta**, para que todas as conexões dela passem por ele (capítulo anterior).
 

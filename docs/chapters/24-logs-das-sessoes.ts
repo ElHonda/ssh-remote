@@ -43,7 +43,7 @@ const chapter: Chapter = {
     await treeRow(page, "web-01").hover();
     await treeRow(page, "web-01").getByTitle("Editar").click();
     const dlg = page.locator(".modal").first();
-    await dlg.getByLabel("Formato do log").scrollIntoViewIfNeeded();
+    await dlg.getByRole("tab", { name: "Logs" }).click();
     await m.step(page, {
       title: "Cada conexão pode escolher",
       text: `No formulário da conexão, **Log da sessão** deixa **usar a preferência global**, **gravar** ou **não gravar**, e **Formato do log** troca o formato só para ela. **Limpar logs antigos desta conexão** apaga sozinho, ao abrir o aplicativo e ao conectar, os logs com **mais de 30 dias** e o que passar de **500 MB** no total (os mais antigos primeiro). **Sem essa opção, nada é apagado sozinho.**`,
