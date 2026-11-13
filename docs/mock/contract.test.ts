@@ -8,7 +8,7 @@ const root = join(__dirname, "..", "..");
 function realCommands(): string[] {
   const lib = readFileSync(join(root, "src-tauri/src/lib.rs"), "utf8");
   const block = lib.match(/generate_handler!\[([\s\S]*?)\]/)?.[1] ?? "";
-  return [...block.matchAll(/commands::(\w+)/g)].map((m) => m[1]);
+  return [...block.matchAll(/(?:commands|popout)::(\w+)/g)].map((m) => m[1]);
 }
 
 /** Comandos chamados pelo frontend: `invoke("nome")` e `invoke<...>("nome")`. */

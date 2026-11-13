@@ -548,6 +548,8 @@
         return sum;
       } finally { mem.transfers.delete(transferId); }
     },
+    close_popout: () => {},
+    close_popout: () => {},
     sftp_cancel: ({ transferId }) => { const f = mem.transfers.get(transferId); if (f) f.cancelled = true; },
     sftp_close: ({ sftpId }) => { mem.sftps.delete(sftpId); },
     session_answer: ({ promptId, answers }) => { const r = pendingPrompts.get(promptId); if (r) { pendingPrompts.delete(promptId); r(answers); } },

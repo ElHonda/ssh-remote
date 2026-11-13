@@ -27,10 +27,13 @@ export function GroupActions({ api, containerApi, group, activePanel }: IDockvie
       api.getWindow().close();
       return;
     }
-    const ok = await containerApi.addPopoutGroup(group, {
-      popoutUrl: "/popout.html",
+    // Só a aba ativa vai para a janela separada (as outras ficam onde estão).
+    // O identificador no endereço deixa o app fechar de verdade esta janela do sistema depois (ver `close_popout`).
+    const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+    const ok = await containerApi.addPopoutGroup(activePanel ?? group, {
+      popoutUrl: `/popout.html?w=${id}`,
       position: { left: window.screenX + 80, top: window.screenY + 80, width: 900, height: 600 },
-      onDidOpen: ({ window: w }) => popoutOpened(w),
+      onDidOpen: ({ window: w }) => popoutOpened(w, id),
     });
     if (!ok) notify("Não foi possível abrir a janela separada", "error");
   };
@@ -41,7 +44,8 @@ export function GroupActions({ api, containerApi, group, activePanel }: IDockvie
       const target = containerApi.groups.find((g) => g.api.location.type === "grid" && g.id !== group.id);
       group.api.moveTo(target ? { group: target, position: "right" } : {});
     } else {
-      containerApi.addFloatingGroup(group, { width: 640, height: 400 });
+      // Só a aba ativa vira painel flutuante (as outras ficam onde estão).
+      containerApi.addFloatingGroup(activePanel ?? group, { width: 640, height: 400 });
     }
   };
 
@@ -63,12 +67,12 @@ export function GroupActions({ api, containerApi, group, activePanel }: IDockvie
       </button>
       <button
         type="button" aria-label={popped ? "Devolver à janela principal" : "Abrir em janela separada"}
-        title={popped ? "Devolver à janela principal (fecha esta janela)" : "Abrir em janela separada (experimental): dá para levar a outro monitor"}
+        title={popped ? "Devolver à janela principal (fecha esta janela)" : "Abrir esta aba em janela separada (experimental): dá para levar a outro monitor"}
         onClick={() => void togglePopout()}
       >
         <Icon name="popout" size={14} />
       </button>
-      <button type="button" title={floating ? "Encaixar na grade" : "Destacar como painel flutuante"} onClick={toggleFloat}>
+      <button type="button" title={floating ? "Encaixar na grade" : "Destacar como painel flutuante (só a aba ativa)"} onClick={toggleFloat}>
         <Icon name={floating ? "dock" : "float"} size={14} />
       </button>
     </div>
