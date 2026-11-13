@@ -39,7 +39,7 @@ const chapter: Chapter = {
       callouts: [{ target: page.getByLabel("Transferências"), at: "tl", label: "Progresso de cada transferência." }],
       notes: [
         { kind: "atencao", text: "Se o arquivo já existir no destino, o aplicativo **pergunta** antes de substituir; nunca sobrescreve em silêncio." },
-        { kind: "dica", text: "Por enquanto só **arquivos** são baixados (pastas inteiras não). Para enviar ou baixar uma pasta, compacte-a antes (por exemplo, em .tar.gz)." },
+        { kind: "dica", text: "Esta lista simples baixa **arquivos**. Para copiar **pastas inteiras**, ou copiar **entre dois servidores**, use a **visão em dois painéis** (próximo capítulo)." },
       ],
     });
 

@@ -70,6 +70,11 @@
       "legend": []
     },
     {
+      "title": "Dá para copiar arquivos de um servidor para outro?",
+      "text": "Dá. Abra a **visão em dois painéis** (botão direito na conexão, **Abrir arquivos em dois painéis**), escolha um servidor em cada lado e copie com **F5** ou arrastando. Também copia **pastas inteiras** e entre **este computador** e os servidores. Veja o capítulo *Arquivos em dois painéis*.",
+      "legend": []
+    },
+    {
       "title": "Posso levar uma sessão para outro monitor?",
       "text": "Sim (recurso experimental): **Abrir em janela separada**, no canto do painel, transforma o grupo de abas numa janela do sistema que você move para onde quiser. As sessões continuam conectadas e fechar a janela as traz de volta. Veja o capítulo *Sessões, abas e painéis*.",
       "legend": []

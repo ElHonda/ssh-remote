@@ -26,6 +26,7 @@ Versão 0.1.0. Este manual é gerado automaticamente (`mise run docs`): não edi
 20. [Snippets: comandos salvos](#20-snippets-comandos-salvos)
 21. [Lembrar e sugerir comandos](#21-lembrar-e-sugerir-comandos)
 22. [Arquivos (SFTP): enviar e baixar](#22-arquivos-sftp-enviar-e-baixar)
+23. [Arquivos em dois painéis (estilo WinSCP)](#23-arquivos-em-dois-paineis-estilo-winscp)
 
 ## 1. Conhecendo a tela
 
@@ -837,15 +838,19 @@ Crie **snippets** (**Ctrl+Shift+P**): comandos salvos que você envia à sessão
 
 Clique com o botão direito na conexão e escolha **Abrir arquivos (SFTP)**. O painel lista as pastas do servidor e deixa **enviar**, **baixar**, **criar pasta**, **renomear** e **apagar** (sempre com confirmação). Veja o capítulo *Arquivos (SFTP)*.
 
-### 13.14 Posso levar uma sessão para outro monitor?
+### 13.14 Dá para copiar arquivos de um servidor para outro?
+
+Dá. Abra a **visão em dois painéis** (botão direito na conexão, **Abrir arquivos em dois painéis**), escolha um servidor em cada lado e copie com **F5** ou arrastando. Também copia **pastas inteiras** e entre **este computador** e os servidores. Veja o capítulo *Arquivos em dois painéis*.
+
+### 13.15 Posso levar uma sessão para outro monitor?
 
 Sim (recurso experimental): **Abrir em janela separada**, no canto do painel, transforma o grupo de abas numa janela do sistema que você move para onde quiser. As sessões continuam conectadas e fechar a janela as traz de volta. Veja o capítulo *Sessões, abas e painéis*.
 
-### 13.15 O aplicativo lembra o que eu digito? E as senhas?
+### 13.16 O aplicativo lembra o que eu digito? E as senhas?
 
 Lembra **os comandos** (para sugerir e repetir), só **neste computador**, e nunca grava **senhas**: o que se digita depois de um pedido de senha, comandos com tokens ou senhas e linhas que começam com espaço ficam de fora. Dá para desligar, guardar só na memória ou apagar tudo em **Preferências > Assistente de comandos**. Veja o capítulo *Lembrar e sugerir comandos*.
 
-### 13.16 Atalhos e gestos úteis
+### 13.17 Atalhos e gestos úteis
 
 | Quero… | Faça |
 |---|---|
@@ -866,7 +871,7 @@ Lembra **os comandos** (para sugerir e repetir), só **neste computador**, e nun
 | Mover conexões entre pastas | **Arraste** e solte na pasta |
 | Ver o que vale numa conexão que herda | **Editar** na conexão |
 
-### 13.17 Atalhos de teclado
+### 13.18 Atalhos de teclado
 
 Os atalhos do aplicativo usam **Ctrl+Shift+…** para **não tomar** as teclas que os programas de terminal usam (Ctrl+C, Ctrl+D, Ctrl+W, Ctrl+F…).
 
@@ -888,7 +893,7 @@ Os atalhos do aplicativo usam **Ctrl+Shift+…** para **não tomar** as teclas q
 
 Com uma caixa de diálogo aberta, os atalhos ficam desativados.
 
-### 13.18 O que este aplicativo ainda não faz
+### 13.19 O que este aplicativo ainda não faz
 
 Hoje ele **não** faz transferência de arquivos (SFTP) nem redirecionamento de portas. Também não abre RDP ou VNC: é só SSH.
 
@@ -1299,7 +1304,7 @@ Clique com o **botão direito** numa conexão e escolha **Abrir arquivos (SFTP)*
 
 > **Atenção:** Se o arquivo já existir no destino, o aplicativo **pergunta** antes de substituir; nunca sobrescreve em silêncio.
 
-> **Dica:** Por enquanto só **arquivos** são baixados (pastas inteiras não). Para enviar ou baixar uma pasta, compacte-a antes (por exemplo, em .tar.gz).
+> **Dica:** Esta lista simples baixa **arquivos**. Para copiar **pastas inteiras**, ou copiar **entre dois servidores**, use a **visão em dois painéis** (próximo capítulo).
 
 ### 22.3 Renomear, criar pasta e apagar
 
@@ -1312,3 +1317,44 @@ O **botão direito** num item oferece **Baixar**, **Renomear** (ou **F2**) e **A
 1. **Apagar** sempre confirma antes.
 
 > **Atenção:** O servidor precisa ter o **SFTP** habilitado (é o padrão do OpenSSH). Se não tiver, o painel avisa e você pode **tentar de novo** depois.
+
+## 23. Arquivos em dois painéis (estilo WinSCP)
+
+Além da lista simples, há uma **visão em dois painéis**, como a do WinSCP: **este computador de um lado e um servidor do outro**, ou **dois servidores lado a lado**. Você **copia** arquivos e **pastas inteiras** de um lado para o outro, inclusive **de um servidor para outro**, sem baixar nada à mão.
+
+### 23.1 Abrindo a visão em dois painéis
+
+Clique com o **botão direito** numa conexão e escolha **Abrir arquivos em dois painéis** (ou use o botão **Dois painéis** na lista simples). À **esquerda** fica **este computador** e à **direita** a conexão. O seletor no topo de cada painel troca a **origem**: **Este computador** ou **qualquer conexão**. A lista simples continua existindo; as duas visões são independentes.
+
+![Abrindo a visão em dois painéis](img/23-paineis.png)
+
+**Na imagem:**
+
+1. Troque a **origem** de cada lado.
+2. **Copiar** a seleção para o outro lado.
+
+> **Dica:** Cada lado navega por conta própria (duplo clique, trilha, **Backspace**, campo de caminho). No Windows, a **trilha** começa em **Unidades** para trocar de disco.
+
+### 23.2 Copiar arquivos e pastas
+
+Selecione o que quer copiar (**Ctrl** ou **Shift** para vários) e use **Copiar para a direita/esquerda**, a tecla **F5** (copia do painel que está ativo, com a borda azul) ou **arraste** os itens de um lado para o outro. **Pastas** vão inteiras, com tudo dentro. Cada cópia aparece embaixo com **progresso**, quantos arquivos faltam e um botão para **cancelar**.
+
+![Copiar arquivos e pastas](img/23-copiar.png)
+
+**Na imagem:**
+
+1. Progresso de cada cópia.
+
+> **Atenção:** Copiar de um **servidor para outro** passa pelo seu computador (os dados descem de um e sobem no outro). Em arquivos grandes, a velocidade é a da sua conexão.
+
+### 23.3 Quando o destino já tem o item
+
+Se algo **já existe** no destino, o aplicativo **pergunta** antes de mexer: **Substituir** (apaga o conteúdo atual dos arquivos repetidos), **Pular os que já existem** (copia só o que falta) ou **Cancelar**. Nada é sobrescrito em silêncio.
+
+![Quando o destino já tem o item](img/23-conflito.png)
+
+**Na imagem:**
+
+1. Copia só o que **falta**.
+
+> **Dica:** Os painéis também **renomeiam** (**F2**), criam pasta (**F7**) e **apagam** (**Delete**, sempre com confirmação e dizendo se é neste computador ou no servidor). Uma cópia cancelada ou com erro **não deixa arquivo pela metade**.

@@ -30,7 +30,7 @@
         },
         {
           "kind": "dica",
-          "text": "Por enquanto só **arquivos** são baixados (pastas inteiras não). Para enviar ou baixar uma pasta, compacte-a antes (por exemplo, em .tar.gz)."
+          "text": "Esta lista simples baixa **arquivos**. Para copiar **pastas inteiras**, ou copiar **entre dois servidores**, use a **visão em dois painéis** (próximo capítulo)."
         }
       ],
       "legend": [
