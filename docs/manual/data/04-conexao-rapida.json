@@ -29,8 +29,8 @@
         }
       ],
       "legend": [
-        "Host, porta e usuário vêm do que você digitou.",
-        "Porta extraída do endereço.",
+        "O host vem do que você digitou.",
+        "Na aba **Acesso** já estão o **usuário** e a **porta** extraídos do endereço.",
         "Salva a conexão **e** abre a sessão."
       ],
       "image": "img/04-dialogo.png"

@@ -14,8 +14,7 @@
         }
       ],
       "legend": [
-        "A conexão **bastiao** será o caminho até o servidor.",
-        "Endereço do servidor final, visto de dentro da rede do bastião."
+        "A conexão **bastiao** será o caminho até o servidor."
       ],
       "image": "img/10-escolher.png"
     },

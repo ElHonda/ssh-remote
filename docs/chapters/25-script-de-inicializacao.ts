@@ -13,6 +13,7 @@ const chapter: Chapter = {
     await treeRow(page, "web-01").hover();
     await treeRow(page, "web-01").getByTitle("Editar").click();
     const dlg = page.locator(".modal").first();
+    await dlg.getByRole("tab", { name: "Terminal" }).click();
     const script = dlg.getByLabel("Script de inicialização", { exact: true });
     await dlg.locator(".fld", { hasText: "Script de inicialização" }).getByLabel("Herdar da pasta").uncheck().catch(() => undefined);
     await script.fill("cd /var/log\nexport AMBIENTE=producao\necho pronto");

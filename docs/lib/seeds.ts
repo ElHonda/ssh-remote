@@ -5,7 +5,7 @@ export const VAULT_PASSWORD = "senha-do-manual";
 
 type Obj = Record<string, unknown>;
 
-export const NO_INHERIT = { user: false, port: false, auth: false, jump_host: false, auto_reconnect: false, startup_script: false };
+export const NO_INHERIT = { user: false, port: false, auth: false, jump_host: false, auto_reconnect: false, startup_script: false, host: false };
 
 export function conn(o: Obj & { id: string; name: string; host: string }): Obj {
   return {

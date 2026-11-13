@@ -16,15 +16,13 @@ const chapter: Chapter = {
     await expect(dlg.getByRole("heading", { name: "Nova conexão" })).toBeVisible();
     await m.step(page, {
       title: "O diálogo de nova conexão",
-      text: `Clique em **＋** na barra lateral (ou em **Criar conexão**, quando a lista está vazia). Os campos obrigatórios são **Nome**, **Host** e **Usuário**.`,
+      text: `Clique em **＋** na barra lateral (ou em **Criar conexão**, quando a lista está vazia). O formulário tem **abas** na lateral: **Geral** (nome, pasta, host, descrição e cor), **Acesso** (usuário, porta, autenticação e jump host), **Terminal** (mouse, reconexão e script de inicialização) e **Logs**. Os campos obrigatórios são **Nome**, **Host** e **Usuário**.`,
       shot: "dialogo",
       crop: dlg,
       callouts: [
         { target: labeled(dlg, "Nome"), label: "**Nome** que aparece na árvore." },
         { target: labeled(dlg, "Host"), label: "**Host**: nome ou endereço IP do servidor." },
-        { target: field(dlg, "Usuário"), label: "**Usuário** com que você entra." },
-        { target: field(dlg, "Porta"), label: "**Porta** do SSH (22 é a padrão)." },
-        { target: dlg.locator(".seg"), label: "**Forma de autenticação**: senha, chave privada, agente SSH ou interativa (servidores com código de verificação)." },
+        { target: dlg.getByRole("tablist"), at: "tr", label: "As **abas**: a de **Acesso** tem usuário, porta e autenticação." },
         { target: dlg.getByLabel("Conectar ao salvar"), label: "Marque para **abrir a sessão** assim que salvar." },
       ],
       notes: [{ kind: "dica", text: "Os campos com **Herdar da pasta** pegam o valor definido pela pasta. Veja o capítulo *Pastas que passam valores adiante*." }],
@@ -32,14 +30,20 @@ const chapter: Chapter = {
 
     await labeled(dlg, "Nome").fill("app-01");
     await labeled(dlg, "Host").fill("10.50.0.7");
+    await dlg.getByRole("tab", { name: "Acesso" }).click();
     await field(dlg, "Usuário").fill("suporte");
     await dlg.locator('input[type="password"]').fill("senha-do-servidor");
     await m.step(page, {
       title: "Preenchendo os dados",
-      text: `Preencha o nome, o host e o usuário. Em **Senha**, digite a senha do servidor: ela é guardada no **cofre criptografado** e nunca aparece em arquivos de configuração.`,
+      text: `Preencha o nome e o host (aba **Geral**) e o usuário (aba **Acesso**), com a **porta** do SSH (22 é a padrão) e a **forma de autenticação**: senha, chave privada, agente SSH ou interativa (servidores com código de verificação). Em **Senha**, digite a senha do servidor: ela é guardada no **cofre criptografado** e nunca aparece em arquivos de configuração.`,
       shot: "preenchido",
       crop: dlg,
-      callouts: [{ target: dlg.locator('input[type="password"]'), label: "A senha fica no cofre; o campo mostra só pontos." }],
+      callouts: [
+        { target: field(dlg, "Usuário"), label: "**Usuário** com que você entra." },
+        { target: field(dlg, "Porta"), label: "**Porta** do SSH." },
+        { target: dlg.locator(".seg").first(), label: "**Forma de autenticação**." },
+        { target: dlg.locator('input[type="password"]'), label: "A senha fica no cofre; o campo mostra só pontos." },
+      ],
       notes: [{ kind: "atencao", text: "Para guardar uma senha, o cofre precisa estar **aberto**. Se estiver bloqueado, o aplicativo pede a senha mestra antes de salvar." }],
     });
 

@@ -1,7 +1,7 @@
 import { expect } from "@playwright/test";
 import type { Chapter } from "../lib/manual";
 import { labSeed } from "../lib/seeds";
-import { field, labeled, modal, ready } from "../lib/actions";
+import { labeled, modal, ready } from "../lib/actions";
 
 const chapter: Chapter = {
   id: "conexao-rapida",
@@ -36,8 +36,8 @@ const chapter: Chapter = {
       shot: "dialogo",
       crop: dlg,
       callouts: [
-        { target: labeled(dlg, "Host"), label: "Host, porta e usuário vêm do que você digitou." },
-        { target: field(dlg, "Porta"), label: "Porta extraída do endereço." },
+        { target: labeled(dlg, "Host"), label: "O host vem do que você digitou." },
+        { target: dlg.getByRole("tab", { name: "Acesso" }), at: "tr", label: "Na aba **Acesso** já estão o **usuário** e a **porta** extraídos do endereço." },
         { target: dlg.getByRole("button", { name: "Salvar e conectar" }), label: "Salva a conexão **e** abre a sessão." },
       ],
       notes: [{ kind: "dica", text: "A conexão rápida **fica salva** na árvore. Se não quiser guardá-la, exclua-a depois." }],
