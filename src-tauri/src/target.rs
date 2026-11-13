@@ -93,11 +93,13 @@ fn build_one(
     };
     let port = eff.port.value;
     Ok(Target {
-        host: c.host.clone(),
+        host: eff.host.value.clone(),
         port,
         user: user.to_string(),
         auth,
-        known_fingerprint: known_hosts.get(&format!("{}:{}", c.host, port)).cloned(),
+        known_fingerprint: known_hosts
+            .get(&format!("{}:{}", eff.host.value, port))
+            .cloned(),
         via: vec![],
         keepalive: Keepalive::default(),
     })
@@ -300,6 +302,26 @@ mod tests {
             build_target(&tree, &none(), None, "c", None).unwrap().auth,
             Auth::Agent
         ));
+    }
+
+    #[test]
+    fn the_target_uses_the_host_completed_by_the_folder_and_its_known_key() {
+        let mut c = conn("c");
+        c.host = "21".into();
+        c.port = 22;
+        c.user = "ana".into();
+        c.use_agent = true;
+        c.inherit.host = true;
+        let d = FolderDefaults {
+            host_prefix: Some("10.51.10.".into()),
+            ..Default::default()
+        };
+        let tree = vec![folder("f", d, vec![node(c)])];
+        let mut known = none();
+        known.insert("10.51.10.21:22".into(), "SHA256:abc".into());
+        let t = build_target(&tree, &known, None, "c", None).unwrap();
+        assert_eq!(t.host, "10.51.10.21");
+        assert_eq!(t.known_fingerprint.as_deref(), Some("SHA256:abc"));
     }
 
     #[test]
@@ -562,6 +584,8 @@ mod tests {
                             c.use_agent = true;
                             c.key_path = None;
                             c.inherit.auth = false;
+                            // O foco é a cadeia: o host fica como está (a conclusão pela pasta tem teste próprio).
+                            c.inherit.host = false;
                         }
                         Node::Folder(f) => {
                             map(&mut f.defaults.jump_host);

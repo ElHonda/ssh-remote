@@ -546,6 +546,7 @@ mod tests {
             jump_host: false,
             auto_reconnect: false,
             startup_script: false,
+            host: false,
         };
 
         let p = plan(
@@ -763,6 +764,8 @@ mod tests {
                 jump_host: Some("bastiao".into()),
                 auto_reconnect: Some(true),
                 startup_script: None,
+                host_prefix: None,
+                host_suffix: None,
             },
         };
         // O arquivo define só a porta.
@@ -863,6 +866,7 @@ mod tests {
                         jump_host: c.inherit.jump_host,
                         auto_reconnect: c.inherit.auto_reconnect,
                         startup_script: c.inherit.startup_script,
+                        host: c.inherit.host,
                     };
                     out.push(Node::Connection(c));
                 }

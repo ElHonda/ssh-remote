@@ -66,6 +66,12 @@ pub struct FolderDefaults {
     /// Script de inicialização do terminal (várias linhas) que as conexões da pasta herdam.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub startup_script: Option<String>,
+    /// Começo do host que as conexões da pasta completam (ex.: «10.51.10.» + «21» = 10.51.10.21).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub host_prefix: Option<String>,
+    /// Fim do host que as conexões da pasta completam (ex.: «web» + «.corp.local»).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub host_suffix: Option<String>,
 }
 
 impl FolderDefaults {
@@ -90,6 +96,9 @@ pub struct Inherit {
     pub auto_reconnect: bool,
     #[serde(default)]
     pub startup_script: bool,
+    /// O host da conexão é só a parte do meio: o prefixo e o sufixo vêm da pasta.
+    #[serde(default)]
+    pub host: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
