@@ -4911,6 +4911,7 @@ dependencies = [
  "aws-lc-sys",
  "base64 0.22.1",
  "chacha20poly1305",
+ "chrono",
  "dirs 5.0.1",
  "keyring",
  "pbkdf2 0.12.2",
