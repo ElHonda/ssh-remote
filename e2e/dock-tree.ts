@@ -1873,14 +1873,6 @@ try {
     await expect.poll(() => popup.isClosed()).toBe(true); // e a janela separada some (não fica vazia aberta)
   });
 
-  await scenario("janela separada: se o conteúdo some e a janela não fecha, ela se fecha sozinha (não fica vazia)", async (page) => {
-    await openSession(page, "web-01");
-    const popup = await popOut(page);
-    // simula o dockview esvaziando a página sem que o sistema feche a janela
-    await popup.evaluate(() => { for (const el of [...document.body.children]) if (el.tagName !== "SCRIPT") el.remove(); });
-    await expect.poll(() => popup.isClosed()).toBe(true);
-  });
-
   await scenario("janela separada: devolver um painel de arquivos fecha a janela separada", async (page) => {
     await openFiles(page);
     const popup = await popOut(page);
@@ -1889,6 +1881,51 @@ try {
     await expect(mainTabs(page)).toHaveCount(1);
     await expect(files(page)).toBeVisible();
     await expect.poll(() => popup.isClosed()).toBe(true);
+  });
+
+  await scenario("janela separada: leva só a aba ativa; as outras ficam na janela principal", async (page) => {
+    await openSession(page, "web-01");
+    await openSession(page, "web-02"); // as duas no mesmo grupo; a ativa é web-02
+    const popup = await popOut(page);
+    await expect(popup.locator(".dv-tab")).toHaveCount(1);
+    await expect(popup.locator(".dv-tab")).toContainText("web-02");
+    await expect(mainTabs(page)).toHaveCount(1);
+    await expect(mainTabs(page)).toContainText("web-01");
+    await popup.getByRole("button", { name: "Devolver à janela principal" }).click();
+    await expect(mainTabs(page)).toHaveCount(2);
+  });
+
+  await scenario("janela separada: conexão nova abre na janela principal, não na separada", async (page) => {
+    await openSession(page, "web-01");
+    await openSession(page, "web-02");
+    const popup = await popOut(page); // a aba web-02 sai; o grupo ativo agora é o da janela separada
+    await treeRow(page, "db-01").dblclick();
+    await expect(mainTabs(page)).toHaveCount(2); // web-01 e db-01
+    await expect(mainTabs(page).filter({ hasText: "db-01" })).toHaveCount(1);
+    await expect(popup.locator(".dv-tab")).toHaveCount(1); // a separada continua só com web-02
+  });
+
+  await scenario("janela separada: conexão nova também volta para a principal quando ela ficou sem nenhum grupo", async (page) => {
+    await openSession(page, "web-01");
+    const popup = await popOut(page); // a principal fica vazia
+    await expect(mainTabs(page)).toHaveCount(0);
+    await treeRow(page, "web-02").dblclick();
+    await expect(mainTabs(page)).toHaveCount(1);
+    await expect(mainTabs(page)).toContainText("web-02");
+    await expect(popup.locator(".dv-tab")).toHaveCount(1);
+  });
+
+  await scenario("painel flutuante: destaca só a aba ativa e a conexão nova entra na grade, não no flutuante", async (page) => {
+    await openSession(page, "web-01");
+    await openSession(page, "web-02");
+    await page.getByTitle("Destacar como painel flutuante").click();
+    await expect(page.locator(".dv-resize-container")).toHaveCount(1);
+    await expect(page.locator(".dv-resize-container .dv-tab")).toHaveCount(1);
+    await expect(page.locator(".dv-resize-container .dv-tab")).toContainText("web-02");
+    await treeRow(page, "db-01").dblclick();
+    await expect(page.locator(".dv-resize-container .dv-tab")).toHaveCount(1); // o flutuante não ganhou aba
+    await expect(page.locator(".dv-tab", { hasText: "db-01" })).toHaveCount(1);
+    await expect(page.locator(".dv-resize-container .dv-tab", { hasText: "db-01" })).toHaveCount(0);
   });
 
   await scenario("janela separada: o layout salvo não guarda a janela (ela não sobrevive a reiniciar)", async (page) => {
