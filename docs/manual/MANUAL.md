@@ -28,6 +28,7 @@ Versão 0.1.0. Este manual é gerado automaticamente (`mise run docs`): não edi
 22. [Arquivos (SFTP): enviar e baixar](#22-arquivos-sftp-enviar-e-baixar)
 23. [Arquivos em dois painéis (estilo WinSCP)](#23-arquivos-em-dois-paineis-estilo-winscp)
 24. [Logs das sessões](#24-logs-das-sessoes)
+25. [Script de inicialização do terminal](#25-script-de-inicializacao-do-terminal)
 
 ## 1. Conhecendo a tela
 
@@ -835,27 +836,31 @@ Use a **transmissão de digitação** (**Ctrl+Shift+B**): marque as sessões e o
 
 Crie **snippets** (**Ctrl+Shift+P**): comandos salvos que você envia à sessão ativa com dois toques, executando ou só colando no prompt. Veja o capítulo *Snippets: comandos salvos*.
 
-### 13.13 As sessões ficam gravadas? Onde estão os logs?
+### 13.13 Dá para rodar comandos sozinho quando conecto?
+
+Dá: o **script de inicialização** da conexão (ou da pasta, herdado) digita as linhas na sessão quando o terminal inicia e a cada reconexão. Veja o capítulo *Script de inicialização do terminal*.
+
+### 13.14 As sessões ficam gravadas? Onde estão os logs?
 
 Sim, por padrão cada sessão é gravada em um arquivo de log **neste computador** (aparece o selo **REC** no terminal). Clique no selo para abrir a pasta. Dá para desligar, trocar o formato e a pasta em **Preferências > Logs das sessões**, e cada conexão pode escolher o contrário. Veja o capítulo *Logs das sessões*.
 
-### 13.14 Como envio ou baixo arquivos?
+### 13.15 Como envio ou baixo arquivos?
 
 Clique com o botão direito na conexão e escolha **Abrir arquivos (SFTP)**. O painel lista as pastas do servidor e deixa **enviar**, **baixar**, **criar pasta**, **renomear** e **apagar** (sempre com confirmação). Veja o capítulo *Arquivos (SFTP)*.
 
-### 13.15 Dá para copiar arquivos de um servidor para outro?
+### 13.16 Dá para copiar arquivos de um servidor para outro?
 
 Dá. Abra os arquivos (botão direito na conexão, **Abrir arquivos (SFTP)**), troque a visão para **Dois painéis** no topo do painel, escolha um servidor em cada lado e copie com **F5** ou arrastando. Também copia **pastas inteiras** e entre **este computador** e os servidores. Veja o capítulo *Arquivos em dois painéis*.
 
-### 13.16 Posso levar uma sessão para outro monitor?
+### 13.17 Posso levar uma sessão para outro monitor?
 
 Sim (recurso experimental): **Abrir em janela separada**, no canto do painel, transforma a **aba ativa** numa janela do sistema que você move para onde quiser (as outras abas ficam onde estão). A sessão continua conectada e fechar a janela a traz de volta. Conexões novas sempre abrem na janela principal. Veja o capítulo *Sessões, abas e painéis*.
 
-### 13.17 O aplicativo lembra o que eu digito? E as senhas?
+### 13.18 O aplicativo lembra o que eu digito? E as senhas?
 
 Lembra **os comandos** (para sugerir e repetir), só **neste computador**, e nunca grava **senhas**: o que se digita depois de um pedido de senha, comandos com tokens ou senhas e linhas que começam com espaço ficam de fora. Dá para desligar, guardar só na memória ou apagar tudo em **Preferências > Assistente de comandos**. Veja o capítulo *Lembrar e sugerir comandos*.
 
-### 13.18 Atalhos e gestos úteis
+### 13.19 Atalhos e gestos úteis
 
 | Quero… | Faça |
 |---|---|
@@ -876,7 +881,7 @@ Lembra **os comandos** (para sugerir e repetir), só **neste computador**, e nun
 | Mover conexões entre pastas | **Arraste** e solte na pasta |
 | Ver o que vale numa conexão que herda | **Editar** na conexão |
 
-### 13.19 Atalhos de teclado
+### 13.20 Atalhos de teclado
 
 Os atalhos do aplicativo usam **Ctrl+Shift+…** para **não tomar** as teclas que os programas de terminal usam (Ctrl+C, Ctrl+D, Ctrl+W, Ctrl+F…).
 
@@ -898,7 +903,7 @@ Os atalhos do aplicativo usam **Ctrl+Shift+…** para **não tomar** as teclas q
 
 Com uma caixa de diálogo aberta, os atalhos ficam desativados.
 
-### 13.20 O que este aplicativo ainda não faz
+### 13.21 O que este aplicativo ainda não faz
 
 Hoje ele **não** faz transferência de arquivos (SFTP) nem redirecionamento de portas. Também não abre RDP ou VNC: é só SSH.
 
@@ -1403,3 +1408,45 @@ No formulário da conexão, **Log da sessão** deixa **usar a preferência globa
 
 1. Gravar, não gravar ou o global.
 2. Limpeza automática, só se você ligar.
+
+## 25. Script de inicialização do terminal
+
+Sempre começa a sessão do mesmo jeito? Entrar numa pasta, ativar um ambiente, exportar uma variável? O **script de inicialização** faz isso por você: são linhas de comando que o aplicativo **digita na sessão** assim que o terminal inicia. Ele roda **também a cada reconexão**, porque a sessão nova é um terminal novo.
+
+### 25.1 Escrevendo o script na conexão
+
+No formulário da conexão, o campo **Script de inicialização** aceita **uma linha por comando**. Linhas em branco são ignoradas. Cada linha é digitada **na ordem** e o aplicativo **espera o prompt voltar** antes de mandar a próxima, então um comando demorado não é atropelado.
+
+![Escrevendo o script na conexão](img/25-campo.png)
+
+**Na imagem:**
+
+1. Uma linha por comando, na ordem em que devem rodar.
+
+> **Atenção:** **Não coloque senhas** no script: ele fica salvo em texto no arquivo de conexões. Para senhas, use o cofre.
+
+### 25.2 O que acontece ao conectar
+
+Ao conectar, o aplicativo espera o **primeiro prompt** e digita as linhas como se fossem suas (você as vê na tela). Enquanto roda, aparece o aviso **Script de inicialização: linha X de N**, com o botão **Pular** para interromper o que falta. Se o terminal não voltar ao prompt a tempo, o script **para** e avisa.
+
+![O que acontece ao conectar](img/25-rodando.png)
+
+**Na imagem:**
+
+1. As linhas do script, digitadas na sessão.
+
+> **Dica:** O que o script digita **não entra no histórico** do assistente de comandos e **não vai para a transmissão** de digitação. A saída aparece normalmente no **log** da sessão.
+
+### 25.3 Um script para a pasta inteira
+
+Uma **pasta** também pode definir o script (em **Padrões da pasta**). As conexões de dentro que marcarem **Herdar da pasta** no campo do script usam o da pasta mais próxima; com a herança ligada, o campo da conexão fica **desabilitado** e mostra o texto herdado. Desmarque **Herdar da pasta** para escrever um script só da conexão.
+
+![Um script para a pasta inteira](img/25-pasta.png)
+
+**Na imagem:**
+
+1. O script que as conexões da pasta herdam.
+
+> **Atenção:** **Importar** um arquivo (do mRemoteNG, do `~/.ssh/config` ou um JSON exportado) **nunca traz scripts**: eles são descartados e o relatório avisa. Assim, um arquivo de terceiros não consegue fazer o aplicativo digitar comandos nos seus servidores. A **exportação** mantém os scripts, mas ao importar de volta é preciso reescrevê-los.
+
+> **Dica:** O **Testar** da conexão **nunca roda o script**: ele só autentica e desconecta.
