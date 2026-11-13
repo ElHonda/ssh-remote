@@ -6,7 +6,7 @@
   "steps": [
     {
       "title": "Abrindo a visão em dois painéis",
-      "text": "Clique com o **botão direito** numa conexão e escolha **Abrir arquivos em dois painéis** (ou use o botão **Dois painéis** na lista simples). À **esquerda** fica **este computador** e à **direita** a conexão. O seletor no topo de cada painel troca a **origem**: **Este computador** ou **qualquer conexão**. A lista simples continua existindo; as duas visões são independentes.",
+      "text": "Abra o painel de arquivos pelo caminho de sempre (**botão direito** na conexão, **Abrir arquivos (SFTP)**) e, na barra do topo, troque **Lista** por **Dois painéis**. É a **mesma aba** e a mesma conexão; dá para voltar à lista quando quiser, e o aplicativo **lembra a última visão** escolhida para abrir a próxima aba do mesmo jeito. À **esquerda** fica **este computador** e à **direita** a conexão. O seletor no topo de cada painel troca a **origem**: **Este computador** ou **qualquer conexão**. ",
       "notes": [
         {
           "kind": "dica",
@@ -14,6 +14,7 @@
         }
       ],
       "legend": [
+        "Troque a **visão** (Lista ou Dois painéis).",
         "Troque a **origem** de cada lado.",
         "**Copiar** a seleção para o outro lado."
       ],

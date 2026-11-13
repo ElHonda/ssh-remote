@@ -71,7 +71,7 @@
     },
     {
       "title": "Dá para copiar arquivos de um servidor para outro?",
-      "text": "Dá. Abra a **visão em dois painéis** (botão direito na conexão, **Abrir arquivos em dois painéis**), escolha um servidor em cada lado e copie com **F5** ou arrastando. Também copia **pastas inteiras** e entre **este computador** e os servidores. Veja o capítulo *Arquivos em dois painéis*.",
+      "text": "Dá. Abra os arquivos (botão direito na conexão, **Abrir arquivos (SFTP)**), troque a visão para **Dois painéis** no topo do painel, escolha um servidor em cada lado e copie com **F5** ou arrastando. Também copia **pastas inteiras** e entre **este computador** e os servidores. Veja o capítulo *Arquivos em dois painéis*.",
       "legend": []
     },
     {
