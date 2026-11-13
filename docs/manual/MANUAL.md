@@ -401,7 +401,7 @@ Precisa de **dois terminais no mesmo servidor**? Clique em **Duplicar sessão** 
 
 ### 6.6 Painéis flutuantes
 
-Clique em **Destacar como painel flutuante** (o ícone de janela sobreposta) para soltar o grupo de abas **por cima** da tela, como uma janela: arraste pelo cabeçalho para mover e pelas bordas para redimensionar. Para devolver, clique em **Encaixar na grade**. Os painéis flutuantes também são guardados e reabertos com o resto do layout.
+Clique em **Destacar como painel flutuante** (o ícone de janela sobreposta) para soltar a **aba ativa** **por cima** da tela, como uma janela: arraste pelo cabeçalho para mover e pelas bordas para redimensionar. Para devolver, clique em **Encaixar na grade**. Os painéis flutuantes também são guardados e reabertos com o resto do layout.
 
 ![Painéis flutuantes](img/06-flutuante.png)
 
@@ -479,7 +479,7 @@ Clique com o **botão direito** no terminal para abrir o menu: **Copiar** (ativo
 
 ### 6.12 Janela separada (experimental)
 
-Para levar uma sessão **para fora da janela principal** (por exemplo, para **outro monitor**), clique em **Abrir em janela separada** (o ícone de seta para fora, no canto do painel). O grupo de abas vira uma **janela do sistema**, com as mesmas abas, o mesmo terminal e os mesmos botões. As sessões **continuam conectadas**: elas não são reabertas. Para trazer de volta, clique em **Devolver à janela principal** ou simplesmente **feche a janela**.
+Para levar uma sessão **para fora da janela principal** (por exemplo, para **outro monitor**), clique em **Abrir em janela separada** (o ícone de seta para fora, no canto do painel). A **aba ativa** vira uma **janela do sistema** (as outras abas ficam onde estão), com o mesmo terminal e os mesmos botões. As sessões **continuam conectadas**: elas não são reabertas. Para trazer de volta, clique em **Devolver à janela principal** ou simplesmente **feche a janela**.
 
 ![Janela separada (experimental)](img/06-janela-separada.png)
 
@@ -844,7 +844,7 @@ Dá. Abra os arquivos (botão direito na conexão, **Abrir arquivos (SFTP)**), t
 
 ### 13.15 Posso levar uma sessão para outro monitor?
 
-Sim (recurso experimental): **Abrir em janela separada**, no canto do painel, transforma o grupo de abas numa janela do sistema que você move para onde quiser. As sessões continuam conectadas e fechar a janela as traz de volta. Veja o capítulo *Sessões, abas e painéis*.
+Sim (recurso experimental): **Abrir em janela separada**, no canto do painel, transforma a **aba ativa** numa janela do sistema que você move para onde quiser (as outras abas ficam onde estão). A sessão continua conectada e fechar a janela a traz de volta. Conexões novas sempre abrem na janela principal. Veja o capítulo *Sessões, abas e painéis*.
 
 ### 13.16 O aplicativo lembra o que eu digito? E as senhas?
 
