@@ -78,7 +78,7 @@ describe("cloneNode", () => {
   });
 
   it("não compartilha o objeto `inherit` com o original", () => {
-    const orig = { ...c("a"), inherit: { user: true, port: false, auth: false, jump_host: false, auto_reconnect: false } };
+    const orig = { ...c("a"), inherit: { user: true, port: false, auth: false, jump_host: false, auto_reconnect: false, startup_script: false } };
     const { node } = cloneNode(orig);
     expect(node.kind === "connection" && node.inherit).toEqual(orig.inherit);
     expect(node.kind === "connection" && node.inherit).not.toBe(orig.inherit);

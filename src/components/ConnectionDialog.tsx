@@ -174,6 +174,13 @@ function FolderForm({ target, onSave, onCancel, connections }: Props & { target:
               reconectar automaticamente se a conexão cair
             </label>
           </div>
+          <div className="defrow top">
+            <label className="check"><input type="checkbox" checked={f.scriptOn} onChange={(e) => set("scriptOn", e.target.checked)} /> Script de inicialização</label>
+            <textarea
+              aria-label="Script de inicialização padrão" rows={4} spellCheck={false} disabled={!f.scriptOn} value={f.script}
+              onChange={(e) => set("script", e.target.value)} placeholder={"cd /var/www\nsource venv/bin/activate"}
+            />
+          </div>
         </div>
 
         {error && <p className="error">{error}</p>}
@@ -216,6 +223,7 @@ function ConnectionForm({ target, onSave, onCancel, connections }: Props & { tar
     const next: Connection = {
       ...c, name: c.name.trim(), host: c.host.trim(), user: c.user.trim(), inherit: inh,
       key_path: useKey ? c.key_path || null : null, use_agent: method === "agent", interactive: method === "interactive", jump_host: c.jump_host || null,
+      startup_script: (c.startup_script ?? "").trim() ? c.startup_script : null,
     };
     if (!inh.auth && useKey && !next.key_path) return setError("Escolha o arquivo da chave privada");
     const err = validateConnection(next, inh.user && !!viewField(view, "user"));
@@ -370,6 +378,18 @@ function ConnectionForm({ target, onSave, onCancel, connections }: Props & { tar
                 Reconectar automaticamente se a conexão cair
               </label>
               <InheritToggle checked={inh.auto_reconnect} onChange={(v) => setInh("auto_reconnect", v)} />
+            </div>
+
+            <div className="fld">
+              <div className="fld-head"><span>Script de inicialização</span><InheritToggle checked={inh.startup_script} onChange={(v) => setInh("startup_script", v)} /></div>
+              <textarea
+                aria-label="Script de inicialização" rows={4} spellCheck={false} disabled={inh.startup_script}
+                value={inh.startup_script ? viewField(view, "startup_script")?.value ?? "" : c.startup_script ?? ""}
+                onChange={(e) => set("startup_script", e.target.value)}
+                title={inh.startup_script ? inheritedTitle(viewField(view, "startup_script")) : undefined}
+                placeholder={"cd /var/www\nsource venv/bin/activate"}
+              />
+              <p className="hint">Cada linha é digitada na sessão quando o terminal inicia e a cada reconexão. Não coloque senhas aqui.</p>
             </div>
           </div>
         </div>

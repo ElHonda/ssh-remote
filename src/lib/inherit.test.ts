@@ -10,7 +10,7 @@ const base = (over: Partial<DefaultsForm> = {}): DefaultsForm => ({ ...emptyDefa
 
 describe("defaultsFromForm", () => {
   it("campos desligados viram null; ligados levam o valor (aparado)", () => {
-    expect(defaultsFromForm(base(), "f", false)).toEqual({ user: null, port: null, auth: null, jump_host: null, auto_reconnect: null });
+    expect(defaultsFromForm(base(), "f", false)).toEqual({ user: null, port: null, auth: null, jump_host: null, auto_reconnect: null, startup_script: null });
     const d = defaultsFromForm(base({ userOn: true, user: "  deploy ", portOn: true, port: 2200, autoOn: true, auto: false }), "f", false);
     expect(d.user).toBe("deploy");
     expect(d.port).toBe(2200);
@@ -34,9 +34,9 @@ describe("defaultsFromForm", () => {
 
 describe("formFromDefaults", () => {
   it("faz o caminho de volta", () => {
-    const d: FolderDefaults = { user: "u", port: 2222, auth: { method: "key", key_path: "/k" }, jump_host: "j", auto_reconnect: false };
+    const d: FolderDefaults = { user: "u", port: 2222, auth: { method: "key", key_path: "/k" }, jump_host: "j", auto_reconnect: false, startup_script: "cd /srv\nls" };
     const f = formFromDefaults(d);
-    expect(f).toMatchObject({ userOn: true, user: "u", portOn: true, port: 2222, authOn: true, authMethod: "key", keyPath: "/k", jumpOn: true, jump: "j", autoOn: true, auto: false });
+    expect(f).toMatchObject({ userOn: true, user: "u", portOn: true, port: 2222, authOn: true, authMethod: "key", keyPath: "/k", jumpOn: true, jump: "j", autoOn: true, auto: false, scriptOn: true, script: "cd /srv\nls" });
     expect(defaultsFromForm(f, "x", false)).toEqual({ ...d, auth: { method: "key", key_path: "/k", secret_ref: null } });
   });
   it("pasta sem padrões (ou arquivo antigo, sem o campo) = tudo desligado", () => {
@@ -61,6 +61,7 @@ describe("ida e volta (propriedade, com sementes)", () => {
         auth: r() < 0.5 ? (["password", "key", "agent"] as const).map((m) => ({ method: m }))[Math.floor(r() * 3)] : null,
         jump_host: r() < 0.5 ? `j${seed}` : null,
         auto_reconnect: r() < 0.5 ? r() < 0.5 : null,
+        startup_script: r() < 0.5 ? `echo ${seed}\nls` : null,
       };
       if (d.auth?.method === "key") d.auth = { method: "key", key_path: `/k/${seed}`, secret_ref: null };
       else if (d.auth?.method === "password") d.auth = { method: "password", key_path: null, secret_ref: "pasta" };
@@ -161,5 +162,18 @@ describe("validateConnection", () => {
     const legacy = { ...ok } as Partial<Connection>;
     delete legacy.inherit;
     expect(validateConnection(legacy as Connection)).toBeNull();
+  });
+});
+
+describe("script de inicialização na pasta", () => {
+  it("vazio ou só espaços não vira script; o valor ligado vai como está (várias linhas)", () => {
+    expect(defaultsFromForm(base({ scriptOn: true, script: "  \n " }), "f", false).startup_script).toBeNull();
+    expect(defaultsFromForm(base({ scriptOn: false, script: "ls" }), "f", false).startup_script).toBeNull();
+    expect(defaultsFromForm(base({ scriptOn: true, script: "cd /a\nls" }), "f", false).startup_script).toBe("cd /a\nls");
+  });
+  it("valida tamanho e linhas só quando o campo está ligado", () => {
+    const longo = Array.from({ length: 101 }, (_, i) => `echo ${i}`).join("\n");
+    expect(validateDefaultsForm(base({ scriptOn: true, script: longo }))).toMatch(/linhas demais/);
+    expect(validateDefaultsForm(base({ scriptOn: false, script: longo }))).toBeNull();
   });
 });

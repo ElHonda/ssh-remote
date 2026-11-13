@@ -24,6 +24,8 @@ import { TerminalAssist, type AssistView } from "../lib/terminal-assist";
 import { commandHistory } from "../lib/history-store";
 import { AssistList } from "./AssistList";
 import { useAskPrompt } from "../lib/prompt-context";
+import { StartupRunner, scriptLines, validateScript } from "../lib/startup-script";
+import { looksLikeShellPrompt } from "../lib/secrets";
 
 export interface TerminalParams {
   connId: string;
@@ -58,6 +60,10 @@ export function TerminalPane({ params, api: panel }: IDockviewPanelProps<Termina
   const [assistNote, setAssistNote] = useState<string | null>(null);
   /** Arquivo de log da sessão (null = não está gravando). */
   const [logPath, setLogPath] = useState<string | null>(null);
+  /** Script de inicialização em andamento (linha atual e total) e o aviso de por que ele parou. */
+  const [scriptRun, setScriptRun] = useState<{ step: number; total: number } | null>(null);
+  const [scriptNote, setScriptNote] = useState<string | null>(null);
+  const runnerRef = useRef<StartupRunner | null>(null);
   const confirm = useConfirm();
   const confirmRef = useRef(confirm);
   confirmRef.current = confirm;
@@ -104,10 +110,25 @@ export function TerminalPane({ params, api: panel }: IDockviewPanelProps<Termina
     const abort = new AbortController();
     // Assistente de comandos (histórico, sugestão e escolha com ↑). `assist` é lido pelo `write` abaixo.
     let assist: TerminalAssist | undefined;
+    // Quando a saída do servidor chegou pela última vez (o script só segue quando ela para).
+    let lastOutputAt = Date.now();
+    let noteTimer: ReturnType<typeof setTimeout> | undefined;
+    const showScriptNote = (text: string) => {
+      setScriptNote(text);
+      clearTimeout(noteTimer);
+      noteTimer = setTimeout(() => setScriptNote(null), 9000);
+    };
+    /** O cursor está depois do prompt de um shell e a saída parou há um instante? */
+    const terminalReady = () => {
+      if (Date.now() - lastOutputAt < 250) return false;
+      const b = term.buffer.active;
+      const line = b.getLine(b.baseY + b.cursorY)?.translateToString(true, 0, b.cursorX) ?? "";
+      return looksLikeShellPrompt(line);
+    };
     const c = new SessionController(
       sessionApi,
       {
-        write: (d) => { term.write(d); assist?.onOutput(d); },
+        write: (d) => { lastOutputAt = Date.now(); term.write(d); assist?.onOutput(d); },
         size: () => ({ cols: term.cols, rows: term.rows }),
         confirmTrust: async (host, port, fp) =>
           (await confirmRef.current({
@@ -121,6 +142,27 @@ export function TerminalPane({ params, api: panel }: IDockviewPanelProps<Termina
         askPrompt: (req) => askPromptRef.current(req, abort.signal),
         onState: setState,
         onLog: setLogPath,
+        // O terminal (re)iniciou: roda o script de inicialização da conexão (o da pasta, se herdado), de novo a cada reconexão.
+        onReady: () => {
+          runnerRef.current?.cancel();
+          setScriptNote(null);
+          const text = lookupRef.current(params.connId)?.startup_script;
+          const lines = scriptLines(text);
+          if (lines.length === 0) return;
+          const problem = validateScript(text);
+          if (problem) { showScriptNote(`Script de inicialização não executado: ${problem}`); return; }
+          const runner = new StartupRunner({
+            // Digita direto na sessão: não passa pelo assistente de comandos (não vira histórico) nem pela transmissão.
+            send: (d) => c.input(d),
+            ready: terminalReady,
+            onProgress: setScriptRun,
+          });
+          runnerRef.current = runner;
+          void runner.run(lines).then((r) => {
+            if (runnerRef.current === runner) runnerRef.current = null;
+            if (r === "timeout") showScriptNote("O script de inicialização parou: o terminal não voltou ao prompt a tempo.");
+          });
+        },
       },
       // Lido a cada queda: editar a conexão passa a valer sem reabrir a aba.
       { connId: params.connId, autoReconnect: () => lookupRef.current(params.connId)?.auto_reconnect === true },
@@ -164,6 +206,8 @@ export function TerminalPane({ params, api: panel }: IDockviewPanelProps<Termina
 
     return () => {
       abort.abort();
+      runnerRef.current?.cancel();
+      clearTimeout(noteTimer);
       assist?.dispose();
       assistRef.current = null;
       window.removeEventListener("mouseup", onMouseUp);
@@ -300,6 +344,13 @@ export function TerminalPane({ params, api: panel }: IDockviewPanelProps<Termina
         >
           <i aria-hidden="true" />REC
         </button>
+      )}
+      {(scriptRun || scriptNote) && (
+        <div className="script-badge" role="status">
+          {scriptRun
+            ? <>Script de inicialização: linha {Math.max(scriptRun.step, 1)} de {scriptRun.total}<button type="button" onClick={() => runnerRef.current?.cancel()}>Pular</button></>
+            : scriptNote}
+        </div>
       )}
       {assistView && <AssistList view={assistView} />}
       {assistNote && <div className="assist-note" role="status">{assistNote}</div>}

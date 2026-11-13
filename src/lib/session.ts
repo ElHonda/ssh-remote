@@ -39,6 +39,8 @@ export interface SessionUi {
   onState(state: SessionState): void;
   /** O arquivo de log da sessão (null = sem log ou a sessão acabou). */
   onLog?(path: string | null): void;
+  /** O terminal (re)iniciou: a sessão acabou de conectar (inclusive depois de uma reconexão). */
+  onReady?(): void;
 }
 
 export interface SessionOptions {
@@ -227,6 +229,7 @@ export class SessionController {
         this.retrying = false;
         this.set({ phase: "connected" });
         this.ui.onLog?.(typeof logPath === "string" ? logPath : null);
+        if (!earlyClose) this.ui.onReady?.();
         if (earlyClose) this.handleClose(gen, earlyClose);
         return;
       } catch (raw) {

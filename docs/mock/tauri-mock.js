@@ -120,10 +120,11 @@
       auth: pick(inh.auth, (d) => d.auth, ownAuth(c)),
       jump_host: jump,
       auto_reconnect: pick(inh.auto_reconnect, (d) => d.auto_reconnect, !!c.auto_reconnect),
+      startup_script: pick(inh.startup_script, (d) => d.startup_script, c.startup_script || ""),
     };
   };
   const folderView = (parent) => {
-    if (parent === null || parent === undefined) return { user: null, port: null, auth: null, jump_host: null, auto_reconnect: null };
+    if (parent === null || parent === undefined) return { user: null, port: null, auth: null, jump_host: null, auto_reconnect: null, startup_script: null };
     let path = null;
     const dfs = (nodes, stack) => { for (const n of nodes) if (n.kind === "folder") { const s = [...stack, n]; if (n.id === parent) { path = s; return true; } if (dfs(n.children, s)) return true; } return false; };
     dfs(disk.roots, []);
@@ -131,6 +132,7 @@
     return {
       user: nearest(path, (d) => d.user), port: nearest(path, (d) => d.port), auth: nearest(path, (d) => d.auth),
       jump_host: nearest(path, (d) => d.jump_host), auto_reconnect: nearest(path, (d) => d.auto_reconnect),
+      startup_script: nearest(path, (d) => d.startup_script),
     };
   };
 
