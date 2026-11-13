@@ -211,10 +211,14 @@ export default function App() {
   const lookup = useCallback((id: string) => {
     const c = findConnection(nodesRef.current, id);
     const e = effectiveRef.current[id];
-    return c && e ? { ...c, auto_reconnect: e.auto_reconnect.value, startup_script: e.startup_script?.value ?? c.startup_script } : c;
+    return c && e ? { ...c, auto_reconnect: e.auto_reconnect.value, startup_script: e.startup_script?.value ?? c.startup_script, host: e.host?.value ?? c.host } : c;
   }, []);
   const refreshEffective = useCallback(async () => setEffective(await api.resolveConnections()), []);
-  const allConnections = useMemo(() => nodes.flatMap((n) => connectionsIn(n)).filter((c) => c.protocol !== "ssh1"), [nodes]);
+  /** Todas as conexões, com o host EFETIVO (completado pelo prefixo/sufixo da pasta) para exibir. */
+  const allConnections = useMemo(
+    () => nodes.flatMap((n) => connectionsIn(n)).filter((c) => c.protocol !== "ssh1").map((c) => ({ ...c, host: effective[c.id]?.host?.value ?? c.host })),
+    [nodes, effective],
+  );
   const treeBox = useRef<HTMLDivElement>(null);
   const searchInput = useRef<HTMLInputElement>(null);
   const setStatus = (text: string, tone: Tone = "info") => setStatusRaw({ text, tone });
@@ -308,7 +312,7 @@ export default function App() {
       const id = `${c.id}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
       d.addPanel({
         id, component: "terminal", title: c.name,
-        params: { connId: c.id, host: c.host, port: c.port },
+        params: { connId: c.id, host: effectiveRef.current[c.id]?.host?.value ?? c.host, port: c.port },
         ...((position ?? mainPosition()) ? { position: position ?? mainPosition() } : {}),
       });
       return id;
@@ -326,7 +330,7 @@ export default function App() {
     dock.current?.addPanel({
       id: `files-${c.id}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       component: "sftp", title: `Arquivos · ${c.name}`,
-      params: { connId: c.id, host: c.host, port: c.port, mode: lastFilesMode(), left: "local", right: c.id },
+      params: { connId: c.id, host: effectiveRef.current[c.id]?.host?.value ?? c.host, port: c.port, mode: lastFilesMode(), left: "local", right: c.id },
       ...(mainPosition() ? { position: mainPosition() } : {}),
     });
   }, [needsVault, ensureVault, mainPosition]);
@@ -782,7 +786,7 @@ export default function App() {
       const c = lookup((p.params as { connId?: string } | undefined)?.connId ?? "");
       if (!c) continue;
       p.api.setTitle(tabTitle(c.name, (p.params as { customTitle?: string | null } | undefined)?.customTitle));
-      p.api.updateParameters({ connId: c.id, host: c.host, port: c.port });
+      p.api.updateParameters({ connId: c.id, host: c.host, port: c.port }); // `c` vem de `lookup`: o host já é o efetivo
     }
     setRestore(null);
     autosave.current.enable();
@@ -1119,7 +1123,7 @@ export default function App() {
         <ConnectionDialog
           key={modal.target.value.id}
           target={modal.target}
-          connections={nodes.flatMap(connectionsIn)}
+          connections={allConnections}
           onCancel={() => setModal(null)}
           onSave={(r) => void saveDialog(r, modal.target.isNew)}
         />

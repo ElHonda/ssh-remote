@@ -15,6 +15,9 @@ export interface FolderDefaults {
   auto_reconnect?: boolean | null;
   /** Script de inicialização que as conexões da pasta herdam. */
   startup_script?: string | null;
+  /** Começo e fim do host que as conexões da pasta completam (ex.: «10.51.10.» + «21»). */
+  host_prefix?: string | null;
+  host_suffix?: string | null;
 }
 
 /** Por campo: a conexão usa o valor da pasta mais próxima que o define. */
@@ -25,9 +28,11 @@ export interface Inherit {
   jump_host: boolean;
   auto_reconnect: boolean;
   startup_script: boolean;
+  /** O host da conexão é só a parte do meio: prefixo e sufixo vêm da pasta. */
+  host: boolean;
 }
 
-export const NO_INHERIT: Inherit = { user: false, port: false, auth: false, jump_host: false, auto_reconnect: false, startup_script: false };
+export const NO_INHERIT: Inherit = { user: false, port: false, auth: false, jump_host: false, auto_reconnect: false, startup_script: false, host: false };
 
 export interface Folder {
   kind: "folder";
@@ -107,6 +112,8 @@ export interface Effective {
   jump_host: Resolved<string | null>;
   auto_reconnect: Resolved<boolean>;
   startup_script: Resolved<string>;
+  /** Host completo usado para conectar. */
+  host: Resolved<string>;
 }
 
 /** O que uma conexão nova em certa pasta herdaria (null = nenhuma pasta define). */
@@ -117,6 +124,8 @@ export interface FolderView {
   jump_host: Resolved<string> | null;
   auto_reconnect: Resolved<boolean> | null;
   startup_script: Resolved<string> | null;
+  host_prefix: Resolved<string> | null;
+  host_suffix: Resolved<string> | null;
 }
 
 export type MergeMode = "add_only" | "add_and_update";

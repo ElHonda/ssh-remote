@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ColorSwatches } from "./ColorSwatches";
 import { MOUSE_MODES, isMouseMode } from "../lib/terminal-mouse";
 import { open as openFile } from "@tauri-apps/plugin-dialog";
@@ -6,11 +6,26 @@ import { NO_INHERIT, type AuthMethod, type Connection, type Folder, type FolderV
 import type { FolderOption } from "../lib/tree";
 import { api } from "../lib/api";
 import {
-  defaultsFromForm, folderPasswordAction, formFromDefaults, inheritedTitle,
+  completedHost, defaultsFromForm, folderPasswordAction, formFromDefaults, inheritedTitle,
   validateConnection, validateDefaultsForm, viewField, type DefaultsForm,
 } from "../lib/inherit";
 import { InheritToggle } from "./InheritToggle";
 import { useHelp } from "../lib/help-context";
+
+type ConnTab = "general" | "access" | "terminal" | "logs";
+const CONN_TABS: { id: ConnTab; label: string }[] = [
+  { id: "general", label: "Geral" },
+  { id: "access", label: "Acesso" },
+  { id: "terminal", label: "Terminal" },
+  { id: "logs", label: "Logs" },
+];
+
+/** Em qual aba está o campo de que fala a mensagem de erro (para levar o usuário até ela). */
+export function tabForError(message: string): ConnTab {
+  if (/script|linhas|controle|mouse/i.test(message)) return "terminal";
+  if (/usu[aá]rio|porta|chave|senha|jump|passphrase|autentica/i.test(message)) return "access";
+  return "general";
+}
 
 interface Placement {
   /** Pasta atual/destino (null = raiz). */
@@ -174,6 +189,18 @@ function FolderForm({ target, onSave, onCancel, connections }: Props & { target:
               reconectar automaticamente se a conexão cair
             </label>
           </div>
+          <div className="defrow">
+            <label className="check"><input type="checkbox" checked={f.prefixOn} onChange={(e) => set("prefixOn", e.target.checked)} /> Prefixo do host</label>
+            <input aria-label="Prefixo do host" disabled={!f.prefixOn} value={f.prefix} onChange={(e) => set("prefix", e.target.value)} placeholder="10.51.10." spellCheck={false} />
+          </div>
+          <div className="defrow">
+            <label className="check"><input type="checkbox" checked={f.suffixOn} onChange={(e) => set("suffixOn", e.target.checked)} /> Sufixo do host</label>
+            <input aria-label="Sufixo do host" disabled={!f.suffixOn} value={f.suffix} onChange={(e) => set("suffix", e.target.value)} placeholder=".corp.local" spellCheck={false} />
+          </div>
+          {(f.prefixOn || f.suffixOn) && (
+            <p className="hint">As conexões desta pasta que marcarem «Completar o host com o prefixo/sufixo da pasta» guardam só a parte do meio (ex.: <b>{f.prefixOn ? f.prefix : ""}21{f.suffixOn ? f.suffix : ""}</b> para «21»).</p>
+          )}
+
           <div className="defrow top">
             <label className="check"><input type="checkbox" checked={f.scriptOn} onChange={(e) => set("scriptOn", e.target.checked)} /> Script de inicialização</label>
             <textarea
@@ -206,6 +233,9 @@ function ConnectionForm({ target, onSave, onCancel, connections }: Props & { tar
   const [password, setPassword] = useState("");
   const [clearPassword, setClearPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [tab, setTab] = useState<ConnTab>("general");
+  /** O usuário mexeu em «completar o host pela pasta»: deixa de valer o padrão automático. */
+  const hostTouched = useRef(false);
   const [view, setView] = useState<FolderView | null>(null);
   const set = <K extends keyof Connection>(k: K, v: Connection[K]) => setC((p) => ({ ...p, [k]: v }));
   const inh: Inherit = c.inherit ?? NO_INHERIT;
@@ -214,7 +244,12 @@ function ConnectionForm({ target, onSave, onCancel, connections }: Props & { tar
   // O que a pasta escolhida (e as de cima) definem; recalculado ao trocar de pasta.
   useEffect(() => {
     let live = true;
-    void api.folderView(parentId).then((v) => { if (live) setView(v); }).catch(() => { if (live) setView(null); });
+    void api.folderView(parentId).then((v) => {
+      if (!live) return;
+      setView(v);
+      // Conexão nova numa pasta que define prefixo/sufixo: já completa o host por ela (dá para desmarcar).
+      if (target.isNew && !hostTouched.current) setInh("host", !!(v?.host_prefix || v?.host_suffix));
+    }).catch(() => { if (live) setView(null); });
     return () => { live = false; };
   }, [parentId]);
 
@@ -225,9 +260,11 @@ function ConnectionForm({ target, onSave, onCancel, connections }: Props & { tar
       key_path: useKey ? c.key_path || null : null, use_agent: method === "agent", interactive: method === "interactive", jump_host: c.jump_host || null,
       startup_script: (c.startup_script ?? "").trim() ? c.startup_script : null,
     };
-    if (!inh.auth && useKey && !next.key_path) return setError("Escolha o arquivo da chave privada");
+    // O erro leva o usuário até a aba do campo (o formulário tem abas).
+    const fail = (msg: string) => { setTab(tabForError(msg)); setError(msg); };
+    if (!inh.auth && useKey && !next.key_path) return fail("Escolha o arquivo da chave privada");
     const err = validateConnection(next, inh.user && !!viewField(view, "user"));
-    if (err) return setError(err);
+    if (err) return fail(err);
     let pw: string | undefined;
     if (!inh.auth) {
       if ((method !== "password" && method !== "interactive") || clearPassword) pw = "";
@@ -238,6 +275,11 @@ function ConnectionForm({ target, onSave, onCancel, connections }: Props & { tar
     onSave({ node: next, password: pw, parentId, connectAfter });
   };
 
+  /** Prefixo e sufixo de host que a pasta escolhida define (a conexão guarda só o meio). */
+  const hostPrefix = viewField(view, "host_prefix")?.value ?? "";
+  const hostSuffix = viewField(view, "host_suffix")?.value ?? "";
+  const hasHostParts = hostPrefix !== "" || hostSuffix !== "";
+
   /** Com "Herdar da pasta" ligado, os campos mostram o valor da pasta (desabilitados), sem textos explicativos. */
   const inheritedAuth = inh.auth ? viewField(view, "auth")?.value ?? null : null;
   const shownMethod: AuthMethod = inh.auth ? inheritedAuth?.method ?? "password" : method;
@@ -246,9 +288,20 @@ function ConnectionForm({ target, onSave, onCancel, connections }: Props & { tar
     <div className="modal-backdrop">
       <form className="modal wide conn" onSubmit={submit}>
         <h3>{target.isNew ? "Nova conexão" : "Editar conexão"}</h3>
-        <div className="conn-cols">
-          <div className="conn-col">
-            <h4>Identificação</h4>
+        <div className="prefs-layout">
+          <div className="prefs-tabs" role="tablist" aria-label="Seções da conexão" aria-orientation="vertical">
+            {CONN_TABS.map((t) => (
+              <button
+                key={t.id} type="button" role="tab" id={`conn-tab-${t.id}`} aria-selected={tab === t.id} aria-controls={`conn-panel-${t.id}`}
+                className={tab === t.id ? "on" : ""} onClick={() => setTab(t.id)}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+          <div className="prefs-body">
+            {tab === "general" && (
+              <div className="prefs-panel" role="tabpanel" id="conn-panel-general" aria-labelledby="conn-tab-general">
             <label>Nome<input autoFocus value={c.name} onChange={(e) => set("name", e.target.value)} /></label>
             <div className="grid-eq">
               <FolderSelect value={parentId} folders={target.folders} onChange={setParentId} />
@@ -259,50 +312,34 @@ function ConnectionForm({ target, onSave, onCancel, connections }: Props & { tar
                 </select>
               </label>
             </div>
-            <label>Host<input value={c.host} onChange={(e) => set("host", e.target.value)} placeholder="10.0.0.1" /></label>
+            {inh.host && hasHostParts ? (
+              <div className="fld">
+                <span className="lbl">Host (só a parte que falta)</span>
+                <div className="host-group" title={inheritedTitle(viewField(view, "host_prefix") ?? viewField(view, "host_suffix"))}>
+                  {hostPrefix && <span className="affix" data-testid="host-prefix">{hostPrefix}</span>}
+                  <input aria-label="Host" value={c.host} onChange={(e) => set("host", e.target.value)} placeholder="21" />
+                  {hostSuffix && <span className="affix" data-testid="host-suffix">{hostSuffix}</span>}
+                </div>
+                <p className="hint">Conecta em <b data-testid="host-full">{completedHost(c.host, hostPrefix, hostSuffix)}</b></p>
+              </div>
+            ) : (
+              <label>Host<input value={c.host} onChange={(e) => set("host", e.target.value)} placeholder="10.0.0.1" /></label>
+            )}
+            {(hasHostParts || inh.host) && (
+              <label className="check" title="O host desta conexão guarda só o meio; o começo e o fim vêm da pasta">
+                <input type="checkbox" checked={inh.host} onChange={(e) => { hostTouched.current = true; setInh("host", e.target.checked); }} />
+                Completar o host com o prefixo/sufixo da pasta
+              </label>
+            )}
+            <label>Descrição<input value={c.description} onChange={(e) => set("description", e.target.value)} /></label>
             <div className="fld-color">
               <span className="lbl">Cor (sem cor própria, usa a da pasta)</span>
               <ColorSwatches value={c.color} onPick={(id) => set("color", id)} />
             </div>
-            <label>Mouse no terminal desta conexão
-              <select
-                value={isMouseMode(c.terminal_mouse) ? c.terminal_mouse : ""}
-                onChange={(e) => set("terminal_mouse", isMouseMode(e.target.value) ? e.target.value : null)}
-              >
-                <option value="">Usar a preferência global</option>
-                {MOUSE_MODES.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
-              </select>
-            </label>
-            <label>Descrição<input value={c.description} onChange={(e) => set("description", e.target.value)} /></label>
-            <label>Log da sessão
-              <select
-                value={c.session_log === true ? "on" : c.session_log === false ? "off" : ""}
-                onChange={(e) => set("session_log", e.target.value === "on" ? true : e.target.value === "off" ? false : null)}
-              >
-                <option value="">Usar a preferência global</option>
-                <option value="on">Gravar</option>
-                <option value="off">Não gravar</option>
-              </select>
-            </label>
-            {c.session_log !== false && (
-              <>
-                <label>Formato do log
-                  <select value={c.log_format ?? ""} onChange={(e) => set("log_format", e.target.value === "raw" || e.target.value === "text" ? e.target.value : null)}>
-                    <option value="">Usar a preferência global</option>
-                    <option value="text">Legível (texto sem códigos do terminal)</option>
-                    <option value="raw">Bruto (bytes do terminal)</option>
-                  </select>
-                </label>
-                <label className="check" title="Apaga, ao abrir o aplicativo e ao conectar, os logs desta conexão com mais de 30 dias e o que passar de 500 MB no total (os mais antigos primeiro). Desligado, nada é apagado sozinho.">
-                  <input type="checkbox" checked={c.log_cleanup === true} onChange={(e) => set("log_cleanup", e.target.checked)} />
-                  Limpar logs antigos desta conexão (30 dias, 500 MB)
-                </label>
-              </>
+              </div>
             )}
-
-          </div>
-          <div className="conn-col">
-            <h4>Acesso</h4>
+            {tab === "access" && (
+              <div className="prefs-panel" role="tabpanel" id="conn-panel-access" aria-labelledby="conn-tab-access">
             <div className="grid-eq">
               <div className="fld">
                 <div className="fld-head"><span>Usuário</span><InheritToggle checked={inh.user} onChange={(v) => setInh("user", v)} /></div>
@@ -371,6 +408,19 @@ function ConnectionForm({ target, onSave, onCancel, connections }: Props & { tar
             </div>
 
 
+              </div>
+            )}
+            {tab === "terminal" && (
+              <div className="prefs-panel" role="tabpanel" id="conn-panel-terminal" aria-labelledby="conn-tab-terminal">
+            <label>Mouse no terminal desta conexão
+              <select
+                value={isMouseMode(c.terminal_mouse) ? c.terminal_mouse : ""}
+                onChange={(e) => set("terminal_mouse", isMouseMode(e.target.value) ? e.target.value : null)}
+              >
+                <option value="">Usar a preferência global</option>
+                {MOUSE_MODES.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
+              </select>
+            </label>
             <div className="fld-head check-row">
               <label className="check" title={inh.auto_reconnect ? inheritedTitle(viewField(view, "auto_reconnect")) : undefined}>
                 <input type="checkbox" disabled={inh.auto_reconnect} checked={inh.auto_reconnect ? (viewField(view, "auto_reconnect")?.value ?? false) : c.auto_reconnect === true}
@@ -391,6 +441,38 @@ function ConnectionForm({ target, onSave, onCancel, connections }: Props & { tar
               />
               <p className="hint">Cada linha é digitada na sessão quando o terminal inicia e a cada reconexão. Não coloque senhas aqui.</p>
             </div>
+              </div>
+            )}
+            {tab === "logs" && (
+              <div className="prefs-panel" role="tabpanel" id="conn-panel-logs" aria-labelledby="conn-tab-logs">
+            <label>Log da sessão
+              <select
+                value={c.session_log === true ? "on" : c.session_log === false ? "off" : ""}
+                onChange={(e) => set("session_log", e.target.value === "on" ? true : e.target.value === "off" ? false : null)}
+              >
+                <option value="">Usar a preferência global</option>
+                <option value="on">Gravar</option>
+                <option value="off">Não gravar</option>
+              </select>
+            </label>
+            {c.session_log !== false && (
+              <>
+                <label>Formato do log
+                  <select value={c.log_format ?? ""} onChange={(e) => set("log_format", e.target.value === "raw" || e.target.value === "text" ? e.target.value : null)}>
+                    <option value="">Usar a preferência global</option>
+                    <option value="text">Legível (texto sem códigos do terminal)</option>
+                    <option value="raw">Bruto (bytes do terminal)</option>
+                  </select>
+                </label>
+                <label className="check" title="Apaga, ao abrir o aplicativo e ao conectar, os logs desta conexão com mais de 30 dias e o que passar de 500 MB no total (os mais antigos primeiro). Desligado, nada é apagado sozinho.">
+                  <input type="checkbox" checked={c.log_cleanup === true} onChange={(e) => set("log_cleanup", e.target.checked)} />
+                  Limpar logs antigos desta conexão (30 dias, 500 MB)
+                </label>
+              </>
+            )}
+
+              </div>
+            )}
           </div>
         </div>
         <label className="check"><input type="checkbox" checked={connectAfter} onChange={(e) => setConnectAfter(e.target.checked)} /> Conectar ao salvar</label>

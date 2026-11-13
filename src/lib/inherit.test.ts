@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  authSummary, defaultsFromForm, emptyDefaultsForm, folderPasswordAction, formFromDefaults,
-  inheritedHint, validateConnection, validateDefaultsForm, type DefaultsForm,
+  authSummary, completedHost, defaultsFromForm, emptyDefaultsForm, folderPasswordAction, formFromDefaults,
+  hostPartProblem, inheritedHint, validateConnection, validateDefaultsForm, type DefaultsForm,
 } from "./inherit";
 import { isNoop, plural, summaryLines } from "./format";
 import { NO_INHERIT, type Connection, type FolderDefaults, type MergeSummary } from "../types";
@@ -10,7 +10,7 @@ const base = (over: Partial<DefaultsForm> = {}): DefaultsForm => ({ ...emptyDefa
 
 describe("defaultsFromForm", () => {
   it("campos desligados viram null; ligados levam o valor (aparado)", () => {
-    expect(defaultsFromForm(base(), "f", false)).toEqual({ user: null, port: null, auth: null, jump_host: null, auto_reconnect: null, startup_script: null });
+    expect(defaultsFromForm(base(), "f", false)).toEqual({ user: null, port: null, auth: null, jump_host: null, auto_reconnect: null, startup_script: null, host_prefix: null, host_suffix: null });
     const d = defaultsFromForm(base({ userOn: true, user: "  deploy ", portOn: true, port: 2200, autoOn: true, auto: false }), "f", false);
     expect(d.user).toBe("deploy");
     expect(d.port).toBe(2200);
@@ -34,9 +34,9 @@ describe("defaultsFromForm", () => {
 
 describe("formFromDefaults", () => {
   it("faz o caminho de volta", () => {
-    const d: FolderDefaults = { user: "u", port: 2222, auth: { method: "key", key_path: "/k" }, jump_host: "j", auto_reconnect: false, startup_script: "cd /srv\nls" };
+    const d: FolderDefaults = { user: "u", port: 2222, auth: { method: "key", key_path: "/k" }, jump_host: "j", auto_reconnect: false, startup_script: "cd /srv\nls", host_prefix: "10.51.10.", host_suffix: ".corp" };
     const f = formFromDefaults(d);
-    expect(f).toMatchObject({ userOn: true, user: "u", portOn: true, port: 2222, authOn: true, authMethod: "key", keyPath: "/k", jumpOn: true, jump: "j", autoOn: true, auto: false, scriptOn: true, script: "cd /srv\nls" });
+    expect(f).toMatchObject({ userOn: true, user: "u", portOn: true, port: 2222, authOn: true, authMethod: "key", keyPath: "/k", jumpOn: true, jump: "j", autoOn: true, auto: false, scriptOn: true, script: "cd /srv\nls", prefixOn: true, prefix: "10.51.10.", suffixOn: true, suffix: ".corp" });
     expect(defaultsFromForm(f, "x", false)).toEqual({ ...d, auth: { method: "key", key_path: "/k", secret_ref: null } });
   });
   it("pasta sem padrões (ou arquivo antigo, sem o campo) = tudo desligado", () => {
@@ -62,6 +62,8 @@ describe("ida e volta (propriedade, com sementes)", () => {
         jump_host: r() < 0.5 ? `j${seed}` : null,
         auto_reconnect: r() < 0.5 ? r() < 0.5 : null,
         startup_script: r() < 0.5 ? `echo ${seed}\nls` : null,
+        host_prefix: r() < 0.5 ? `10.${seed % 255}.` : null,
+        host_suffix: r() < 0.5 ? `.s${seed}` : null,
       };
       if (d.auth?.method === "key") d.auth = { method: "key", key_path: `/k/${seed}`, secret_ref: null };
       else if (d.auth?.method === "password") d.auth = { method: "password", key_path: null, secret_ref: "pasta" };
@@ -175,5 +177,27 @@ describe("script de inicialização na pasta", () => {
     const longo = Array.from({ length: 101 }, (_, i) => `echo ${i}`).join("\n");
     expect(validateDefaultsForm(base({ scriptOn: true, script: longo }))).toMatch(/linhas demais/);
     expect(validateDefaultsForm(base({ scriptOn: false, script: longo }))).toBeNull();
+  });
+});
+
+describe("prefixo e sufixo de host da pasta", () => {
+  it("vazio/espaços não viram prefixo; valores ligados são aparados", () => {
+    const d = defaultsFromForm(base({ prefixOn: true, prefix: "  10.51.10. ", suffixOn: true, suffix: "   " }), "f", false);
+    expect(d.host_prefix).toBe("10.51.10.");
+    expect(d.host_suffix).toBeNull();
+    expect(defaultsFromForm(base({ prefixOn: false, prefix: "x." }), "f", false).host_prefix).toBeNull();
+  });
+  it("só aceita caracteres de nome de máquina ou IP", () => {
+    for (const ok of ["10.51.10.", ".corp.local", "web-", "fe80::", "a_b."]) expect(hostPartProblem(ok, "prefixo"), ok).toBeNull();
+    for (const bad of ["10.51 .10.", "a/b", "http://", "x;rm", "é.com"]) expect(hostPartProblem(bad, "prefixo"), bad).not.toBeNull();
+    expect(hostPartProblem("x".repeat(101), "sufixo")).toMatch(/grande demais/);
+    expect(validateDefaultsForm(base({ prefixOn: true, prefix: "a/b" }))).toMatch(/prefixo/);
+    expect(validateDefaultsForm(base({ prefixOn: false, prefix: "a/b" }))).toBeNull();
+  });
+  it("completa o host: prefixo + meio + sufixo", () => {
+    expect(completedHost(" 21 ", "10.51.10.", null)).toBe("10.51.10.21");
+    expect(completedHost("web", undefined, ".corp.local")).toBe("web.corp.local");
+    expect(completedHost("21", "10.51.", ".x")).toBe("10.51.21.x");
+    expect(completedHost("host", null, null)).toBe("host");
   });
 });
