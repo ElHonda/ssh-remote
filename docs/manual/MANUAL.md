@@ -27,6 +27,7 @@ Versão 0.1.0. Este manual é gerado automaticamente (`mise run docs`): não edi
 21. [Lembrar e sugerir comandos](#21-lembrar-e-sugerir-comandos)
 22. [Arquivos (SFTP): enviar e baixar](#22-arquivos-sftp-enviar-e-baixar)
 23. [Arquivos em dois painéis (estilo WinSCP)](#23-arquivos-em-dois-paineis-estilo-winscp)
+24. [Logs das sessões](#24-logs-das-sessoes)
 
 ## 1. Conhecendo a tela
 
@@ -834,23 +835,27 @@ Use a **transmissão de digitação** (**Ctrl+Shift+B**): marque as sessões e o
 
 Crie **snippets** (**Ctrl+Shift+P**): comandos salvos que você envia à sessão ativa com dois toques, executando ou só colando no prompt. Veja o capítulo *Snippets: comandos salvos*.
 
-### 13.13 Como envio ou baixo arquivos?
+### 13.13 As sessões ficam gravadas? Onde estão os logs?
+
+Sim, por padrão cada sessão é gravada em um arquivo de log **neste computador** (aparece o selo **REC** no terminal). Clique no selo para abrir a pasta. Dá para desligar, trocar o formato e a pasta em **Preferências > Logs das sessões**, e cada conexão pode escolher o contrário. Veja o capítulo *Logs das sessões*.
+
+### 13.14 Como envio ou baixo arquivos?
 
 Clique com o botão direito na conexão e escolha **Abrir arquivos (SFTP)**. O painel lista as pastas do servidor e deixa **enviar**, **baixar**, **criar pasta**, **renomear** e **apagar** (sempre com confirmação). Veja o capítulo *Arquivos (SFTP)*.
 
-### 13.14 Dá para copiar arquivos de um servidor para outro?
+### 13.15 Dá para copiar arquivos de um servidor para outro?
 
 Dá. Abra os arquivos (botão direito na conexão, **Abrir arquivos (SFTP)**), troque a visão para **Dois painéis** no topo do painel, escolha um servidor em cada lado e copie com **F5** ou arrastando. Também copia **pastas inteiras** e entre **este computador** e os servidores. Veja o capítulo *Arquivos em dois painéis*.
 
-### 13.15 Posso levar uma sessão para outro monitor?
+### 13.16 Posso levar uma sessão para outro monitor?
 
 Sim (recurso experimental): **Abrir em janela separada**, no canto do painel, transforma a **aba ativa** numa janela do sistema que você move para onde quiser (as outras abas ficam onde estão). A sessão continua conectada e fechar a janela a traz de volta. Conexões novas sempre abrem na janela principal. Veja o capítulo *Sessões, abas e painéis*.
 
-### 13.16 O aplicativo lembra o que eu digito? E as senhas?
+### 13.17 O aplicativo lembra o que eu digito? E as senhas?
 
 Lembra **os comandos** (para sugerir e repetir), só **neste computador**, e nunca grava **senhas**: o que se digita depois de um pedido de senha, comandos com tokens ou senhas e linhas que começam com espaço ficam de fora. Dá para desligar, guardar só na memória ou apagar tudo em **Preferências > Assistente de comandos**. Veja o capítulo *Lembrar e sugerir comandos*.
 
-### 13.17 Atalhos e gestos úteis
+### 13.18 Atalhos e gestos úteis
 
 | Quero… | Faça |
 |---|---|
@@ -871,7 +876,7 @@ Lembra **os comandos** (para sugerir e repetir), só **neste computador**, e nun
 | Mover conexões entre pastas | **Arraste** e solte na pasta |
 | Ver o que vale numa conexão que herda | **Editar** na conexão |
 
-### 13.18 Atalhos de teclado
+### 13.19 Atalhos de teclado
 
 Os atalhos do aplicativo usam **Ctrl+Shift+…** para **não tomar** as teclas que os programas de terminal usam (Ctrl+C, Ctrl+D, Ctrl+W, Ctrl+F…).
 
@@ -893,7 +898,7 @@ Os atalhos do aplicativo usam **Ctrl+Shift+…** para **não tomar** as teclas q
 
 Com uma caixa de diálogo aberta, os atalhos ficam desativados.
 
-### 13.19 O que este aplicativo ainda não faz
+### 13.20 O que este aplicativo ainda não faz
 
 Hoje ele **não** faz transferência de arquivos (SFTP) nem redirecionamento de portas. Também não abre RDP ou VNC: é só SSH.
 
@@ -1359,3 +1364,43 @@ Se algo **já existe** no destino, o aplicativo **pergunta** antes de mexer: **S
 1. Copia só o que **falta**.
 
 > **Dica:** Os painéis também **renomeiam** (**F2**), criam pasta (**F7**) e **apagam** (**Delete**, sempre com confirmação e dizendo se é neste computador ou no servidor). Uma cópia cancelada ou com erro **não deixa arquivo pela metade**.
+
+## 24. Logs das sessões
+
+O aplicativo **grava cada sessão em um arquivo de log**, por padrão. É útil para consultar depois o que apareceu no terminal (um erro, o resultado de um comando longo) ou para ter um **registro** do que foi feito em um servidor. O log fica **só neste computador**.
+
+### 24.1 A sessão está sendo gravada
+
+Enquanto uma sessão grava, aparece o selo **REC** no canto do terminal. Passe o mouse para ver o **arquivo** onde ela está sendo gravada e clique para **abrir a pasta** dos logs daquela conexão. Cada sessão (e cada reconexão) gera **um arquivo novo**, com data e hora no nome: `logs/<conexão>/2026-11-13_142530.log`.
+
+![A sessão está sendo gravada](img/24-rec.png)
+
+**Na imagem:**
+
+1. **REC**: clique para abrir a pasta dos logs.
+
+> **Atenção:** O log guarda o que **aparece no terminal**, inclusive resultados de comandos, e isso pode incluir **dados sensíveis** (o conteúdo de um arquivo de configuração, por exemplo). Senhas digitadas **sem eco** (como a do `sudo`) **não** são gravadas. Os arquivos ficam com **acesso restrito ao seu usuário**.
+
+### 24.2 Preferências: ligar, formato, pasta e limpeza
+
+Em **Preferências > Logs das sessões** você liga ou desliga a gravação (o **padrão é ligado**), escolhe o **formato** e a **pasta** dos logs, vê **quanto espaço ocupam**, abre a pasta e **apaga todos** os logs (sempre com confirmação). **Legível** grava um texto limpo, sem os códigos de cor e de cursor (e **sem as telas cheias**, como o `vim` e o `less`); **Bruto** grava os bytes como o terminal recebeu, com os códigos de controle, útil para reproduzir a sessão.
+
+![Preferências: ligar, formato, pasta e limpeza](img/24-preferencias.png)
+
+**Na imagem:**
+
+1. **Legível** ou **Bruto**.
+2. Troque a **pasta** dos logs.
+
+> **Dica:** Arquivos muito grandes são **divididos** em partes de 50 MB (a gravação continua no próximo arquivo).
+
+### 24.3 Cada conexão pode escolher
+
+No formulário da conexão, **Log da sessão** deixa **usar a preferência global**, **gravar** ou **não gravar**, e **Formato do log** troca o formato só para ela. **Limpar logs antigos desta conexão** apaga sozinho, ao abrir o aplicativo e ao conectar, os logs com **mais de 30 dias** e o que passar de **500 MB** no total (os mais antigos primeiro). **Sem essa opção, nada é apagado sozinho.**
+
+![Cada conexão pode escolher](img/24-conexao.png)
+
+**Na imagem:**
+
+1. Gravar, não gravar ou o global.
+2. Limpeza automática, só se você ligar.
