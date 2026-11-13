@@ -392,13 +392,18 @@ pub fn export_connections(
 }
 
 fn native_plan(path: &str, mode: MergeMode) -> Result<(ImportReport, MergePlan, u32), CmdError> {
-    let imported = native::load(std::path::Path::new(path)).map_err(msg)?;
+    let (imported, scripts) = native::load_counting(std::path::Path::new(path)).map_err(msg)?;
     let existing = store::load_connections();
     let plan = plan_merge(&existing.roots, &imported, &HashMap::new(), mode, &|_| None);
-    let report = ImportReport {
+    let mut report = ImportReport {
         imported: native::count(&imported).connections,
         ..Default::default()
     };
+    if scripts > 0 {
+        report.warnings.push(format!(
+            "{scripts} script(s) de inicialização do arquivo foram ignorados por segurança: um arquivo importado nunca traz comandos para o app digitar nos seus servidores. Reescreva-os na conexão ou na pasta."
+        ));
+    }
     Ok((report, plan, existing.version))
 }
 
