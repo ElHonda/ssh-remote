@@ -830,6 +830,7 @@ try {
     await treeRow(page, "bastiao").hover();
     await treeRow(page, "bastiao").getByTitle("Editar").click();
     const dlg = page.locator(".modal").first();
+    await dlg.getByRole("tab", { name: "Acesso" }).click();
     await dlg.getByRole("button", { name: "Interativa" }).click();
     await expect(dlg).toContainText("O servidor pergunta");
     await expect(dlg.getByLabel("Senha (opcional)")).toBeVisible();
@@ -837,6 +838,7 @@ try {
     await expect.poll(async () => (find((await disk(page)).roots, (n) => n.id === "bastiao") as { interactive?: boolean } | undefined)?.interactive).toBe(true);
     await treeRow(page, "bastiao").hover();
     await treeRow(page, "bastiao").getByTitle("Editar").click();
+    await page.locator(".modal").first().getByRole("tab", { name: "Acesso" }).click();
     await expect(page.locator(".modal").first().getByRole("button", { name: "Interativa" })).toHaveClass(/on/);
   });
 
@@ -1463,6 +1465,7 @@ try {
     await treeRow(page, "web-01").hover();
     await treeRow(page, "web-01").getByTitle("Editar").click();
     const dlg = page.locator(".modal").first();
+    await dlg.getByRole("tab", { name: "Terminal" }).click();
     const sel = dlg.getByLabel("Mouse no terminal desta conexão");
     await expect(sel).toHaveValue("");
     await sel.selectOption("windows");
@@ -1471,13 +1474,13 @@ try {
   });
 
   // ---- layout dos diálogos de configuração (U18) ----
-  await scenario("layout: o cadastro da conexão é largo e em duas colunas; as Preferências têm abas na lateral, sem rolagem horizontal", async (page) => {
+  await scenario("layout: o cadastro da conexão e as Preferências são largos, com abas na lateral e sem rolagem horizontal", async (page) => {
     await treeRow(page, "web-01").hover();
     await treeRow(page, "web-01").getByTitle("Editar").click();
     const form = page.locator(".modal.conn");
-    expect((await form.boundingBox())!.width).toBeGreaterThan(760);
-    const cols = await form.locator(".conn-col").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().left)));
-    expect(cols[1]).toBeGreaterThan(cols[0] + 300); // lado a lado
+    expect((await form.boundingBox())!.width).toBeGreaterThan(700);
+    const formTabLeft = (await form.getByRole("tab").first().boundingBox())!.x;
+    expect((await form.getByRole("tabpanel").boundingBox())!.x).toBeGreaterThan(formTabLeft + 120); // abas ao lado do conteúdo
     expect(await form.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
     await page.getByRole("button", { name: "Cancelar" }).click();
     await page.getByRole("button", { name: "Preferências" }).click();
@@ -1871,10 +1874,13 @@ try {
     await page.getByRole("tab", { name: "Logs das sessões" }).click();
     return page.getByRole("dialog", { name: "Preferências" });
   };
-  const editConn = async (page: Page, name: string) => {
+  /** Abre a edição da conexão (na aba pedida; o formulário tem abas: Geral, Acesso, Terminal e Logs). */
+  const editConn = async (page: Page, name: string, tab: "Geral" | "Acesso" | "Terminal" | "Logs" = "Geral") => {
     await treeRow(page, name).hover();
     await treeRow(page, name).getByTitle("Editar").click();
-    return page.locator(".modal").first();
+    const dlg = page.locator(".modal").first();
+    if (tab !== "Geral") await dlg.getByRole("tab", { name: tab }).click();
+    return dlg;
   };
 
   // ---- script de inicialização (U19) ----
@@ -1883,7 +1889,7 @@ try {
   const savedScript = async (page: Page, id: string) => (find((await disk(page)).roots, (n) => n.id === id) as { startup_script?: string | null }).startup_script ?? null;
 
   await scenario("script de inicialização: roda as linhas na ordem quando o terminal inicia, sem entrar no histórico do assistente", async (page) => {
-    const dlg = await editConn(page, "web-01");
+    const dlg = await editConn(page, "web-01", "Terminal");
     await dlg.locator(".fld", { hasText: "Script de inicialização" }).getByLabel("Herdar da pasta").uncheck().catch(() => undefined);
     await scriptField(dlg).fill("echo primeiro\n\necho segundo\necho terceiro");
     await dlg.getByRole("button", { name: "Salvar" }).click();
@@ -1898,7 +1904,7 @@ try {
   });
 
   await scenario("script de inicialização: roda de novo a cada reconexão (a sessão nova é um terminal novo)", async (page) => {
-    const dlg = await editConn(page, "web-01");
+    const dlg = await editConn(page, "web-01", "Terminal");
     await scriptField(dlg).fill("echo ola-script");
     await dlg.getByLabel(/Reconectar automaticamente/).check().catch(() => undefined);
     await dlg.getByRole("button", { name: "Salvar" }).click();
@@ -1917,7 +1923,7 @@ try {
     await fdlg.getByRole("checkbox", { name: "Script de inicialização" }).check();
     await fdlg.getByLabel("Script de inicialização padrão").fill("echo da-pasta");
     await fdlg.getByRole("button", { name: "Salvar" }).click();
-    const dlg = await editConn(page, "web-02");
+    const dlg = await editConn(page, "web-02", "Terminal");
     await dlg.locator(".fld", { hasText: "Script de inicialização" }).getByLabel("Herdar da pasta").check();
     await expect(scriptField(dlg)).toBeDisabled();
     await expect(scriptField(dlg)).toHaveValue("echo da-pasta");
@@ -1928,7 +1934,7 @@ try {
   });
 
   await scenario("script de inicialização: Pular interrompe o resto", async (page) => {
-    const dlg = await editConn(page, "web-01");
+    const dlg = await editConn(page, "web-01", "Terminal");
     await scriptField(dlg).fill(Array.from({ length: 8 }, (_, i) => `echo etapa${i + 1}`).join("\n"));
     await dlg.getByRole("button", { name: "Salvar" }).click();
     await openSession(page, "web-01");
@@ -1940,7 +1946,7 @@ try {
   });
 
   await scenario("script de inicialização: grande demais é recusado ao salvar e vazio não grava nada", async (page) => {
-    const dlg = await editConn(page, "web-01");
+    const dlg = await editConn(page, "web-01", "Terminal");
     await scriptField(dlg).fill(Array.from({ length: 101 }, (_, i) => `echo ${i}`).join("\n"));
     await dlg.getByRole("button", { name: "Salvar" }).click();
     await expect(dlg).toContainText("linhas demais");
@@ -1952,7 +1958,7 @@ try {
 
   // ---- edição da conexão: campos herdados aparecem desabilitados, sem textos "Herdado de…" ----
   await scenario("conexão: os campos herdados mostram o valor da pasta, desabilitados e sem texto explicativo", async (page) => {
-    const dlg = await editConn(page, "web-01"); // web-01 herda usuário, autenticação e reconexão de «Produção»
+    const dlg = await editConn(page, "web-01", "Acesso"); // web-01 herda usuário, autenticação e reconexão de «Produção»
     await expect(dlg).not.toContainText("Herdado de"); // nada de texto fixo ocupando a janela
     const user = dlg.locator(".fld", { hasText: "Usuário" }).locator("input:not([type=checkbox])");
     await expect(user).toBeDisabled();
@@ -1962,11 +1968,103 @@ try {
     await expect(dlg.getByLabel("Senha herdada da pasta")).toHaveValue("");
     await expect(dlg.getByRole("button", { name: "Chave privada" })).toBeDisabled();
     await expect(dlg.getByRole("button", { name: "Senha", exact: true })).toHaveClass(/on/); // o método herdado aparece marcado
-    await expect(dlg.getByLabel(/Reconectar automaticamente/)).toBeDisabled();
-    await expect(dlg.getByLabel(/Reconectar automaticamente/)).toBeChecked(); // o da pasta (ligado)
     // desmarcar "Herdar da pasta" libera o campo
     await dlg.locator(".fld", { hasText: "Usuário" }).getByLabel("Herdar da pasta").uncheck();
     await expect(user).toBeEnabled();
+    await dlg.getByRole("tab", { name: "Terminal" }).click();
+    await expect(dlg.getByLabel(/Reconectar automaticamente/)).toBeDisabled();
+    await expect(dlg.getByLabel(/Reconectar automaticamente/)).toBeChecked(); // o da pasta (ligado)
+  });
+
+  // ---- prefixo/sufixo de host definidos na pasta ----
+  const setFolderHostParts = async (page: Page, folder: string, prefix: string | null, suffix: string | null) => {
+    await treeRow(page, folder).hover();
+    await treeRow(page, folder).getByTitle("Editar").click();
+    const f = page.locator(".modal").first();
+    if (prefix !== null) { await f.getByRole("checkbox", { name: "Prefixo do host" }).check(); await f.getByLabel("Prefixo do host", { exact: true }).last().fill(prefix); }
+    if (suffix !== null) { await f.getByRole("checkbox", { name: "Sufixo do host" }).check(); await f.getByLabel("Sufixo do host", { exact: true }).last().fill(suffix); }
+    return f;
+  };
+  const openedHosts = (page: Page) => mock<{ id: string; host: string }[]>(page, "opened");
+
+  await scenario("host da pasta: a conexão guarda só o meio e conecta no host completo (prefixo + meio + sufixo)", async (page) => {
+    const f = await setFolderHostParts(page, "Produção", "10.51.10.", ".corp");
+    await expect(f).toContainText("10.51.10.21.corp"); // exemplo ao vivo no formulário da pasta
+    await f.getByRole("button", { name: "Salvar" }).click();
+    await expect.poll(async () => (find((await disk(page)).roots, (n) => n.id === "prod") as { defaults?: { host_prefix?: string; host_suffix?: string } }).defaults).toMatchObject({ host_prefix: "10.51.10.", host_suffix: ".corp" });
+    // conexão nova DENTRO da pasta: completar pela pasta já vem ligado
+    await treeRow(page, "Produção").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Nova conexão aqui" }).click();
+    const dlg = page.locator(".modal").first();
+    await expect(dlg.getByLabel("Completar o host com o prefixo/sufixo da pasta")).toBeChecked();
+    await expect(dlg.getByTestId("host-prefix")).toHaveText("10.51.10.");
+    await expect(dlg.getByTestId("host-suffix")).toHaveText(".corp");
+    await dlg.getByLabel("Nome").fill("app-21");
+    await dlg.getByLabel("Host", { exact: true }).fill("21");
+    await expect(dlg.getByTestId("host-full")).toHaveText("10.51.10.21.corp");
+    await dlg.getByRole("tab", { name: "Acesso" }).click();
+    await dlg.locator(".fld", { hasText: "Usuário" }).locator("input:not([type=checkbox])").fill("ana");
+    await dlg.getByRole("button", { name: "Agente SSH" }).click();
+    await dlg.getByRole("button", { name: "Salvar" }).click();
+    await expect.poll(async () => find((await disk(page)).roots, (n) => n.name === "app-21")).toMatchObject({ host: "21", inherit: { host: true } });
+    await treeRow(page, "app-21").dblclick();
+    await expect.poll(async () => (await openedHosts(page)).at(-1)).toMatchObject({ host: "10.51.10.21.corp" });
+    // e uma conexão que não completa continua com o host que tem
+    await openSession(page, "web-01");
+    await expect.poll(async () => (await openedHosts(page)).at(-1)).toMatchObject({ id: "web-01", host: "10.20.0.11" });
+  });
+
+  await scenario("host da pasta: desligar «completar» volta ao host digitado; sem prefixo/sufixo o campo é o de sempre", async (page) => {
+    const dlg0 = await editConn(page, "web-01");
+    await expect(dlg0.getByLabel("Completar o host com o prefixo/sufixo da pasta")).toHaveCount(0); // a pasta não define nada
+    await dlg0.getByRole("button", { name: "Cancelar" }).click();
+    const f = await setFolderHostParts(page, "Produção", "10.20.0.", null);
+    await f.getByRole("button", { name: "Salvar" }).click();
+    const dlg = await editConn(page, "web-01");
+    const toggle = dlg.getByLabel("Completar o host com o prefixo/sufixo da pasta");
+    await expect(toggle).not.toBeChecked(); // conexão existente: não muda sozinha
+    await toggle.check();
+    await dlg.getByLabel("Host", { exact: true }).fill("11");
+    await expect(dlg.getByTestId("host-full")).toHaveText("10.20.0.11");
+    await toggle.uncheck();
+    await expect(dlg.getByLabel("Host", { exact: true })).toHaveValue("11"); // o texto não se perde
+    await dlg.getByRole("button", { name: "Cancelar" }).click();
+  });
+
+  await scenario("host da pasta: prefixo/sufixo com caracteres inválidos são recusados", async (page) => {
+    const f = await setFolderHostParts(page, "Produção", "10.51 /x", null);
+    await f.getByRole("button", { name: "Salvar" }).click();
+    await expect(f).toContainText("prefixo do host só pode ter");
+  });
+
+  await scenario("edição da conexão: abas Geral, Acesso, Terminal e Logs, de tamanho fixo e sem rolagem horizontal", async (page) => {
+    const dlg = await editConn(page, "web-01");
+    const tabs = dlg.getByRole("tablist", { name: "Seções da conexão" }).getByRole("tab");
+    await expect(tabs).toHaveText(["Geral", "Acesso", "Terminal", "Logs"]);
+    await expect(tabs.first()).toHaveAttribute("aria-selected", "true");
+    const height = (await dlg.boundingBox())!.height;
+    for (const name of ["Acesso", "Terminal", "Logs", "Geral"]) {
+      await dlg.getByRole("tab", { name }).click();
+      await expect(dlg.getByRole("tabpanel")).toHaveCount(1);
+      expect(Math.abs((await dlg.boundingBox())!.height - height)).toBeLessThan(2);
+      expect(await dlg.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
+    }
+    // Geral: nome, pasta, protocolo, host, descrição e cor
+    await expect(dlg.getByLabel("Nome")).toBeVisible();
+    await expect(dlg.getByLabel("Pasta")).toBeVisible();
+    await expect(dlg.getByLabel("Descrição")).toBeVisible();
+  });
+
+  await scenario("edição da conexão: um erro de validação leva até a aba do campo", async (page) => {
+    await treeRow(page, "Produção").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Nova conexão aqui" }).click();
+    const dlg = page.locator(".modal").first();
+    await dlg.getByLabel("Nome").fill("sem-usuario");
+    await dlg.getByLabel("Host", { exact: true }).fill("10.0.0.9");
+    await dlg.getByRole("tab", { name: "Logs" }).click(); // longe do campo com problema
+    await dlg.getByRole("button", { name: "Salvar" }).click();
+    await expect(dlg.getByRole("tab", { name: "Acesso" })).toHaveAttribute("aria-selected", "true");
+    await expect(dlg).toContainText("Informe o usuário");
   });
 
   await scenario("logs: ligados por padrão; o indicador REC mostra o arquivo e abre a pasta da conexão", async (page) => {
@@ -2012,7 +2110,7 @@ try {
   });
 
   await scenario("logs: a conexão escolhe o contrário do global, o formato e a limpeza (e guarda)", async (page) => {
-    const dlg = await editConn(page, "web-01");
+    const dlg = await editConn(page, "web-01", "Logs");
     await expect(dlg.getByLabel("Log da sessão")).toHaveValue(""); // usa o global
     await dlg.getByLabel("Log da sessão").selectOption("off");
     await expect(dlg.getByLabel("Formato do log")).toHaveCount(0); // sem log, sem detalhes
@@ -2024,7 +2122,7 @@ try {
     await openSession(page, "web-01");
     await expect(rec(page)).toHaveAttribute("title", /\.raw\.log/);
     // outra conexão: "Não gravar" vence o global ligado
-    const d2 = await editConn(page, "web-02");
+    const d2 = await editConn(page, "web-02", "Logs");
     await d2.getByLabel("Log da sessão").selectOption("off");
     await d2.getByRole("button", { name: "Salvar" }).click();
     await openSession(page, "web-02");
@@ -2035,7 +2133,7 @@ try {
   });
 
   await scenario("logs: o REC de uma conexão desligada não aparece mesmo com o global ligado", async (page) => {
-    const d = await editConn(page, "web-02");
+    const d = await editConn(page, "web-02", "Logs");
     await d.getByLabel("Log da sessão").selectOption("off");
     await d.getByRole("button", { name: "Salvar" }).click();
     await openSession(page, "web-02");
