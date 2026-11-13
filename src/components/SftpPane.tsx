@@ -5,6 +5,7 @@ import { api, asCmdError } from "../lib/api";
 import { useConfirm } from "../lib/confirm-context";
 import { useAskPrompt } from "../lib/prompt-context";
 import { useConnectionLookup } from "../lib/connections-context";
+import { useDockActions } from "../lib/dock-actions-context";
 import { baseName, crumbs, formatMode, formatSize, formatTime, isExistsError, nameProblem, parentPath, type SftpEntry } from "../lib/sftp";
 import type { CmdError } from "../types";
 import { Icon } from "./Icon";
@@ -60,6 +61,7 @@ export function SftpPane({ params }: IDockviewPanelProps<SftpParams>) {
   askPromptRef.current = askPrompt;
   const lookup = useConnectionLookup();
   const conn = lookup(params.connId);
+  const { openCommander } = useDockActions();
 
   const sftpId = useRef<string | null>(null);
   const [phase, setPhase] = useState<Phase>({ kind: "connecting" });
@@ -340,6 +342,7 @@ export function SftpPane({ params }: IDockviewPanelProps<SftpParams>) {
         <button type="button" title="Nova pasta" aria-label="Nova pasta" onClick={() => setNameAsk({ kind: "mkdir" })}><Icon name="folderPlus" size={14} /> <span>Nova pasta</span></button>
         <button type="button" title="Enviar arquivos para esta pasta" aria-label="Enviar arquivos" onClick={() => void upload()}><Icon name="upload" size={14} /> <span>Enviar</span></button>
         <button type="button" title="Baixar os arquivos selecionados" aria-label="Baixar" disabled={!selectedEntries.some((t) => t.kind === "file")} onClick={() => void download(selectedEntries)}><Icon name="download" size={14} /> <span>Baixar</span></button>
+        <button type="button" title="Abrir a visão em dois painéis (este computador e esta conexão lado a lado)" aria-label="Dois painéis" onClick={() => openCommander(params.connId)}><Icon name="files" size={14} /> <span>Dois painéis</span></button>
         <button type="button" title="Apagar os itens selecionados (Delete)" aria-label="Apagar" className="danger" disabled={selectedEntries.length === 0} onClick={() => void remove(selectedEntries)}><Icon name="trash" size={14} /></button>
       </div>
       <nav className="sftp-crumbs" aria-label="Trilha">

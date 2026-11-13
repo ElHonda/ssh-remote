@@ -12,7 +12,7 @@ import { addNode, cloneNode, connectionsIn, defaultParent, deleteNode, foldersIn
 import { looksLikeQuickConnect, parseQuickConnect } from "./lib/quick";
 import { Autosave } from "./lib/autosave";
 import { orphanPanels, sessionCount } from "./lib/layout";
-import { ConnectionsContext } from "./lib/connections-context";
+import { ConnectionsContext, ConnectionListContext } from "./lib/connections-context";
 import { DockActionsContext, type DockActions } from "./lib/dock-actions-context";
 import { treeDragId } from "./lib/tree-drag";
 import { GroupActions } from "./components/GroupActions";
@@ -37,6 +37,7 @@ import { findConnection, findNode } from "./lib/tree";
 import { ConnectionTree } from "./components/ConnectionTree";
 import { TerminalPane } from "./components/TerminalPane";
 import { SftpPane } from "./components/SftpPane";
+import { SftpCommander } from "./components/SftpCommander";
 import { PasswordModal } from "./components/PasswordModal";
 import { Icon } from "./components/Icon";
 import {
@@ -66,7 +67,7 @@ function Watermark(_: IWatermarkPanelProps) {
   );
 }
 
-const components = { terminal: TerminalPane, sftp: SftpPane };
+const components = { terminal: TerminalPane, sftp: SftpPane, sftp2: SftpCommander };
 
 /** Onde um novo painel entra: ao lado/abaixo de um painel, ou relativo a um grupo (`within` = nova aba nele). */
 export type PanelPosition =
@@ -208,6 +209,7 @@ export default function App() {
     return c && e ? { ...c, auto_reconnect: e.auto_reconnect.value } : c;
   }, []);
   const refreshEffective = useCallback(async () => setEffective(await api.resolveConnections()), []);
+  const allConnections = useMemo(() => nodes.flatMap((n) => connectionsIn(n)).filter((c) => c.protocol !== "ssh1"), [nodes]);
   const treeBox = useRef<HTMLDivElement>(null);
   const searchInput = useRef<HTMLInputElement>(null);
   const setStatus = (text: string, tone: Tone = "info") => setStatusRaw({ text, tone });
@@ -287,6 +289,29 @@ export default function App() {
     });
   }, [needsVault, ensureVault]);
 
+  /** Abre a visão em dois painéis: este computador à esquerda e a conexão à direita (cada lado pode trocar de origem). */
+  const openCommander = useCallback(async (c: Connection) => {
+    if (c.protocol === "ssh1") { setStatus(`${c.name}: SSH-1 não é suportado`, "error"); return; }
+    dock.current?.addPanel({
+      id: `files2-${c.id}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      component: "sftp2", title: `Dois painéis · ${c.name}`,
+      params: { connId: c.id, left: "local", right: c.id },
+    });
+  }, []);
+
+  /** Desbloqueia o cofre se a conexão usa senha (os painéis de arquivos pedem isto antes de conectar). */
+  const prepareConnection = async (connId: string): Promise<boolean> => {
+    const c = findConnection(nodesRef.current, connId);
+    if (!c) return false;
+    if (needsVault(c) && !(await ensureVault())) {
+      setStatus("Cofre bloqueado: conexões com senha não abrem", "error");
+      return false;
+    }
+    return true;
+  };
+  const prepareRef = useRef(prepareConnection);
+  prepareRef.current = prepareConnection;
+
   const openNode = useCallback(async (n: Node, at?: PanelPosition) => {
     const conns = connectionsIn(n);
     if (conns.some(needsVault) && !(await ensureVault())) {
@@ -353,7 +378,9 @@ export default function App() {
       w.addEventListener("keydown", (e) => shortcutKeyHandler.current?.(e), true);
     },
     colorOf: (connId) => colors[connId]?.hex,
-  }), [lookup, openNode, closeTab, colors]);
+    prepareConnection: (connId) => prepareRef.current(connId),
+    openCommander: (connId) => { const c = lookup(connId); if (c) void openCommander(c); },
+  }), [lookup, openNode, closeTab, colors, openCommander]);
 
   const tabMenuItems = (panelId: string): MenuItem[] => {
     const panel = dock.current?.getPanel(panelId);
@@ -386,6 +413,7 @@ export default function App() {
     return [
       { label: "Conectar", onSelect: () => void openNode(n) },
       { label: "Abrir arquivos (SFTP)", onSelect: () => void openFiles(n) },
+      { label: "Abrir arquivos em dois painéis", onSelect: () => void openCommander(n) },
       { label: "Testar (só autentica)", onSelect: () => void testNode(n) },
       { label: "Duplicar", onSelect: () => void duplicateNode(n) },
       { label: "Editar", onSelect: () => void editNode(n) },
@@ -961,6 +989,7 @@ export default function App() {
         )}
         <div className="dock-body">
           <ConnectionsContext.Provider value={lookup}>
+            <ConnectionListContext.Provider value={allConnections}>
             <DockActionsContext.Provider value={dockActions}>
               <DockviewReact
                 className={`dockview-theme-${theme} dockview-theme-sshr`}
@@ -972,6 +1001,7 @@ export default function App() {
                 onReady={(e: DockviewReadyEvent) => void onDockReady(e)}
               />
             </DockActionsContext.Provider>
+          </ConnectionListContext.Provider>
           </ConnectionsContext.Provider>
         </div>
         {help && <HelpViewer manual={manual} appVersion={__APP_VERSION__} initial={help} onClose={() => setHelp(null)} />}

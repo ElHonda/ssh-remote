@@ -18,10 +18,14 @@ export interface DockActions {
   openSnippets: () => void;
   /** Abre a janela de transmissão de digitação. */
   openBroadcast: () => void;
+  /** Abre a visão em dois painéis (este computador e a conexão). */
+  openCommander: (connId: string) => void;
+  /** Prepara uma conexão para abrir (desbloqueia o cofre se ela usa senha). false = não deu. */
+  prepareConnection: (connId: string) => Promise<boolean>;
   /** Cor de destaque (hex) da conexão da aba, própria ou herdada da pasta. */
   colorOf: (connId: string) => string | undefined;
 }
 
 const noop = () => undefined;
-export const DockActionsContext = createContext<DockActions>({ duplicateSession: noop, closeTab: noop, openTabMenu: noop, openTerminalMenu: noop, openBroadcast: noop, openSnippets: noop, notify: noop, popoutOpened: noop, colorOf: () => undefined });
+export const DockActionsContext = createContext<DockActions>({ duplicateSession: noop, closeTab: noop, openTabMenu: noop, openTerminalMenu: noop, openBroadcast: noop, openSnippets: noop, notify: noop, popoutOpened: noop, colorOf: () => undefined, prepareConnection: async () => true, openCommander: noop });
 export const useDockActions = () => useContext(DockActionsContext);

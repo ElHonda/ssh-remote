@@ -57,6 +57,24 @@
   };
   const sftpOf = (id) => { const s = mem.sftps.get(id); if (!s) throw { kind: "message", message: "sessão de arquivos encerrada" }; return s; };
   const saveFs = () => {};
+  // "Este computador" falso (só na memória da página), para a visão em dois painéis.
+  mem.localFs = new Map([
+    ["/", { kind: "dir" }], ["/home", { kind: "dir" }], ["/home/usuario", { kind: "dir", modified: 1_731_100_000 }],
+    ["/home/usuario/Documentos", { kind: "dir", modified: 1_731_100_100 }],
+    ["/home/usuario/Documentos/relatorio.pdf", { kind: "file", size: 2_097_152, modified: 1_731_100_100 }],
+    ["/home/usuario/Documentos/contratos", { kind: "dir", modified: 1_731_100_200 }],
+    ["/home/usuario/Documentos/contratos/a.pdf", { kind: "file", size: 102_400, modified: 1_731_100_200 }],
+    ["/home/usuario/Documentos/contratos/b.pdf", { kind: "file", size: 204_800, modified: 1_731_100_210 }],
+    ["/home/usuario/Downloads", { kind: "dir", modified: 1_731_100_300 }],
+    ["/home/usuario/foto.png", { kind: "file", size: 358_400, modified: 1_731_100_400 }],
+    ["/home/usuario/notas-local.txt", { kind: "file", size: 800, modified: 1_731_100_500 }],
+  ]);
+  const epFs = (ep) => (ep === "local" ? mem.localFs : sftpOf(ep).fs);
+  const epName = (ep) => (ep === "local" ? "local" : mem.sftps.get(ep)?.connId ?? ep);
+  const listMap = (fs, path) => [...fs.entries()]
+    .filter(([p]) => p !== path && p.startsWith(path === "/" ? "/" : path + "/") && !p.slice(path === "/" ? 1 : path.length + 1).includes("/"))
+    .map(([p, n]) => ({ name: p.slice(p.lastIndexOf("/") + 1), path: p, kind: n.kind, symlink: !!n.symlink, size: n.size ?? 0, modified: n.modified ?? 1_700_000_000, mode: n.mode ?? (n.kind === "dir" ? 0o755 : 0o644) }))
+    .sort((a, b) => (a.kind !== "dir") - (b.kind !== "dir") || a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
 
   // ---- callbacks / canais (contrato do @tauri-apps/api/core) ----
   const callbacks = new Map();
@@ -447,6 +465,87 @@
         }
         fs.set(p, { kind: "file", size: total, modified: Math.floor(Date.now() / 1000) }); mem.sftpLog.push({ op: "upload", from: local, to: p, overwrite: !!overwrite }); saveFs();
         return total;
+      } finally { mem.transfers.delete(transferId); }
+    },
+    // ---- dois painéis: "local" (este computador, falso) ou uma sessão SFTP ----
+    fs_home: ({ ep }) => (ep === "local" ? "/home/usuario" : "/home/deploy"),
+    fs_resolve: ({ ep, path }) => {
+      const fs = epFs(ep);
+      if (path === "" && ep === "local") return "";
+      const parts = []; for (const seg of String(path || "/").split("/")) { if (!seg || seg === ".") continue; if (seg === "..") parts.pop(); else parts.push(seg); }
+      const real = "/" + parts.join("/");
+      if (!fs.has(real)) throw typed("message", { message: `não existe: ${real}` });
+      return real;
+    },
+    fs_list: async ({ ep, path }) => {
+      const fs = epFs(ep);
+      const dir = path === "" ? "/" : path;
+      const node = fs.get(dir);
+      if (!node || node.kind !== "dir") throw typed("message", { message: `não é uma pasta: ${path}` });
+      await sleep(10);
+      return listMap(fs, dir);
+    },
+    fs_mkdir: ({ ep, dir, name }) => {
+      const fs = epFs(ep); const p = (dir === "/" ? "" : dir) + "/" + name;
+      if (fs.has(p)) throw typed("message", { message: `já existe: ${p}` });
+      fs.set(p, { kind: "dir", modified: Math.floor(Date.now() / 1000) });
+    },
+    fs_rename: ({ ep, dir, from, to }) => {
+      const fs = epFs(ep); const base = dir === "/" ? "" : dir; const a = base + "/" + from, b = base + "/" + to;
+      if (fs.has(b)) throw typed("message", { message: `já existe: ${b}` });
+      for (const [p, n] of [...fs.entries()]) if (p === a || p.startsWith(a + "/")) { fs.delete(p); fs.set(b + p.slice(a.length), n); }
+    },
+    fs_remove: ({ ep, dir, name, recursive }) => {
+      const fs = epFs(ep); const p = (dir === "/" ? "" : dir) + "/" + name;
+      const kids = [...fs.keys()].filter((k) => k.startsWith(p + "/"));
+      if (fs.get(p)?.kind === "dir" && kids.length && !recursive) throw typed("message", { message: "a pasta não está vazia" });
+      fs.delete(p); for (const k of kids) fs.delete(k);
+      mem.sftpLog.push({ op: "remove", ep: epName(ep), path: p, recursive: !!recursive });
+    },
+    fs_copy: async ({ srcEp, srcDir, name, dstEp, dstDir, existing, transferId, onProgress }) => {
+      const sfs = epFs(srcEp), dfs = epFs(dstEp);
+      const j = (d, n) => (d === "/" ? "" : d) + "/" + n;
+      const from = j(srcDir, name), to = j(dstDir, name);
+      if (!sfs.has(from)) throw typed("message", { message: `não existe: ${from}` });
+      if (sfs === dfs) {
+        if (from === to) throw typed("message", { message: "origem e destino são o mesmo item" });
+        if (to.startsWith(from + "/")) throw typed("message", { message: "o destino está dentro da própria pasta de origem" });
+      }
+      const under = (p) => p === from || p.startsWith(from + "/");
+      const symDir = [...sfs.entries()].filter(([, n]) => n.symlink && n.kind === "dir").map(([p]) => p);
+      const skipped = (p) => symDir.some((d) => p === d || p.startsWith(d + "/"));
+      const nodes = [...sfs.entries()].filter(([p]) => under(p) && !skipped(p)).sort((a, b) => a[0].length - b[0].length);
+      const files = nodes.filter(([, n]) => n.kind === "file");
+      const total = files.reduce((t, [, n]) => t + (n.size ?? 0), 0);
+      const flag = { cancelled: false }; mem.transfers.set(transferId, flag);
+      const st = { done: 0, total, files_done: 0, files_total: files.length, current: "" };
+      const sum = { files: 0, bytes: 0, skipped: 0 };
+      try {
+        emit(onProgress, { ...st });
+        for (const [p, n] of nodes.filter(([, n]) => n.kind === "dir")) {
+          const d = to + p.slice(from.length);
+          const cur = dfs.get(d);
+          if (cur && cur.kind !== "dir") throw typed("message", { message: `já existe um arquivo com esse nome: ${d}` });
+          if (!cur) dfs.set(d, { kind: "dir", modified: Math.floor(Date.now() / 1000) });
+        }
+        for (const [p, n] of files) {
+          const d = to + p.slice(from.length);
+          const size = n.size ?? 0;
+          if (dfs.has(d)) {
+            if (existing === "fail") throw typed("message", { message: `já existe: ${d}` });
+            if (existing === "skip") { st.done += size; st.files_done++; sum.skipped++; emit(onProgress, { ...st }); continue; }
+          }
+          st.current = p.slice(p.lastIndexOf("/") + 1);
+          for (let i = 1; i <= 3; i++) {
+            await sleep(mem.transferDelay ?? 30);
+            if (flag.cancelled) throw typed("message", { message: "cancelado" });
+            emit(onProgress, { ...st, done: st.done + Math.floor((size * i) / 3) });
+          }
+          dfs.set(d, { kind: "file", size, modified: Math.floor(Date.now() / 1000) });
+          st.done += size; st.files_done++; sum.files++; sum.bytes += size; emit(onProgress, { ...st });
+        }
+        mem.sftpLog.push({ op: "copy", from: epName(srcEp) + ":" + from, to: epName(dstEp) + ":" + to, existing });
+        return sum;
       } finally { mem.transfers.delete(transferId); }
     },
     sftp_cancel: ({ transferId }) => { const f = mem.transfers.get(transferId); if (f) f.cancelled = true; },
