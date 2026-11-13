@@ -94,7 +94,7 @@ const chapter: Chapter = {
     await expect(page.locator(".dv-resize-container")).toHaveCount(1);
     await m.step(page, {
       title: "Painéis flutuantes",
-      text: `Clique em **Destacar como painel flutuante** (o ícone de janela sobreposta) para soltar o grupo de abas **por cima** da tela, como uma janela: arraste pelo cabeçalho para mover e pelas bordas para redimensionar. Para devolver, clique em **Encaixar na grade**. Os painéis flutuantes também são guardados e reabertos com o resto do layout.`,
+      text: `Clique em **Destacar como painel flutuante** (o ícone de janela sobreposta) para soltar a **aba ativa** **por cima** da tela, como uma janela: arraste pelo cabeçalho para mover e pelas bordas para redimensionar. Para devolver, clique em **Encaixar na grade**. Os painéis flutuantes também são guardados e reabertos com o resto do layout.`,
       shot: "flutuante",
       callouts: [
         { target: page.locator(".dv-resize-container").first(), at: "tr", label: "O grupo **flutuando** sobre a tela." },
@@ -207,7 +207,7 @@ const chapter: Chapter = {
     await expect(popup.locator(".xterm-rows")).toContainText(":~$");
     await m.step(popup, {
       title: "Janela separada (experimental)",
-      text: `Para levar uma sessão **para fora da janela principal** (por exemplo, para **outro monitor**), clique em **Abrir em janela separada** (o ícone de seta para fora, no canto do painel). O grupo de abas vira uma **janela do sistema**, com as mesmas abas, o mesmo terminal e os mesmos botões. As sessões **continuam conectadas**: elas não são reabertas. Para trazer de volta, clique em **Devolver à janela principal** ou simplesmente **feche a janela**.`,
+      text: `Para levar uma sessão **para fora da janela principal** (por exemplo, para **outro monitor**), clique em **Abrir em janela separada** (o ícone de seta para fora, no canto do painel). A **aba ativa** vira uma **janela do sistema** (as outras abas ficam onde estão), com o mesmo terminal e os mesmos botões. As sessões **continuam conectadas**: elas não são reabertas. Para trazer de volta, clique em **Devolver à janela principal** ou simplesmente **feche a janela**.`,
       shot: "janela-separada",
       callouts: [
         { target: popup.getByRole("button", { name: "Devolver à janela principal" }), at: "bl", label: "**Devolver à janela principal** (fechar a janela faz o mesmo)." },
