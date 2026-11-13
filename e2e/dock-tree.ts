@@ -287,7 +287,7 @@ try {
 
   await scenario("botão direito numa conexão: menu com as ações e a paleta (U7)", async (page) => {
     await rowMenu(page, "web-01");
-    await expect(page.getByRole("menuitem")).toHaveText(["Conectar", "Abrir arquivos (SFTP)", "Abrir arquivos em dois painéis", "Testar (só autentica)", "Duplicar", "Editar", "Exportar…", "Excluir"]);
+    await expect(page.getByRole("menuitem")).toHaveText(["Conectar", "Abrir arquivos (SFTP)", "Testar (só autentica)", "Duplicar", "Editar", "Exportar…", "Excluir"]);
     await expect(page.getByRole("menu").getByRole("radio")).toHaveCount(11); // Nenhuma + 10 cores
     await page.getByRole("menuitem", { name: "Conectar" }).click();
     await expect(tabs(page, "web-01")).toHaveCount(1);
@@ -1648,9 +1648,11 @@ try {
   });
 
   // ---- SFTP: visão em dois painéis ----
+  const viewSwitch = (page: Page) => page.getByRole("radiogroup", { name: "Visão dos arquivos" });
   const openCommander = async (page: Page, conn = "web-01") => {
     await rowMenu(page, conn);
-    await page.getByRole("menuitem", { name: "Abrir arquivos em dois painéis" }).click();
+    await page.getByRole("menuitem", { name: "Abrir arquivos (SFTP)" }).click();
+    await viewSwitch(page).getByRole("radio", { name: "Dois painéis" }).click();
     await expect(pane(page, "left").getByRole("grid", { name: "Arquivos" })).toBeVisible();
     await expect(pane(page, "right").getByRole("grid", { name: "Arquivos" })).toBeVisible();
   };
@@ -1660,9 +1662,9 @@ try {
   const ptransfer = (page: Page, name: string) => page.getByLabel("Transferências").locator(".sftp-transfer", { hasText: name });
   const sourceOf = (page: Page, side: "left" | "right") => pane(page, side).getByLabel(/Origem do painel/);
 
-  await scenario("dois painéis: abre com este computador à esquerda e a conexão à direita, ao lado da visão simples", async (page) => {
+  await scenario("dois painéis: abre pela mesma entrada do SFTP, trocando a visão na própria aba (este computador à esquerda, a conexão à direita)", async (page) => {
     await openCommander(page);
-    await expect(tabs(page, "Dois painéis · web-01")).toBeVisible();
+    await expect(tabs(page, "Arquivos · web-01")).toBeVisible();
     await expect(sourceOf(page, "left")).toHaveValue("local");
     await expect(sourceOf(page, "right")).toHaveValue("web-01");
     await expect(pane(page, "left").getByLabel("Caminho")).toHaveValue("/home/usuario");
@@ -1670,10 +1672,22 @@ try {
     expect(await pnames(page, "left")).toEqual(["Documentos", "Downloads", "foto.png", "notas-local.txt"]);
     expect(await pnames(page, "right")).toContain("backup.tar.gz");
     expect(await mock<unknown[]>(page, "sftpLog")).toEqual([]); // abrir e listar não altera nada
-    // a visão simples continua existindo e tem o atalho para esta
-    await openFiles(page);
-    await page.getByRole("button", { name: "Dois painéis" }).click();
-    await expect(tabs(page, "Dois painéis · web-01").nth(1)).toBeVisible();
+    // uma só entrada (SFTP) e uma só aba: voltar para a lista reabre a mesma conexão
+    await expect(tabs(page, "Arquivos · web-01")).toHaveCount(1);
+    await viewSwitch(page).getByRole("radio", { name: "Lista" }).click();
+    await expect(files(page)).toBeVisible();
+    await expect(page.getByLabel("Caminho")).toHaveValue("/home/deploy");
+    await expect(tabs(page, "Arquivos · web-01")).toHaveCount(1);
+    await expect(viewSwitch(page).getByRole("radio", { name: "Lista" })).toHaveAttribute("aria-checked", "true");
+  });
+
+  await scenario("arquivos: a última visão escolhida é lembrada ao abrir outra aba de arquivos", async (page) => {
+    await openCommander(page);
+    await rowMenu(page, "web-02");
+    await page.getByRole("menuitem", { name: "Abrir arquivos (SFTP)" }).click();
+    await expect(tabs(page, "Arquivos · web-02")).toBeVisible();
+    await expect(pane(page, "right").getByLabel(/Origem do painel/)).toHaveValue("web-02");
+    await expect(viewSwitch(page).getByRole("radio", { name: "Dois painéis" })).toHaveAttribute("aria-checked", "true");
   });
 
   await scenario("dois painéis: copiar um arquivo do computador para o servidor (botão), com progresso e lista atualizada", async (page) => {
@@ -1790,7 +1804,10 @@ try {
 
   await scenario("dois painéis: servidor sem SFTP mostra o erro só nesse lado e permite tentar de novo", async (page) => {
     await mock(page, "behavior", "web-01", { noSftp: true });
-    await openCommander(page).catch(() => undefined);
+    await rowMenu(page, "web-01");
+    await page.getByRole("menuitem", { name: "Abrir arquivos (SFTP)" }).click();
+    await expect(page.getByRole("alert")).toContainText("não oferece SFTP"); // a troca de visão está disponível mesmo com erro
+    await viewSwitch(page).getByRole("radio", { name: "Dois painéis" }).click();
     await expect(pane(page, "right").getByRole("alert")).toContainText("não oferece SFTP");
     await expect(pane(page, "left").getByRole("grid", { name: "Arquivos" })).toBeVisible(); // o computador segue funcionando
     await mock(page, "behavior", "web-01", { noSftp: false });
@@ -1853,6 +1870,25 @@ try {
     await popup.getByRole("button", { name: "Devolver à janela principal" }).click();
     await expect(mainTabs(page)).toHaveCount(1);
     await expect(page.getByRole("button", { name: "Abrir em janela separada" })).toBeVisible(); // o botão voltou a oferecer abrir
+    await expect.poll(() => popup.isClosed()).toBe(true); // e a janela separada some (não fica vazia aberta)
+  });
+
+  await scenario("janela separada: se o conteúdo some e a janela não fecha, ela se fecha sozinha (não fica vazia)", async (page) => {
+    await openSession(page, "web-01");
+    const popup = await popOut(page);
+    // simula o dockview esvaziando a página sem que o sistema feche a janela
+    await popup.evaluate(() => { for (const el of [...document.body.children]) if (el.tagName !== "SCRIPT") el.remove(); });
+    await expect.poll(() => popup.isClosed()).toBe(true);
+  });
+
+  await scenario("janela separada: devolver um painel de arquivos fecha a janela separada", async (page) => {
+    await openFiles(page);
+    const popup = await popOut(page);
+    await expect(popup.getByRole("grid", { name: "Arquivos" })).toBeVisible();
+    await popup.getByRole("button", { name: "Devolver à janela principal" }).click();
+    await expect(mainTabs(page)).toHaveCount(1);
+    await expect(files(page)).toBeVisible();
+    await expect.poll(() => popup.isClosed()).toBe(true);
   });
 
   await scenario("janela separada: o layout salvo não guarda a janela (ela não sobrevive a reiniciar)", async (page) => {
