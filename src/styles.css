@@ -129,8 +129,8 @@ button:disabled { opacity: .45; cursor: default; }
 /* Área de sessões */
 .dock { min-width: 0; height: 100%; }
 .pane { position: relative; width: 100%; height: 100%; }
-.terminal { width: 100%; height: 100%; padding: 8px 4px 4px 10px; background: var(--bg); }
-.terminal .xterm-viewport { background: transparent !important; }
+.term-host { width: 100%; height: 100%; padding: 8px 4px 4px 10px; background: var(--bg); }
+.term-host .xterm-viewport { background: transparent !important; }
 
 .empty { height: 100%; display: grid; align-content: center; justify-items: center; gap: 6px; color: var(--muted); text-align: center; padding: 24px; }
 .empty svg { color: var(--accent); opacity: .7; margin-bottom: 6px; }
@@ -225,7 +225,6 @@ button:disabled { opacity: .45; cursor: default; }
 .fld-head.check-row { color: var(--fg); }
 .inh { display: inline-flex !important; align-items: center; gap: 5px; font-size: 11px; color: var(--muted); cursor: pointer; white-space: nowrap; }
 .inh:has(input:checked) { color: var(--accent); }
-.hint-inh { margin: -4px 0 0; font-size: 11.5px; color: var(--accent); }
 .modal input:disabled, .modal select:disabled { opacity: .5; }
 .defaults-box { border: 1px solid var(--line); border-radius: 10px; padding: 12px; display: grid; gap: 10px; background: var(--bg); }
 .defaults-box h4 { margin: 0; font-size: 13px; }
@@ -359,7 +358,7 @@ button.primary.warn-solid { background: var(--warn); color: var(--on-warn); }
 
 /* Preferências */
 .prefs { display: grid; gap: 16px; }
-.modal.prefs { width: min(900px, 94vw); }
+.modal.prefs { width: min(860px, 94vw); height: min(640px, 92vh); grid-template-rows: auto minmax(0, 1fr) auto; overflow: hidden; }
 .modal.conn { width: min(820px, 94vw); }
 .prefs-cols, .conn-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 20px 28px; align-items: start; }
 .prefs-col, .conn-col { display: grid; gap: 16px; align-content: start; min-width: 0; }
@@ -530,3 +529,17 @@ button.primary.warn-solid { background: var(--warn); color: var(--on-warn); }
 .log-actions button { border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; background: transparent; color: var(--fg); }
 .log-actions button:hover:not(:disabled) { background: var(--hover); }
 .log-actions button:disabled { opacity: .45; }
+
+/* ---- Preferências em abas ---- */
+.prefs-layout { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 22px; min-height: 0; }
+.prefs-tabs { display: grid; gap: 2px; align-content: start; padding-right: 14px; border-right: 1px solid var(--line); }
+.prefs-tabs button { display: block; width: 100%; text-align: left; padding: 8px 10px; border: 0; border-radius: 7px; background: transparent; color: var(--muted); font-size: 13px; }
+.prefs-tabs button:hover { background: var(--hover); color: var(--fg); }
+.prefs-tabs button.on { background: var(--accent-bg); color: var(--accent); font-weight: 600; }
+.prefs-body { min-height: 0; overflow-y: auto; padding-right: 4px; }
+.prefs-panel { display: grid; gap: 20px; align-content: start; }
+.prefs-panel > section:only-child > h4 { display: none; }
+@media (max-width: 760px) {
+  .prefs-layout { grid-template-columns: 1fr; gap: 12px; }
+  .prefs-tabs { display: flex; flex-wrap: wrap; border-right: 0; border-bottom: 1px solid var(--line); padding: 0 0 10px; }
+}

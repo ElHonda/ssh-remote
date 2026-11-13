@@ -291,7 +291,7 @@ export function TerminalPane({ params, api: panel }: IDockviewPanelProps<Termina
         else void copyAndClear();
       }}
     >
-      <div ref={ref} className="terminal" style={{ background: scheme.background }} />
+      <div ref={ref} className="term-host" style={{ background: scheme.background }} />
       {logPath && (
         <button
           type="button" className="rec-badge" aria-label="Sessão sendo gravada em log"
