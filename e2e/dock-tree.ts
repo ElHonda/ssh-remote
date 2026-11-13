@@ -58,6 +58,8 @@ async function open(extra: Extra = {}): Promise<Page> {
 const tabs = (page: Page, name: string) => page.locator(".dv-tab", { hasText: name });
 const results: string[] = [];
 async function scenario(name: string, fn: (page: Page) => Promise<void>, extra?: Extra) {
+  // E2E_ONLY="texto" roda só os cenários cujo nome contém o texto (para depurar um deles).
+  if (process.env.E2E_ONLY && !name.includes(process.env.E2E_ONLY)) return;
   const page = await open(extra);
   try {
     await fn(page);
@@ -285,7 +287,7 @@ try {
 
   await scenario("botão direito numa conexão: menu com as ações e a paleta (U7)", async (page) => {
     await rowMenu(page, "web-01");
-    await expect(page.getByRole("menuitem")).toHaveText(["Conectar", "Abrir arquivos (SFTP)", "Testar (só autentica)", "Duplicar", "Editar", "Exportar…", "Excluir"]);
+    await expect(page.getByRole("menuitem")).toHaveText(["Conectar", "Abrir arquivos (SFTP)", "Abrir arquivos em dois painéis", "Testar (só autentica)", "Duplicar", "Editar", "Exportar…", "Excluir"]);
     await expect(page.getByRole("menu").getByRole("radio")).toHaveCount(11); // Nenhuma + 10 cores
     await page.getByRole("menuitem", { name: "Conectar" }).click();
     await expect(tabs(page, "web-01")).toHaveCount(1);
@@ -1643,6 +1645,157 @@ try {
     await expect(dialog(page).locator(".confirm-detail code")).toContainText("SHA256:");
     await dialog(page).getByRole("button", { name: "Confiar e continuar" }).click();
     await expect(files(page)).toBeVisible();
+  });
+
+  // ---- SFTP: visão em dois painéis ----
+  const openCommander = async (page: Page, conn = "web-01") => {
+    await rowMenu(page, conn);
+    await page.getByRole("menuitem", { name: "Abrir arquivos em dois painéis" }).click();
+    await expect(pane(page, "left").getByRole("grid", { name: "Arquivos" })).toBeVisible();
+    await expect(pane(page, "right").getByRole("grid", { name: "Arquivos" })).toBeVisible();
+  };
+  const pane = (page: Page, side: "left" | "right") => page.getByRole("region", { name: side === "left" ? /Painel esquerdo/ : /Painel direito/ });
+  const prow = (page: Page, side: "left" | "right", name: string) => pane(page, side).locator(`[data-name="${name}"]`);
+  const pnames = (page: Page, side: "left" | "right") => pane(page, side).locator("[data-name]").evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.name));
+  const ptransfer = (page: Page, name: string) => page.getByLabel("Transferências").locator(".sftp-transfer", { hasText: name });
+  const sourceOf = (page: Page, side: "left" | "right") => pane(page, side).getByLabel(/Origem do painel/);
+
+  await scenario("dois painéis: abre com este computador à esquerda e a conexão à direita, ao lado da visão simples", async (page) => {
+    await openCommander(page);
+    await expect(tabs(page, "Dois painéis · web-01")).toBeVisible();
+    await expect(sourceOf(page, "left")).toHaveValue("local");
+    await expect(sourceOf(page, "right")).toHaveValue("web-01");
+    await expect(pane(page, "left").getByLabel("Caminho")).toHaveValue("/home/usuario");
+    await expect(pane(page, "right").getByLabel("Caminho")).toHaveValue("/home/deploy");
+    expect(await pnames(page, "left")).toEqual(["Documentos", "Downloads", "foto.png", "notas-local.txt"]);
+    expect(await pnames(page, "right")).toContain("backup.tar.gz");
+    expect(await mock<unknown[]>(page, "sftpLog")).toEqual([]); // abrir e listar não altera nada
+    // a visão simples continua existindo e tem o atalho para esta
+    await openFiles(page);
+    await page.getByRole("button", { name: "Dois painéis" }).click();
+    await expect(tabs(page, "Dois painéis · web-01").nth(1)).toBeVisible();
+  });
+
+  await scenario("dois painéis: copiar um arquivo do computador para o servidor (botão), com progresso e lista atualizada", async (page) => {
+    await mock(page, "setTransferDelay", 5);
+    await openCommander(page);
+    await prow(page, "left", "foto.png").click();
+    await page.getByRole("button", { name: /Copiar para a direita/ }).click();
+    await expect(ptransfer(page, "foto.png")).toHaveAttribute("data-status", "done");
+    await expect(ptransfer(page, "foto.png")).toContainText("350 KB");
+    await expect(prow(page, "right", "foto.png")).toBeVisible();
+    expect(await mock<unknown[]>(page, "sftpLog")).toEqual([{ op: "copy", from: "local:/home/usuario/foto.png", to: "web-01:/home/deploy/foto.png", existing: "fail" }]);
+    await expect(prow(page, "left", "foto.png")).toBeVisible(); // copiar não tira da origem
+  });
+
+  await scenario("dois painéis: copiar uma pasta inteira e depois resolver o que já existe (cancelar, pular, substituir)", async (page) => {
+    await mock(page, "setTransferDelay", 5);
+    await openCommander(page);
+    await prow(page, "left", "Documentos").dblclick();
+    await prow(page, "left", "contratos").click();
+    await page.getByRole("button", { name: /Copiar para a direita/ }).click();
+    await expect(ptransfer(page, "contratos")).toHaveAttribute("data-status", "done");
+    await expect(ptransfer(page, "contratos")).toContainText("2 arquivo(s)");
+    await prow(page, "right", "contratos").dblclick();
+    await expect.poll(() => pnames(page, "right")).toEqual(["a.pdf", "b.pdf"]);
+    await pane(page, "right").getByRole("button", { name: "Pasta acima" }).click();
+    // de novo: pergunta
+    await prow(page, "left", "contratos").click();
+    await page.getByRole("button", { name: /Copiar para a direita/ }).click();
+    const ask = page.getByRole("dialog", { name: "Já existe" });
+    await expect(ask).toContainText("contratos");
+    await ask.getByRole("button", { name: "Cancelar" }).click();
+    await expect(page.getByLabel("Transferências").locator(".sftp-transfer").nth(1)).toHaveAttribute("data-status", "cancelled");
+    await page.getByRole("button", { name: /Copiar para a direita/ }).click();
+    await page.getByRole("dialog", { name: "Já existe" }).getByRole("button", { name: "Pular os que já existem" }).click();
+    await expect(page.getByLabel("Transferências").locator(".sftp-transfer").nth(2)).toContainText("já existia");
+    await page.getByRole("button", { name: /Copiar para a direita/ }).click();
+    await page.getByRole("dialog", { name: "Já existe" }).getByRole("button", { name: "Substituir" }).click();
+    await expect(page.getByLabel("Transferências").locator(".sftp-transfer").nth(3)).toHaveAttribute("data-status", "done");
+    const log = (await mock<{ op: string; existing: string }[]>(page, "sftpLog")).map((l) => l.existing);
+    expect(log).toEqual(["fail", "skip", "overwrite"]);
+  });
+
+  await scenario("dois painéis: arrastar de um lado para o outro copia (servidor → computador)", async (page) => {
+    await mock(page, "setTransferDelay", 5);
+    await openCommander(page);
+    await prow(page, "left", "Downloads").dblclick();
+    await prow(page, "right", "notas.txt").dragTo(pane(page, "left").locator(".sftp-list"));
+    await expect(ptransfer(page, "notas.txt")).toHaveAttribute("data-status", "done");
+    await expect(prow(page, "left", "notas.txt")).toBeVisible();
+    const log = await mock<{ op: string; from: string; to: string }[]>(page, "sftpLog");
+    expect([log[0].from, log[0].to]).toEqual(["web-01:/home/deploy/notas.txt", "local:/home/usuario/Downloads/notas.txt"]);
+  });
+
+  await scenario("dois painéis: F5 copia a seleção do painel ativo", async (page) => {
+    await mock(page, "setTransferDelay", 5);
+    await openCommander(page);
+    await prow(page, "left", "notas-local.txt").click();
+    await page.keyboard.press("F5");
+    await expect(ptransfer(page, "notas-local.txt")).toHaveAttribute("data-status", "done");
+    await expect(prow(page, "right", "notas-local.txt")).toBeVisible();
+  });
+
+  await scenario("dois painéis: copiar entre dois servidores (web-01 → web-02), uma pasta inteira", async (page) => {
+    await mock(page, "setTransferDelay", 5);
+    await openCommander(page);
+    await sourceOf(page, "left").selectOption("web-02");
+    await expect(pane(page, "left").getByLabel("Caminho")).toHaveValue("/home/deploy");
+    await prow(page, "right", "logs").click();
+    await page.getByRole("button", { name: /Copiar para a esquerda/ }).click();
+    await page.getByRole("dialog", { name: "Já existe" }).getByRole("button", { name: "Substituir" }).click(); // os dois servidores de teste têm a mesma pasta
+    await expect(ptransfer(page, "logs")).toHaveAttribute("data-status", "done");
+    await expect(ptransfer(page, "logs")).toContainText("web-01 → web-02");
+    await expect(ptransfer(page, "logs")).toContainText("2 arquivo(s)");
+    const log = await mock<{ op: string; from: string; to: string; existing: string }[]>(page, "sftpLog");
+    expect([log[0].from, log[0].to, log[0].existing]).toEqual(["web-01:/home/deploy/logs", "web-02:/home/deploy/logs", "overwrite"]);
+  });
+
+  await scenario("dois painéis: sem seleção avisa; pasta não vai para dentro dela mesma", async (page) => {
+    await openCommander(page);
+    await page.getByRole("button", { name: /Copiar para a direita/ }).click();
+    await expect(page.getByRole("alert")).toContainText("Selecione o que copiar");
+    await sourceOf(page, "right").selectOption("local");
+    await expect(pane(page, "right").getByLabel("Caminho")).toHaveValue("/home/usuario");
+    await prow(page, "right", "Documentos").dblclick();
+    await prow(page, "left", "Documentos").click();
+    await page.getByRole("button", { name: /Copiar para a direita/ }).click();
+    await expect(ptransfer(page, "Documentos")).toHaveAttribute("data-status", "error");
+    await expect(ptransfer(page, "Documentos")).toContainText("dentro da própria pasta");
+  });
+
+  await scenario("dois painéis: apagar no computador pede confirmação e diz que é deste computador", async (page) => {
+    await openCommander(page);
+    await prow(page, "left", "notas-local.txt").click();
+    await pane(page, "left").getByRole("button", { name: "Apagar", exact: true }).click();
+    await expect(dialog(page)).toContainText("deste computador");
+    await dialog(page).getByRole("button", { name: "Cancelar" }).click();
+    await expect(prow(page, "left", "notas-local.txt")).toBeVisible();
+    await prow(page, "left", "notas-local.txt").click(); // devolve o foco ao painel
+    await page.keyboard.press("Delete");
+    await dialog(page).getByRole("button", { name: "Apagar" }).click();
+    await expect(prow(page, "left", "notas-local.txt")).toHaveCount(0);
+  });
+
+  await scenario("dois painéis: cancelar uma cópia em andamento", async (page) => {
+    await mock(page, "setTransferDelay", 400);
+    await openCommander(page);
+    await prow(page, "left", "foto.png").click();
+    await page.getByRole("button", { name: /Copiar para a direita/ }).click();
+    await expect(ptransfer(page, "foto.png")).toHaveAttribute("data-status", "running");
+    await page.getByRole("button", { name: "Cancelar foto.png" }).click();
+    await expect(ptransfer(page, "foto.png")).toHaveAttribute("data-status", "cancelled");
+    await expect(prow(page, "right", "foto.png")).toHaveCount(0);
+  });
+
+  await scenario("dois painéis: servidor sem SFTP mostra o erro só nesse lado e permite tentar de novo", async (page) => {
+    await mock(page, "behavior", "web-01", { noSftp: true });
+    await openCommander(page).catch(() => undefined);
+    await expect(pane(page, "right").getByRole("alert")).toContainText("não oferece SFTP");
+    await expect(pane(page, "left").getByRole("grid", { name: "Arquivos" })).toBeVisible(); // o computador segue funcionando
+    await mock(page, "behavior", "web-01", { noSftp: false });
+    await pane(page, "right").getByRole("button", { name: "Tentar de novo" }).click();
+    await expect(pane(page, "right").getByRole("grid", { name: "Arquivos" })).toBeVisible();
   });
 
   // ---- janela separada (pop-out, experimental) ----
