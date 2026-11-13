@@ -13,6 +13,8 @@ export interface FolderDefaults {
   auth?: AuthDefaults | null;
   jump_host?: string | null;
   auto_reconnect?: boolean | null;
+  /** Script de inicialização que as conexões da pasta herdam. */
+  startup_script?: string | null;
 }
 
 /** Por campo: a conexão usa o valor da pasta mais próxima que o define. */
@@ -22,9 +24,10 @@ export interface Inherit {
   auth: boolean;
   jump_host: boolean;
   auto_reconnect: boolean;
+  startup_script: boolean;
 }
 
-export const NO_INHERIT: Inherit = { user: false, port: false, auth: false, jump_host: false, auto_reconnect: false };
+export const NO_INHERIT: Inherit = { user: false, port: false, auth: false, jump_host: false, auto_reconnect: false, startup_script: false };
 
 export interface Folder {
   kind: "folder";
@@ -64,6 +67,8 @@ export interface Connection {
   log_format?: LogFormat | null;
   /** Limpar sozinho os logs antigos desta conexão (30 dias, 500 MB no total). */
   log_cleanup?: boolean;
+  /** Script de inicialização: linhas digitadas na sessão sempre que o terminal inicia (inclusive ao reconectar). */
+  startup_script?: string | null;
 }
 
 export type Node = Folder | Connection;
@@ -101,6 +106,7 @@ export interface Effective {
   auth: Resolved<AuthDefaults>;
   jump_host: Resolved<string | null>;
   auto_reconnect: Resolved<boolean>;
+  startup_script: Resolved<string>;
 }
 
 /** O que uma conexão nova em certa pasta herdaria (null = nenhuma pasta define). */
@@ -110,6 +116,7 @@ export interface FolderView {
   auth: Resolved<AuthDefaults> | null;
   jump_host: Resolved<string> | null;
   auto_reconnect: Resolved<boolean> | null;
+  startup_script: Resolved<string> | null;
 }
 
 export type MergeMode = "add_only" | "add_and_update";

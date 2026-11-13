@@ -1,3 +1,4 @@
+import { validateScript } from "./startup-script";
 import { NO_INHERIT, type AuthDefaults, type AuthMethod, type Connection, type FolderDefaults, type FolderView, type Resolved } from "../types";
 
 /** Estado de edição dos padrões de uma pasta: cada campo tem um "definir nesta pasta". */
@@ -15,6 +16,8 @@ export interface DefaultsForm {
   jump: string;
   autoOn: boolean;
   auto: boolean;
+  scriptOn: boolean;
+  script: string;
 }
 
 export const emptyDefaultsForm = (): DefaultsForm => ({
@@ -23,6 +26,7 @@ export const emptyDefaultsForm = (): DefaultsForm => ({
   authOn: false, authMethod: "password", keyPath: "", password: "",
   jumpOn: false, jump: "",
   autoOn: false, auto: true,
+  scriptOn: false, script: "",
 });
 
 export function formFromDefaults(d: FolderDefaults | undefined): DefaultsForm {
@@ -33,6 +37,7 @@ export function formFromDefaults(d: FolderDefaults | undefined): DefaultsForm {
   if (d.auth) { f.authOn = true; f.authMethod = d.auth.method; f.keyPath = d.auth.key_path ?? ""; }
   if (d.jump_host != null) { f.jumpOn = true; f.jump = d.jump_host; }
   if (d.auto_reconnect != null) { f.autoOn = true; f.auto = d.auto_reconnect; }
+  if (d.startup_script != null) { f.scriptOn = true; f.script = d.startup_script; }
   return f;
 }
 
@@ -56,6 +61,7 @@ export function defaultsFromForm(f: DefaultsForm, folderId: string, hasSecret: b
     auth,
     jump_host: f.jumpOn && f.jump ? f.jump : null,
     auto_reconnect: f.autoOn ? f.auto : null,
+    startup_script: f.scriptOn && f.script.trim() !== "" ? f.script : null,
   };
 }
 
@@ -73,6 +79,7 @@ export function validateDefaultsForm(f: DefaultsForm): string | null {
   if (f.portOn && (!Number.isInteger(f.port) || f.port < 1 || f.port > 65535)) return "Porta padrão inválida (1–65535)";
   if (f.authOn && f.authMethod === "key" && !f.keyPath.trim()) return "Escolha o arquivo da chave padrão";
   if (f.jumpOn && !f.jump) return "Escolha o jump host padrão (ou desmarque)";
+  if (f.scriptOn) { const e = validateScript(f.script); if (e) return e; }
   return null;
 }
 
@@ -105,5 +112,6 @@ export function validateConnection(c: Connection, inheritsUser = false): string 
   if (!c.host.trim()) return "Informe o host";
   if (!inh.port && (!Number.isInteger(c.port) || c.port < 1 || c.port > 65535)) return "Porta inválida (1–65535)";
   if (!inheritsUser && !c.user.trim()) return "Informe o usuário";
+  if (!inh.startup_script) { const e = validateScript(c.startup_script); if (e) return e; }
   return null;
 }

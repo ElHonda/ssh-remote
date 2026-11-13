@@ -211,7 +211,7 @@ export default function App() {
   const lookup = useCallback((id: string) => {
     const c = findConnection(nodesRef.current, id);
     const e = effectiveRef.current[id];
-    return c && e ? { ...c, auto_reconnect: e.auto_reconnect.value } : c;
+    return c && e ? { ...c, auto_reconnect: e.auto_reconnect.value, startup_script: e.startup_script?.value ?? c.startup_script } : c;
   }, []);
   const refreshEffective = useCallback(async () => setEffective(await api.resolveConnections()), []);
   const allConnections = useMemo(() => nodes.flatMap((n) => connectionsIn(n)).filter((c) => c.protocol !== "ssh1"), [nodes]);

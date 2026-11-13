@@ -543,3 +543,8 @@ button.primary.warn-solid { background: var(--warn); color: var(--on-warn); }
   .prefs-layout { grid-template-columns: 1fr; gap: 12px; }
   .prefs-tabs { display: flex; flex-wrap: wrap; border-right: 0; border-bottom: 1px solid var(--line); padding: 0 0 10px; }
 }
+.modal textarea { background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; font: inherit; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12.5px; width: 100%; resize: vertical; min-height: 64px; }
+.modal textarea:focus { border-color: var(--accent); outline: 0; }
+.modal textarea:disabled { opacity: .6; }
+.script-badge { position: absolute; left: 12px; bottom: 56px; z-index: 6; display: inline-flex; align-items: center; gap: 10px; max-width: min(560px, calc(100% - 24px)); padding: 6px 12px; background: var(--elevated); border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 8px; color: var(--fg); font-size: 12.5px; box-shadow: 0 8px 24px var(--shadow); }
+.script-badge button { border: 1px solid var(--line); border-radius: 5px; background: transparent; color: var(--accent); padding: 2px 8px; font-size: 12px; }
