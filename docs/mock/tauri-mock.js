@@ -38,7 +38,7 @@
     exports: {}, // caminho -> conteúdo do arquivo exportado (o "disco" dos cenários de exportar/importar)
     log: [],
     // SFTP: sessões abertas, sistema de arquivos falso por conexão, arquivos "locais", transferências e histórico de operações
-    sftps: new Map(), fsByConn: new Map(), sftpLog: [], localFiles: new Map(), localSizes: {}, transfers: new Map(), transferDelay: 30,
+    logFiles: [], logOps: [], sftps: new Map(), fsByConn: new Map(), sftpLog: [], localFiles: new Map(), localSizes: {}, transfers: new Map(), transferDelay: 30,
   };
   const sftpFs = (connId) => {
     if (!mem.fsByConn.has(connId)) {
@@ -284,6 +284,16 @@
     const s = { prompt: b.prompt, id: a.sessionId, host: hostnameOf(found.conn), user: eff.user.value || "usuario", line: "", out: a.onOutput, close: a.onClose, alive: true, connId: a.id };
     mem.sessions.set(a.sessionId, s);
     setTimeout(() => s.alive && emit(s.out, bytes(banner(s))), 30);
+    // Log da sessão: a conexão vence a preferência global (padrão: ligado), como no backend.
+    const st = disk.settings ?? {};
+    const on = found.conn.session_log ?? st.session_log ?? true;
+    if (!on) return null;
+    const root = (st.log_dir || "/home/usuario/.config/ssh-remote/logs").replace(/\/+$/, "");
+    const folder = found.conn.name.replace(/[<>:"\/\\|?*]/g, "_");
+    const format = found.conn.log_format ?? st.log_format ?? "text";
+    const path = `${root}/${folder}/2026-11-13_${String(100000 + mem.logFiles.length)}.${format === "raw" ? "raw.log" : "log"}`;
+    mem.logFiles.push({ conn: a.id, folder, path, format, size: 2048, cleanup: !!found.conn.log_cleanup });
+    return path;
   };
   const writeSession = (a) => {
     const s = mem.sessions.get(a.sessionId);
@@ -549,6 +559,14 @@
       } finally { mem.transfers.delete(transferId); }
     },
     close_popout: () => {},
+    logs_info: () => ({ dir: (disk.settings?.log_dir || "/home/usuario/.config/ssh-remote/logs"), files: mem.logFiles.length, bytes: mem.logFiles.reduce((t, f) => t + f.size, 0) }),
+    logs_open_folder: ({ connId }) => { mem.logOps.push({ op: "open", connId }); },
+    logs_delete: ({ connId }) => {
+      const gone = mem.logFiles.filter((f) => !connId || f.conn === connId);
+      mem.logFiles = mem.logFiles.filter((f) => !gone.includes(f));
+      mem.logOps.push({ op: "delete", connId });
+      return { files: gone.length, bytes: gone.reduce((t, f) => t + f.size, 0) };
+    },
     close_popout: () => {},
     sftp_cancel: ({ transferId }) => { const f = mem.transfers.get(transferId); if (f) f.cancelled = true; },
     sftp_close: ({ sftpId }) => { mem.sftps.delete(sftpId); },
@@ -561,7 +579,7 @@
       if (!Array.isArray(snippets) || snippets.some((s) => !String(s.name).trim() || !String(s.command).trim())) throw typed("message", { message: "snippet inválido" });
       disk.snippets = clone(snippets); save();
     },
-    get_settings: () => ({ confirm_close_session: true, theme: "dark", terminal_scheme: "auto", terminal_font_size: 13, terminal_mouse: "menu", command_assist: "saved", command_scope: "connection", command_up_list: false, ...(clone(disk.settings) ?? {}) }),
+    get_settings: () => ({ confirm_close_session: true, theme: "dark", terminal_scheme: "auto", terminal_font_size: 13, terminal_mouse: "menu", command_assist: "saved", command_scope: "connection", command_up_list: false, session_log: true, log_format: "text", log_dir: "", ...(clone(disk.settings) ?? {}) }),
     save_settings: ({ settings }) => { disk.settings = clone(settings); save(); },
     save_workspace: ({ layout }) => { disk.workspace = clone(layout); save(); },
     load_workspace: () => clone(disk.workspace) ?? null,
@@ -617,6 +635,9 @@
     setClipboard(t) { mem.clipboard = t; },
     log: () => clone(mem.log),
     sftpLog: () => clone(mem.sftpLog),
+    logFiles: () => clone(mem.logFiles),
+    logOps: () => clone(mem.logOps),
+    seedLogs(list) { mem.logFiles.push(...list); },
     sftpFs: (connId) => [...sftpFs(connId).keys()],
     setOpenDir(p) { mem.dialogs.dir = p; },
     setLocalSize(path, size) { mem.localSizes[path] = size; },
