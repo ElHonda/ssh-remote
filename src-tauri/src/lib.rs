@@ -1,4 +1,5 @@
 pub mod commands;
+pub mod files;
 pub mod history;
 pub mod import;
 pub mod keystore;
@@ -67,6 +68,13 @@ pub fn run() {
             commands::sftp_upload,
             commands::sftp_cancel,
             commands::sftp_close,
+            commands::fs_home,
+            commands::fs_resolve,
+            commands::fs_list,
+            commands::fs_mkdir,
+            commands::fs_rename,
+            commands::fs_remove,
+            commands::fs_copy,
             commands::session_answer,
         ])
         .run(tauri::generate_context!())

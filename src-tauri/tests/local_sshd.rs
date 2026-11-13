@@ -249,3 +249,193 @@ async fn sftp_lists_transfers_renames_and_removes() {
     sftp.close().await;
     let _ = std::fs::remove_dir_all(&local);
 }
+
+#[tokio::test]
+#[ignore]
+async fn copies_folders_between_local_and_two_remote_sessions() {
+    use ssh_remote_lib::files::{copy_item, Endpoint, Existing};
+    use ssh_remote_lib::ssh::sftp::{join, Kind, Sftp};
+    use std::sync::atomic::AtomicBool;
+    use std::sync::{Arc, Mutex};
+
+    let a = Arc::new(Sftp::open(&target(Some(fp()))).await.unwrap());
+    let b = Arc::new(Sftp::open(&target(Some(fp()))).await.unwrap());
+    let (ra, rb, local) = (
+        Endpoint::Remote(a.clone()),
+        Endpoint::Remote(b.clone()),
+        Endpoint::Local,
+    );
+    let pid = std::process::id();
+    let home = a.home().await.unwrap();
+    let base_a = join(&home, &format!(".sshr-fs-a-{pid}"));
+    let base_b = join(&home, &format!(".sshr-fs-b-{pid}"));
+    a.mkdir(&base_a).await.unwrap();
+    a.mkdir(&base_b).await.unwrap();
+    let tmp = std::env::temp_dir().join(format!("sshr-fs-{pid}"));
+    let src = tmp.join("projeto");
+    std::fs::create_dir_all(src.join("sub/vazia")).unwrap();
+    let big: Vec<u8> = (0..200_000u32).map(|i| (i % 253) as u8).collect();
+    std::fs::write(src.join("a.txt"), b"ola").unwrap();
+    std::fs::write(src.join("sub/b.bin"), &big).unwrap();
+    std::fs::write(src.join("sub/c.txt"), b"tres").unwrap();
+    let no_cancel = AtomicBool::new(false);
+    let noop = |_: ssh_remote_lib::files::CopyProgress| {};
+    let src_s = src.to_string_lossy().into_owned();
+
+    // local -> servidor A, com progresso coerente
+    let last = Mutex::new(None);
+    let s = copy_item(
+        &local,
+        &src_s,
+        &ra,
+        &base_a,
+        Existing::Fail,
+        &no_cancel,
+        &|p| *last.lock().unwrap() = Some(p),
+    )
+    .await
+    .unwrap();
+    assert_eq!((s.files, s.bytes, s.skipped), (3, 200_007, 0));
+    let p = last.into_inner().unwrap().unwrap();
+    assert_eq!(
+        (p.done, p.total, p.files_done, p.files_total),
+        (200_007, 200_007, 3, 3)
+    );
+    let in_a = join(&base_a, "projeto");
+    let names: Vec<_> = ra
+        .list(&in_a)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|e| (e.name, e.kind))
+        .collect();
+    assert_eq!(
+        names,
+        [
+            ("sub".to_string(), Kind::Dir),
+            ("a.txt".to_string(), Kind::File)
+        ]
+    );
+    assert!(ra
+        .list(&join(&in_a, "sub"))
+        .await
+        .unwrap()
+        .iter()
+        .any(|e| e.name == "vazia" && e.kind == Kind::Dir));
+
+    // já existe: Fail recusa, Skip pula tudo, Overwrite refaz
+    let e = copy_item(
+        &local,
+        &src_s,
+        &ra,
+        &base_a,
+        Existing::Fail,
+        &no_cancel,
+        &noop,
+    )
+    .await
+    .unwrap_err();
+    assert!(e.to_string().starts_with("já existe"), "{e}");
+    let s = copy_item(
+        &local,
+        &src_s,
+        &ra,
+        &base_a,
+        Existing::Skip,
+        &no_cancel,
+        &noop,
+    )
+    .await
+    .unwrap();
+    assert_eq!((s.files, s.skipped), (0, 3));
+    let s = copy_item(
+        &local,
+        &src_s,
+        &ra,
+        &base_a,
+        Existing::Overwrite,
+        &no_cancel,
+        &noop,
+    )
+    .await
+    .unwrap();
+    assert_eq!((s.files, s.skipped), (3, 0));
+
+    // servidor A -> servidor B (passando pelo app), depois B -> local e conferência byte a byte
+    copy_item(&ra, &in_a, &rb, &base_b, Existing::Fail, &no_cancel, &noop)
+        .await
+        .unwrap();
+    let back = tmp.join("volta");
+    std::fs::create_dir_all(&back).unwrap();
+    let back_s = back.to_string_lossy().into_owned();
+    copy_item(
+        &rb,
+        &join(&base_b, "projeto"),
+        &local,
+        &back_s,
+        Existing::Fail,
+        &no_cancel,
+        &noop,
+    )
+    .await
+    .unwrap();
+    assert_eq!(std::fs::read(back.join("projeto/sub/b.bin")).unwrap(), big);
+    assert_eq!(std::fs::read(back.join("projeto/a.txt")).unwrap(), b"ola");
+    assert!(back.join("projeto/sub/vazia").is_dir());
+
+    // uma pasta não vai para dentro dela mesma; mesmo item também não
+    let e = copy_item(
+        &ra,
+        &in_a,
+        &ra,
+        &join(&in_a, "sub"),
+        Existing::Overwrite,
+        &no_cancel,
+        &noop,
+    )
+    .await
+    .unwrap_err();
+    assert!(e.to_string().contains("dentro da própria"), "{e}");
+    let e = copy_item(
+        &ra,
+        &in_a,
+        &ra,
+        &base_a,
+        Existing::Overwrite,
+        &no_cancel,
+        &noop,
+    )
+    .await
+    .unwrap_err();
+    assert!(e.to_string().contains("mesmo item"), "{e}");
+
+    // cancelar não deixa arquivo pela metade
+    let yes = AtomicBool::new(true);
+    let dest = tmp.join("cancelado");
+    std::fs::create_dir_all(&dest).unwrap();
+    let e = copy_item(
+        &ra,
+        &join(&in_a, "sub"),
+        &local,
+        &dest.to_string_lossy(),
+        Existing::Fail,
+        &yes,
+        &noop,
+    )
+    .await
+    .unwrap_err();
+    assert_eq!(e.to_string(), "cancelado");
+    assert!(!dest.join("sub/b.bin").exists());
+
+    // apagar local: pasta com conteúdo só com recursivo; raiz do disco é recusada
+    assert!(local.remove(&src_s, false).await.is_err());
+    local.remove(&src_s, true).await.unwrap();
+    assert!(local.remove("/", true).await.is_err());
+    assert!(!src.exists());
+
+    ra.remove(&base_a, true).await.unwrap();
+    rb.remove(&base_b, true).await.unwrap();
+    let _ = std::fs::remove_dir_all(&tmp);
+    a.close().await;
+    b.close().await;
+}
