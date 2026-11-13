@@ -21,7 +21,7 @@ export interface SessionApi {
     connId: string, sessionId: string, cols: number, rows: number, passphrase: string | undefined,
     onOutput: (data: Uint8Array) => void, onClose: (info: CloseInfo) => void,
     askPrompt: (request: PromptRequest) => Promise<string[] | null>,
-  ): Promise<void>;
+  ): Promise<string | null | void>;
   write(sessionId: string, data: Uint8Array): void;
   resize(sessionId: string, cols: number, rows: number): void;
   close(sessionId: string): void | Promise<void>;
@@ -37,6 +37,8 @@ export interface SessionUi {
   /** Pergunta do servidor na autenticação interativa (senha, código do 2FA…). `null` = cancelou. */
   askPrompt(request: PromptRequest): Promise<string[] | null>;
   onState(state: SessionState): void;
+  /** O arquivo de log da sessão (null = sem log ou a sessão acabou). */
+  onLog?(path: string | null): void;
 }
 
 export interface SessionOptions {
@@ -166,7 +168,10 @@ export class SessionController {
 
   private set(state: SessionState): void {
     this.state = state;
-    if (!this.disposed) this.ui.onState(state);
+    if (!this.disposed) {
+      if (state.phase !== "connected") this.ui.onLog?.(null);
+      this.ui.onState(state);
+    }
   }
 
   private clearTimer(): void {
@@ -200,7 +205,7 @@ export class SessionController {
       let opened = false;
       const { cols, rows } = this.ui.size();
       try {
-        await this.api.open(
+        const logPath = await this.api.open(
           this.opts.connId, sessionId, cols, rows, this.passphrase,
           (bytes) => { if (this.isCurrent(gen)) this.ui.write(bytes); },
           (info) => {
@@ -221,6 +226,7 @@ export class SessionController {
         if (this.retrying) this.ui.write(green("[reconectado]"));
         this.retrying = false;
         this.set({ phase: "connected" });
+        this.ui.onLog?.(typeof logPath === "string" ? logPath : null);
         if (earlyClose) this.handleClose(gen, earlyClose);
         return;
       } catch (raw) {

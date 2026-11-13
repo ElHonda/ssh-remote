@@ -6,7 +6,7 @@ import { SearchAddon } from "@xterm/addon-search";
 import "@xterm/xterm/css/xterm.css";
 import type { IDockviewPanelProps } from "dockview";
 import { useConfirm } from "../lib/confirm-context";
-import { sessionApi } from "../lib/api";
+import { api, sessionApi } from "../lib/api";
 import { SessionController, type SessionState } from "../lib/session";
 import { useConnectionLookup } from "../lib/connections-context";
 import { useDockActions } from "../lib/dock-actions-context";
@@ -56,6 +56,8 @@ export function TerminalPane({ params, api: panel }: IDockviewPanelProps<Termina
   const assistRef = useRef<TerminalAssist | null>(null);
   const [assistView, setAssistView] = useState<AssistView | null>(null);
   const [assistNote, setAssistNote] = useState<string | null>(null);
+  /** Arquivo de log da sessão (null = não está gravando). */
+  const [logPath, setLogPath] = useState<string | null>(null);
   const confirm = useConfirm();
   const confirmRef = useRef(confirm);
   confirmRef.current = confirm;
@@ -118,6 +120,7 @@ export function TerminalPane({ params, api: panel }: IDockviewPanelProps<Termina
         askPassphrase: (path) => new Promise<string | null>((resolve) => setPassphraseAsk({ path, resolve })),
         askPrompt: (req) => askPromptRef.current(req, abort.signal),
         onState: setState,
+        onLog: setLogPath,
       },
       // Lido a cada queda: editar a conexão passa a valer sem reabrir a aba.
       { connId: params.connId, autoReconnect: () => lookupRef.current(params.connId)?.auto_reconnect === true },
@@ -289,6 +292,15 @@ export function TerminalPane({ params, api: panel }: IDockviewPanelProps<Termina
       }}
     >
       <div ref={ref} className="terminal" style={{ background: scheme.background }} />
+      {logPath && (
+        <button
+          type="button" className="rec-badge" aria-label="Sessão sendo gravada em log"
+          title={`Gravando a sessão em:\n${logPath}\n\nClique para abrir a pasta dos logs desta conexão.`}
+          onClick={() => void api.logsOpenFolder(params.connId).catch(() => undefined)}
+        >
+          <i aria-hidden="true" />REC
+        </button>
+      )}
       {assistView && <AssistList view={assistView} />}
       {assistNote && <div className="assist-note" role="status">{assistNote}</div>}
       {search && (

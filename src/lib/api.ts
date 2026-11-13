@@ -115,6 +115,10 @@ export const api = {
   },
   /** Fecha de verdade uma janela separada (o `window.close()` da página não basta em todos os sistemas). */
   closePopout: (id: string) => invoke<void>("close_popout", { id }),
+  /** Logs das sessões: onde ficam e quanto ocupam; abrir a pasta; apagar (de uma conexão ou de todas). */
+  logsInfo: () => invoke<{ dir: string; files: number; bytes: number }>("logs_info"),
+  logsOpenFolder: (connId?: string) => invoke<void>("logs_open_folder", { connId: connId ?? null }),
+  logsDelete: (connId?: string) => invoke<{ files: number; bytes: number }>("logs_delete", { connId: connId ?? null }),
   sessionOpen: (
     id: string, sessionId: string, cols: number, rows: number, passphrase: string | undefined,
     onOutput: (b: Uint8Array) => void, onClose: (info: CloseInfo) => void, askPrompt: AskPromptFn,
@@ -123,7 +127,7 @@ export const api = {
     out.onmessage = (m) => onOutput(new Uint8Array(m));
     const close = new Channel<CloseInfo>();
     close.onmessage = onClose;
-    return invoke<void>("session_open", { id, sessionId, cols, rows, passphrase, onOutput: out, onClose: close, onPrompt: promptChannel(askPrompt) });
+    return invoke<string | null>("session_open", { id, sessionId, cols, rows, passphrase, onOutput: out, onClose: close, onPrompt: promptChannel(askPrompt) });
   },
 };
 

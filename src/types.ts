@@ -58,6 +58,12 @@ export interface Connection {
   color?: string | null;
   /** Mouse no terminal desta conexão (menu, PuTTY ou Windows Terminal); ausente = usa a preferência global. */
   terminal_mouse?: TerminalMouseMode | null;
+  /** Gravar a sessão em arquivo de log: ausente = usa a preferência global. */
+  session_log?: boolean | null;
+  /** Formato do log desta conexão; ausente = usa a preferência global. */
+  log_format?: LogFormat | null;
+  /** Limpar sozinho os logs antigos desta conexão (30 dias, 500 MB no total). */
+  log_cleanup?: boolean;
 }
 
 export type Node = Folder | Connection;
@@ -126,6 +132,9 @@ export interface ImportPreview {
 
 import type { TerminalMouseMode } from "./lib/terminal-mouse";
 
+/** Log legível (texto sem escapes) ou bruto (os bytes do terminal). */
+export type LogFormat = "text" | "raw";
+
 export type ThemePref = "dark" | "light" | "system";
 export type CommandAssistMode = "off" | "session" | "saved";
 export type CommandScope = "connection" | "global";
@@ -148,6 +157,12 @@ export interface Settings {
   command_scope: CommandScope;
   /** Prévia: o ↑ abre a lista de comandos lembrados (digitado ou linha vazia); desligado, vai ao shell. */
   command_up_list: boolean;
+  /** Gravar cada sessão em um arquivo de log (padrão: ligado). */
+  session_log: boolean;
+  /** Formato dos logs. */
+  log_format: LogFormat;
+  /** Pasta dos logs; vazio = a pasta padrão do aplicativo. */
+  log_dir: string;
 }
 
 /** Comando salvo para enviar à sessão ativa. */
