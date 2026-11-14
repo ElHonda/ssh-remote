@@ -33,6 +33,8 @@ interface Extra {
   keyringFails?: string;
   /** Snippets já salvos. */
   snippets?: unknown[];
+  /** Histórico de comandos lembrados já existente (escopo -> comandos). */
+  history?: Record<string, { c: string; n: number; t: number; p?: boolean }[]>;
 }
 
 /** Conexão de teste que usa autenticação interativa (o servidor simulado pede senha e código 2FA). */
@@ -47,7 +49,7 @@ async function open(extra: Extra = {}): Promise<Page> {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   (page as Page & { __errors: string[] }).__errors = errors;
-  await page.addInitScript(`window.__MOCK_SEED__ = ${JSON.stringify({ roots: [...LAB_ROOTS, ...(extra.roots ?? [])], secrets: { ...LAB_SECRETS, ...(extra.secrets ?? {}) }, vaultExists: true, vaultPassword: VAULT_PASSWORD, ...(extra.keyringFails ? { keyringFails: extra.keyringFails } : {}), ...(extra.snippets ? { snippets: extra.snippets } : {}) })};`);
+  await page.addInitScript(`window.__MOCK_SEED__ = ${JSON.stringify({ roots: [...LAB_ROOTS, ...(extra.roots ?? [])], secrets: { ...LAB_SECRETS, ...(extra.secrets ?? {}) }, vaultExists: true, vaultPassword: VAULT_PASSWORD, ...(extra.keyringFails ? { keyringFails: extra.keyringFails } : {}), ...(extra.snippets ? { snippets: extra.snippets } : {}), ...(extra.history ? { history: extra.history } : {}) })};`);
   await page.addInitScript({ content: MOCK_JS });
   await page.goto(server.url);
   await page.waitForSelector(".sidebar");
@@ -1866,6 +1868,167 @@ try {
     await pane(page, "right").getByRole("button", { name: "Tentar de novo" }).click();
     await expect(pane(page, "right").getByRole("grid", { name: "Arquivos" })).toBeVisible();
   });
+
+  // ---- gestão dos comandos lembrados (U20) ----
+  const NOWMS = Date.now();
+  const SEED_HISTORY = {
+    "web-01": [
+      { c: "dmesg", n: 1, t: NOWMS - 60_000 },
+      { c: "ls -la", n: 5, t: NOWMS - 3 * 3600_000 },
+      { c: "df -h", n: 2, t: NOWMS - 30 * 3600_000 },
+      { c: "systemctl status nginx", n: 1, t: NOWMS - 5 * 86400_000 },
+    ],
+    "web-02": [{ c: "uptime", n: 3, t: NOWMS - 120_000 }],
+    "conexao-apagada": [{ c: "echo velho", n: 1, t: NOWMS - 50 * 86400_000 }],
+  };
+  const cmdDlg = (page: Page) => page.getByRole("dialog", { name: "Comandos lembrados" });
+  const openManager = async (page: Page) => {
+    await page.getByRole("button", { name: "Preferências" }).click();
+    await page.getByRole("tab", { name: "Assistente de comandos" }).click();
+    await page.getByRole("button", { name: "Gerenciar comandos…" }).click();
+    await expect(cmdDlg(page)).toBeVisible();
+    return cmdDlg(page);
+  };
+  const cmdRows = (page: Page) => cmdDlg(page).locator("[data-command]").evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.command));
+  const diskHistory = (page: Page) => page.evaluate(() => JSON.parse(sessionStorage.getItem("__mock_state__") ?? "{}").history ?? {}) as Promise<Record<string, { c: string; n: number; p?: boolean }[]>>;
+  const withHistory = { history: SEED_HISTORY };
+
+  await scenario("comandos lembrados: abre pelas Preferências e mostra todas as conexões, com uso e último uso", async (page) => {
+    const d = await openManager(page);
+    await expect(d.getByLabel("Conexão", { exact: true })).toHaveValue("");
+    await expect(d.getByRole("option", { name: "Todas (6)" })).toBeAttached();
+    expect(await cmdRows(page)).toEqual(["dmesg", "uptime", "ls -la", "df -h", "systemctl status nginx", "echo velho"]); // do mais recente ao mais antigo
+    await expect(d.locator('[data-command="ls -la"]')).toContainText("web-01");
+    await expect(d.locator('[data-command="ls -la"]')).toContainText("há 3 h");
+    await expect(d.locator('[data-command="df -h"]')).toContainText("ontem");
+    await expect(d.locator('[data-command="echo velho"]')).toContainText("(conexão removida)");
+    await expect(d).toContainText("6 comandos");
+    await d.getByRole("button", { name: "Fechar" }).click();
+    await expect(page.getByRole("dialog", { name: "Preferências" })).toBeVisible(); // volta às Preferências
+  }, withHistory);
+
+  await scenario("comandos lembrados: filtra por conexão e busca por trecho sem diferenciar maiúsculas", async (page) => {
+    const d = await openManager(page);
+    await d.getByLabel("Conexão", { exact: true }).selectOption({ label: "web-01 (4)" });
+    expect(await cmdRows(page)).toEqual(["dmesg", "ls -la", "df -h", "systemctl status nginx"]);
+    await expect(d.getByRole("columnheader", { name: "Conexão" })).toHaveCount(0); // numa conexão só, a coluna some
+    await d.getByLabel("Buscar comando").fill("  STATUS ");
+    expect(await cmdRows(page)).toEqual(["systemctl status nginx"]);
+    await d.getByLabel("Buscar comando").fill("zzz");
+    await expect(d).toContainText("Nada encontrado");
+    await expect(d).toContainText("0 de 6");
+  }, withHistory);
+
+  await scenario("comandos lembrados: fixar põe o comando primeiro e ele passa a ser a sugestão no terminal", async (page) => {
+    await openSession(page, "web-01");
+    await page.locator(".xterm").last().click();
+    await page.keyboard.type("d", { delay: 20 });
+    await expect(page.locator(".cmd-ghost")).toHaveAttribute("data-ghost", "mesg"); // o mais recente (dmesg)
+    await page.keyboard.press("Backspace");
+    const d = await openManager(page);
+    await d.getByRole("button", { name: "Fixar df -h" }).click();
+    expect((await cmdRows(page))[0]).toBe("df -h"); // fixado vai para o topo mesmo sendo antigo
+    await expect.poll(async () => (await diskHistory(page))["web-01"].find((e) => e.c === "df -h")?.p).toBe(true);
+    await d.getByRole("button", { name: "Fechar" }).click();
+    await page.keyboard.press("Escape");
+    await page.locator(".xterm").last().click();
+    await page.keyboard.type("d", { delay: 20 });
+    await expect(page.locator(".cmd-ghost")).toHaveAttribute("data-ghost", "f -h"); // agora o fixado vence
+  }, withHistory);
+
+  await scenario("comandos lembrados: adicionar (fixa), recusa segredo e espaço no início", async (page) => {
+    const d = await openManager(page);
+    await d.getByLabel("Conexão", { exact: true }).selectOption({ label: "web-02 (1)" });
+    await d.getByRole("button", { name: "Adicionar" }).click();
+    await d.getByLabel("Novo comando", { exact: true }).fill("mysql -u root -pSuperSecreta123");
+    await d.getByRole("button", { name: "Adicionar e fixar" }).click();
+    await expect(d.getByRole("alert")).toContainText("senha ou chave");
+    await d.getByLabel("Novo comando", { exact: true }).fill(" ls");
+    await d.getByRole("button", { name: "Adicionar e fixar" }).click();
+    await expect(d.getByRole("alert")).toContainText("começam com espaço");
+    await d.getByLabel("Novo comando", { exact: true }).fill("journalctl -u nginx -f");
+    await d.getByRole("button", { name: "Adicionar e fixar" }).click();
+    expect((await cmdRows(page))[0]).toBe("journalctl -u nginx -f");
+    await expect(d.locator('[data-command="journalctl -u nginx -f"]').getByRole("button", { name: /Soltar/ })).toHaveAttribute("aria-pressed", "true");
+    await expect.poll(async () => (await diskHistory(page))["web-02"].map((e) => e.c)).toContain("journalctl -u nginx -f");
+  }, withHistory);
+
+  await scenario("comandos lembrados: adicionar sem escolher a conexão (em «Todas») pede a conexão", async (page) => {
+    const d = await openManager(page);
+    await d.getByRole("button", { name: "Adicionar" }).click();
+    await d.getByLabel("Novo comando", { exact: true }).fill("uname -a");
+    await d.getByRole("button", { name: "Adicionar e fixar" }).click();
+    await expect(d.getByRole("alert")).toContainText("Escolha a conexão");
+    await d.getByLabel("Conexão do novo comando").selectOption({ label: "web-01" });
+    await d.getByRole("button", { name: "Adicionar e fixar" }).click();
+    await expect.poll(async () => (await diskHistory(page))["web-01"].map((e) => e.c)).toContain("uname -a");
+  }, withHistory);
+
+  await scenario("comandos lembrados: editar (duplo clique) troca o texto e persiste; texto inválido é recusado", async (page) => {
+    const d = await openManager(page);
+    await d.locator('[data-command="ls -la"]').dblclick();
+    const ed = page.getByRole("dialog", { name: "Editar comando" });
+    await ed.getByLabel("Comando").fill("ls -lah");
+    await ed.getByRole("button", { name: "Salvar" }).click();
+    await expect(d.locator('[data-command="ls -lah"]')).toBeVisible();
+    await expect(d.locator('[data-command="ls -la"]')).toHaveCount(0);
+    await expect.poll(async () => (await diskHistory(page))["web-01"].map((e) => e.c)).toContain("ls -lah");
+    await d.locator('[data-command="ls -lah"]').dblclick();
+    await page.getByRole("dialog", { name: "Editar comando" }).getByLabel("Comando").fill("mysql -u root -pSuperSecreta123");
+    await page.getByRole("dialog", { name: "Editar comando" }).getByRole("button", { name: "Salvar" }).click();
+    await expect(page.getByRole("dialog", { name: "Editar comando" })).toContainText("senha ou chave"); // o mesmo filtro de segredos do assistente
+  }, withHistory);
+
+  await scenario("comandos lembrados: remover vários pede confirmação; cancelar mantém", async (page) => {
+    const d = await openManager(page);
+    await d.locator('[data-command="dmesg"]').click();
+    await d.locator('[data-command="uptime"]').click({ modifiers: ["Control"] });
+    await d.getByRole("button", { name: "Remover", exact: true }).click();
+    await expect(dialog(page)).toContainText("2 comandos");
+    await dialog(page).getByRole("button", { name: "Cancelar" }).click();
+    expect(await cmdRows(page)).toContain("dmesg");
+    await d.getByRole("button", { name: "Remover", exact: true }).click();
+    await dialog(page).getByRole("button", { name: "Remover" }).click();
+    expect(await cmdRows(page)).toEqual(["ls -la", "df -h", "systemctl status nginx", "echo velho"]);
+    await expect.poll(async () => (await diskHistory(page))["web-02"]).toBeUndefined(); // a conexão ficou sem nada
+  }, withHistory);
+
+  await scenario("comandos lembrados: apagar todos de uma conexão", async (page) => {
+    const d = await openManager(page);
+    await expect(d.getByRole("button", { name: /Apagar todos desta conexão/ })).toHaveCount(0); // só com uma conexão escolhida
+    await d.getByLabel("Conexão", { exact: true }).selectOption({ label: "web-01 (4)" });
+    await d.getByRole("button", { name: /Apagar todos desta conexão/ }).click();
+    await expect(dialog(page)).toContainText("web-01");
+    await dialog(page).getByRole("button", { name: "Apagar" }).click();
+    await expect(d.getByLabel("Conexão", { exact: true })).toHaveValue(""); // volta para todas
+    expect(await cmdRows(page)).toEqual(["uptime", "echo velho"]);
+    await expect.poll(async () => (await diskHistory(page))["web-01"]).toBeUndefined();
+  }, withHistory);
+
+  await scenario("comandos lembrados: copiar para outra conexão e criar snippet", async (page) => {
+    const d = await openManager(page);
+    await d.getByLabel("Conexão", { exact: true }).selectOption({ label: "web-01 (4)" });
+    await d.locator('[data-command="ls -la"]').click();
+    await d.getByRole("button", { name: "Copiar para…" }).click();
+    await page.getByRole("menuitem", { name: "web-02" }).click();
+    await expect(d).toContainText("1 comando copiado para web-02");
+    await expect.poll(async () => (await diskHistory(page))["web-02"].map((e) => e.c)).toContain("ls -la");
+    expect((await diskHistory(page))["web-01"].map((e) => e.c)).toContain("ls -la"); // a origem fica
+    await d.getByRole("button", { name: "Criar snippet" }).click();
+    await expect(d).toContainText("Snippet «ls -la» criado");
+    await expect.poll(async () => ((await page.evaluate(() => JSON.parse(sessionStorage.getItem("__mock_state__") ?? "{}").snippets ?? [])) as { command: string; run: boolean }[])).toEqual([expect.objectContaining({ command: "ls -la", run: false })]);
+    await d.getByRole("button", { name: "Criar snippet" }).click();
+    await expect(d).toContainText("Já existe um snippet com este comando");
+  }, withHistory);
+
+  await scenario("comandos lembrados: avisa quando o assistente está desligado", async (page) => {
+    await page.getByRole("button", { name: "Preferências" }).click();
+    await page.getByRole("tab", { name: "Assistente de comandos" }).click();
+    await page.getByRole("radio", { name: /Desligado/ }).check();
+    await page.getByRole("button", { name: "Gerenciar comandos…" }).click();
+    await expect(cmdDlg(page)).toContainText("O assistente está desligado");
+    expect(await cmdRows(page)).toContain("dmesg"); // o que já existe continua aí
+  }, withHistory);
 
   // ---- logs das sessões (U21) ----
   const rec = (page: Page) => page.getByRole("button", { name: "Sessão sendo gravada em log" });
