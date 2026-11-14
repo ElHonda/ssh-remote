@@ -21,6 +21,7 @@
       trusted: clone(seed.trusted) ?? [],
       workspace: clone(seed.workspace) ?? null,
       snippets: clone(seed.snippets) ?? [],
+      ...(seed.history ? { history: clone(seed.history) } : {}),
       imported: false,
     };
   };

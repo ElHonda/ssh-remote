@@ -61,10 +61,12 @@ interface PrefsProps {
   vault: { exists: boolean; unlocked: boolean; remembered: boolean };
   onForgetVault: () => void;
   onClearHistory: () => void;
+  /** Abre a tela «Comandos lembrados». */
+  onManageCommands: () => void;
   onClose: () => void;
 }
 
-export function PreferencesDialog({ vault, onForgetVault, onClearHistory, onClose }: PrefsProps) {
+export function PreferencesDialog({ vault, onForgetVault, onClearHistory, onManageCommands, onClose }: PrefsProps) {
   const { settings, update } = useSettings();
   const confirm = useConfirm();
   const [tab, setTab] = useState<PrefsTab>("appearance");
@@ -187,12 +189,16 @@ export function PreferencesDialog({ vault, onForgetVault, onClearHistory, onClos
                   <input type="checkbox" checked={settings.command_up_list} onChange={(e) => update({ command_up_list: e.target.checked })} />
                   <span>Prévia: <b>↑</b> abre a lista de comandos lembrados <small className="hint">(com algo digitado ou na linha vazia; desligado, o ↑ vai ao histórico do servidor)</small></span>
                 </label>
-                <div className="assist-clear">
-                  <span className="hint">{remembered === 0 ? "Nenhum comando lembrado." : `${remembered} ${remembered === 1 ? "comando lembrado" : "comandos lembrados"}.`}</span>
-                  <button type="button" disabled={remembered === 0} onClick={onClearHistory}>Apagar histórico</button>
-                </div>
               </>
             )}
+            {/* Gerenciar e apagar valem mesmo com o assistente desligado: o que já foi lembrado continua no disco. */}
+            <div className="assist-clear">
+              <span className="hint">{remembered === 0 ? "Nenhum comando lembrado." : `${remembered} ${remembered === 1 ? "comando lembrado" : "comandos lembrados"}.`}</span>
+              <span className="log-actions">
+                <button type="button" onClick={onManageCommands}>Gerenciar comandos…</button>
+                <button type="button" disabled={remembered === 0} onClick={onClearHistory}>Apagar histórico</button>
+              </span>
+            </div>
             <p className="hint">
               Sugere comandos que <b>você já digitou</b> (texto cinza depois do cursor; <b>→</b> completa; <b>↑</b> (opção de prévia) escolhe entre os que começam igual).
               Tudo fica <b>neste computador</b> e o aplicativo <b>nunca escreve nada no servidor</b> além do que você digitaria. Senhas e comandos com

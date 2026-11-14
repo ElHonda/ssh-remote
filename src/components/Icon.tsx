@@ -35,6 +35,7 @@ const paths = {
   file: <><path d="M6 3h9l4 4v14H6z" /><path d="M15 3v4h4" /></>,
   arrowUp: <path d="M12 19V5M6 11l6-6 6 6" />,
   files: <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 10h18M8 5v5" /></>,
+  pin: <path d="M9 4h6l-1 6 3 3v2H7v-2l3-3zM12 15v6" />,
   popout: <><path d="M14 4h6v6M20 4l-9 9" /><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></>,
 } as const;
 
