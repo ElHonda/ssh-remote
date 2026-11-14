@@ -17,6 +17,9 @@ pub struct Entry {
     pub n: u32,
     /// Quando foi usado pela última vez (ms desde 1970).
     pub t: i64,
+    /// Fixado: nunca sai pelo limite e aparece primeiro nas sugestões.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub p: bool,
 }
 
 /// escopo (id da conexão ou "global") -> comandos. `BTreeMap` para o arquivo sair sempre na mesma ordem.
@@ -45,7 +48,12 @@ pub fn sanitize(history: History) -> History {
             }
         }
         let mut kept: Vec<Entry> = best.into_values().collect();
-        kept.sort_by(|a, b| b.t.cmp(&a.t).then_with(|| a.c.cmp(&b.c)));
+        // Fixados primeiro: ao cortar no limite são os últimos a sair.
+        kept.sort_by(|a, b| {
+            b.p.cmp(&a.p)
+                .then_with(|| b.t.cmp(&a.t))
+                .then_with(|| a.c.cmp(&b.c))
+        });
         kept.truncate(MAX_PER_SCOPE);
         if !kept.is_empty() {
             out.insert(scope, kept);
@@ -66,7 +74,12 @@ mod tests {
     use super::*;
 
     fn e(c: &str, n: u32, t: i64) -> Entry {
-        Entry { c: c.into(), n, t }
+        Entry {
+            c: c.into(),
+            n,
+            t,
+            p: false,
+        }
     }
 
     fn one(scope: &str, entries: Vec<Entry>) -> History {
@@ -104,6 +117,40 @@ mod tests {
     fn command_length_counts_characters_not_bytes() {
         let h = sanitize(one("c", vec![e(&"ç".repeat(MAX_COMMAND_CHARS), 1, 1)]));
         assert_eq!(h["c"].len(), 1);
+    }
+
+    #[test]
+    fn pinned_commands_survive_the_per_scope_cap_and_old_files_have_none_pinned() {
+        let mut list: Vec<Entry> = (0..MAX_PER_SCOPE + 5)
+            .map(|i| e(&format!("cmd {i}"), 1, 10_000 + i as i64))
+            .collect();
+        let mut velho = e("fixado e antigo", 1, 1);
+        velho.p = true;
+        list.push(velho);
+        let mut h = History::new();
+        h.insert("c1".into(), list);
+        let out = sanitize(h);
+        let kept = &out["c1"];
+        assert_eq!(kept.len(), MAX_PER_SCOPE);
+        assert!(
+            kept.iter().any(|x| x.c == "fixado e antigo" && x.p),
+            "o fixado fica mesmo sendo o mais antigo"
+        );
+        assert!(
+            !kept.iter().any(|x| x.c == "cmd 0"),
+            "sai um comum e antigo no lugar"
+        );
+        // arquivo antigo (sem o campo `p`) e a gravação sem `p` quando não fixado
+        let old = parse_lenient(br#"{"c1":[{"c":"ls","n":2,"t":5}]}"#);
+        assert!(!old["c1"][0].p);
+        assert!(!serde_json::to_string(&old).unwrap().contains("\"p\""));
+        let pinned = parse_lenient(br#"{"c1":[{"c":"ls","n":2,"t":5,"p":true}]}"#);
+        assert!(
+            pinned["c1"][0].p
+                && serde_json::to_string(&pinned)
+                    .unwrap()
+                    .contains("\"p\":true")
+        );
     }
 
     #[test]
