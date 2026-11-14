@@ -262,3 +262,114 @@ describe("histórico recente (prefixo vazio)", () => {
     expect(h.matchesAll("", 20, true)).toEqual(expect.arrayContaining(["pwd", "ls"]));
   });
 });
+
+describe("fixar comandos", () => {
+  it("fixados aparecem primeiro nas sugestões, mesmo sendo mais antigos", () => {
+    const h = new CommandHistory();
+    h.add("a", "git status", 1000);
+    h.add("a", "git stash", 2000);
+    h.add("a", "git show", 3000);
+    expect(h.matches("a", "git s")).toEqual(["git show", "git stash", "git status"]);
+    expect(h.setPinned("a", "git status", true)).toBe(true);
+    expect(h.matches("a", "git s")[0]).toBe("git status");
+    expect(h.matchesAll("git s")[0]).toBe("git status");
+    expect(h.setPinned("a", "git status", true)).toBe(false); // já estava
+    h.setPinned("a", "git status", false);
+    expect(h.matches("a", "git s")[0]).toBe("git show");
+  });
+
+  it("o limite tira o mais antigo que NÃO está fixado", () => {
+    const h = new CommandHistory(3);
+    h.add("a", "um", 1);
+    h.add("a", "dois", 2);
+    h.add("a", "tres", 3);
+    h.setPinned("a", "um", true); // o mais antigo, mas fixado
+    h.add("a", "quatro", 4);
+    expect(h.rows("a").map((r) => r.c).sort()).toEqual(["quatro", "tres", "um"]); // saiu o "dois", não o "um" fixado
+  });
+
+  it("a fixação sobrevive a salvar e carregar, e a somar com o que já existe", () => {
+    const h = new CommandHistory();
+    h.add("a", "ls", 5);
+    h.setPinned("a", "ls", true);
+    h.add("a", "pwd", 6);
+    const data = h.toData();
+    expect(data.a.find((e) => e.c === "ls")?.p).toBe(true);
+    expect(data.a.find((e) => e.c === "pwd")).not.toHaveProperty("p");
+    const g = new CommandHistory();
+    g.load(JSON.parse(JSON.stringify(data)));
+    expect(g.rows("a").find((r) => r.c === "ls")?.p).toBe(true);
+    const m = new CommandHistory();
+    m.add("a", "ls", 9);
+    m.merge(data);
+    expect(m.rows("a").find((r) => r.c === "ls")).toMatchObject({ p: true, t: 9 });
+  });
+});
+
+describe("gestão dos comandos lembrados", () => {
+  const make = () => {
+    const h = new CommandHistory();
+    h.add("web", "ls -la", 1000);
+    h.add("web", "ls -la", 2000); // 2 usos
+    h.add("web", "df -h", 3000);
+    h.add("db", "psql -l", 4000);
+    return h;
+  };
+
+  it("lista de uma conexão ou de todas, com busca por trecho sem diferenciar maiúsculas", () => {
+    const h = make();
+    expect(h.rows("web").map((r) => r.c)).toEqual(["df -h", "ls -la"]);
+    expect(h.rows(null).map((r) => [r.scope, r.c])).toEqual([["db", "psql -l"], ["web", "df -h"], ["web", "ls -la"]]);
+    expect(h.rows(null, "  LS ").map((r) => r.c)).toEqual(["ls -la"]);
+    expect(h.rows("web").find((r) => r.c === "ls -la")?.n).toBe(2);
+    expect(h.scopes().sort()).toEqual(["db", "web"]);
+  });
+
+  it("remove um, vários e esvazia o escopo sem deixar o vazio para trás; avisa a mudança uma vez", () => {
+    const h = make();
+    let changes = 0;
+    h.onChange(() => changes++);
+    expect(h.remove("web", "df -h")).toBe(true);
+    expect(h.remove("web", "df -h")).toBe(false);
+    expect(h.removeMany([{ scope: "web", c: "ls -la" }, { scope: "db", c: "psql -l" }, { scope: "db", c: "nao-existe" }])).toBe(2);
+    expect(changes).toBe(2);
+    expect(h.scopes()).toEqual([]);
+    expect(h.size()).toBe(0);
+  });
+
+  it("adiciona um comando manual (fixado) mas recusa o que o assistente nunca guardaria", () => {
+    const h = make();
+    expect(h.addManual("web", "systemctl status nginx", true, 5000)).toBeNull();
+    expect(h.rows("web")[0]).toMatchObject({ c: "systemctl status nginx", p: true });
+    expect(h.addManual("web", "   ")).toMatch(/Digite um comando/);
+    expect(h.addManual("web", " ls")).toMatch(/começam com espaço/);
+    expect(h.addManual("web", "a\nb")).toMatch(/uma linha/);
+    expect(h.addManual("web", "mysql -u root -pSuperSecreta123")).toMatch(/senha ou chave/);
+    expect(h.addManual("web", "x".repeat(2001))).toMatch(/longo demais/);
+    expect(h.size("web")).toBe(3);
+  });
+
+  it("edita o texto (soma o uso se o novo já existir) e recusa texto inválido", () => {
+    const h = make();
+    expect(h.edit("web", "df -h", "df -hT")).toBeNull();
+    expect(h.rows("web").map((r) => r.c).sort()).toEqual(["df -hT", "ls -la"]);
+    expect(h.edit("web", "df -hT", "ls -la")).toBeNull(); // junta com o existente
+    expect(h.rows("web")).toHaveLength(1);
+    expect(h.rows("web")[0]).toMatchObject({ c: "ls -la", n: 3 });
+    expect(h.edit("web", "ls -la", "")).toMatch(/Digite um comando/);
+    expect(h.edit("web", "nao-existe", "x")).toMatch(/não existe mais/);
+    expect(h.edit("web", "ls -la", "ls -la  ")).toBeNull(); // só espaços no fim: nada muda
+  });
+
+  it("copia para outra conexão mantendo uso e fixação, sem mexer na origem", () => {
+    const h = make();
+    h.setPinned("web", "ls -la", true);
+    expect(h.copyTo("web", "ls -la", "db")).toBe(true);
+    expect(h.rows("db").find((r) => r.c === "ls -la")).toMatchObject({ n: 2, p: true });
+    expect(h.rows("web").some((r) => r.c === "ls -la")).toBe(true);
+    expect(h.copyTo("web", "ls -la", "web")).toBe(false);
+    expect(h.copyTo("web", "nao-existe", "db")).toBe(false);
+    expect(h.copyTo("web", "df -h", "nova-conexao")).toBe(true);
+    expect(h.scopes()).toContain("nova-conexao");
+  });
+});

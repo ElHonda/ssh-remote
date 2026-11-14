@@ -30,7 +30,7 @@ import { broadcast } from "./lib/broadcast";
 import { useBroadcastMembers } from "./lib/use-broadcast";
 import { BroadcastDialog, type BroadcastPanel } from "./components/BroadcastDialog";
 import { SnippetPalette } from "./components/SnippetPalette";
-import { validateSnippet, payload as snippetPayload } from "./lib/snippets";
+import { MAX_SNIPPETS, validateSnippet, payload as snippetPayload } from "./lib/snippets";
 import { withoutPopouts } from "./lib/layout";
 import { commandHistory } from "./lib/history-store";
 import { findConnection, findNode } from "./lib/tree";
@@ -51,6 +51,8 @@ import { HelpContext, type HelpTarget } from "./lib/help-context";
 import { manual } from "./help/manualData";
 import { plural } from "./lib/format";
 import { PreferencesDialog } from "./components/PreferencesDialog";
+import { CommandsDialog } from "./components/CommandsDialog";
+import { snippetNameFor } from "./lib/commands-manage";
 import { SettingsContext, type SettingsApi } from "./lib/settings-context";
 import { DEFAULT_SETTINGS, normalizeSettings } from "./lib/settings";
 import { applyTheme, cacheTheme, decoratePopoutDocument, resolveTheme, toggledTheme } from "./lib/theme";
@@ -108,6 +110,7 @@ type Modal =
   | { kind: "prefs" }
   | { kind: "broadcast" }
   | { kind: "snippets" }
+  | { kind: "commands" }
   | { kind: "renameTab"; panelId: string }
   | { kind: "edit"; target: DialogTarget };
 
@@ -499,6 +502,17 @@ export default function App() {
     if (next.some((s) => validateSnippet(s))) return; // a paleta já validou; é só uma segunda trava
     setSnippets(next);
     void api.saveSnippets(next).catch(() => setStatus("Não foi possível salvar os snippets", "error"));
+  };
+
+  /** Cria um snippet a partir de um comando lembrado (só cola no prompt; o usuário edita se quiser executar sozinho). */
+  const snippetFromCommand = (command: string): { name: string } | { error: string } => {
+    if (snippets.some((s) => s.command === command)) return { error: "Já existe um snippet com este comando." };
+    if (snippets.length >= MAX_SNIPPETS) return { error: `O limite de ${MAX_SNIPPETS} snippets foi atingido.` };
+    const s: Snippet = { id: crypto.randomUUID(), name: snippetNameFor(command), command, run: false };
+    const problem = validateSnippet(s);
+    if (problem) return { error: problem };
+    saveSnippets([...snippets, s]);
+    return { name: s.name };
   };
 
   /** Envia o snippet à sessão ativa (colando; e Enter, se o snippet executa). */
@@ -1084,6 +1098,7 @@ export default function App() {
       {modal?.kind === "prefs" && (
         <PreferencesDialog
           vault={vault}
+          onManageCommands={() => setModal({ kind: "commands" })}
           onClearHistory={async () => {
             const { ok } = await confirm({
               tone: "danger",
@@ -1101,6 +1116,15 @@ export default function App() {
             catch { setStatus("Não foi possível esquecer a senha guardada no cofre do sistema", "error"); }
           }}
           onClose={() => setModal(null)}
+        />
+      )}
+      {modal?.kind === "commands" && (
+        <CommandsDialog
+          history={commandHistory}
+          connections={allConnections}
+          mode={settings.command_assist}
+          onCreateSnippet={snippetFromCommand}
+          onClose={() => setModal({ kind: "prefs" })}
         />
       )}
       {modal?.kind === "about" && <AboutDialog appVersion={__APP_VERSION__} manual={manual} onClose={() => setModal(null)} />}

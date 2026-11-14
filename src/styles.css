@@ -558,3 +558,32 @@ button.primary.warn-solid { background: var(--warn); color: var(--on-warn); }
 .host-group .affix { display: inline-flex; align-items: center; padding: 0 10px; background: var(--elevated); color: var(--muted); font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12.5px; white-space: nowrap; }
 .host-group .affix:first-child { border-right: 1px solid var(--line); }
 .host-group .affix:last-child { border-left: 1px solid var(--line); }
+
+/* ---- Comandos lembrados ---- */
+.modal.commands { width: min(900px, 94vw); height: min(640px, 92vh); display: flex; flex-direction: column; overflow: hidden; }
+.modal.commands > * { flex: none; }
+.cmds-mode, .cmds-note { margin: 0; padding: 6px 10px; border-radius: 6px; background: var(--elevated); border: 1px solid var(--line); }
+.cmds-filters { display: grid; grid-template-columns: minmax(180px, 1fr) minmax(200px, 2fr); gap: 12px; }
+.cmds-bar { display: flex; flex-wrap: wrap; gap: 6px; }
+.cmds-bar button, .cmds-add button { display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: var(--fg); }
+.cmds-bar button:hover:not(:disabled) { background: var(--hover); }
+.cmds-bar button:disabled { opacity: .45; }
+.cmds-bar button.danger:not(:disabled) { color: var(--err); }
+.cmds-add { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.cmds-add input:not([type=checkbox]) { flex: 1; min-width: 200px; }
+.cmds-add select { width: auto; max-width: 220px; }
+.cmds-add .error { flex-basis: 100%; margin: 0; }
+.modal.commands > .cmds-list { flex: 1 1 auto; }
+.cmds-list { min-height: 0; overflow: auto; border: 1px solid var(--line); border-radius: 8px; outline: 0; }
+.cmds-row { display: grid; grid-template-columns: 30px minmax(160px, 1fr) 70px 110px; gap: 10px; align-items: center; padding: 4px 10px; cursor: default; user-select: none; }
+.cmds-row.with-scope { grid-template-columns: 30px minmax(160px, 1fr) 150px 70px 110px; }
+.cmds-row:not(.head):hover { background: var(--hover); }
+.cmds-row.on { background: var(--accent-bg); }
+.cmds-row.head { position: sticky; top: 0; z-index: 1; background: var(--elevated); color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .5px; border-bottom: 1px solid var(--line); }
+.cmd-text { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12.5px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.cmd-scope, .cmd-t { color: var(--muted); font-size: 12px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.cmd-n { text-align: right; color: var(--muted); }
+.cmds-row .pin { border: 0; background: transparent; color: var(--muted); padding: 2px; opacity: .5; }
+.cmds-row .pin:hover, .cmds-row .pin.on { opacity: 1; color: var(--accent); }
+.cmds-empty { padding: 16px 12px; }
+.modal.commands .actions { justify-content: space-between; align-items: center; }
