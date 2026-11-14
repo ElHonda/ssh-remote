@@ -90,6 +90,11 @@
       "legend": []
     },
     {
+      "title": "Como apago, fixo ou reaproveito os comandos que o aplicativo lembrou?",
+      "text": "Em **Preferências > Assistente de comandos > Gerenciar comandos…**: busque, **fixe** (o comando aparece primeiro nas sugestões), adicione, edite, copie para outra conexão, crie um **snippet** ou remova. Veja o capítulo *Assistente de comandos*.",
+      "legend": []
+    },
+    {
       "title": "O aplicativo lembra o que eu digito? E as senhas?",
       "text": "Lembra **os comandos** (para sugerir e repetir), só **neste computador**, e nunca grava **senhas**: o que se digita depois de um pedido de senha, comandos com tokens ou senhas e linhas que começam com espaço ficam de fora. Dá para desligar, guardar só na memória ou apagar tudo em **Preferências > Assistente de comandos**. Veja o capítulo *Lembrar e sugerir comandos*.",
       "legend": []
