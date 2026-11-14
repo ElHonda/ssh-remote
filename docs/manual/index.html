@@ -349,9 +349,11 @@ code,kbd{font:.9em ui-monospace,Menlo,Consolas,monospace;background:#f3f4f6;bord
 
 <h3 id="13-17-posso-levar-uma-sessao-para-outro-monitor">13.17 Posso levar uma sessão para outro monitor?</h3><p>Sim (recurso experimental): <strong>Abrir em janela separada</strong>, no canto do painel, transforma a <strong>aba ativa</strong> numa janela do sistema que você move para onde quiser (as outras abas ficam onde estão). A sessão continua conectada e fechar a janela a traz de volta. Conexões novas sempre abrem na janela principal. Veja o capítulo <em>Sessões, abas e painéis</em>.</p>
 
-<h3 id="13-18-o-aplicativo-lembra-o-que-eu-digito-e-as-senhas">13.18 O aplicativo lembra o que eu digito? E as senhas?</h3><p>Lembra <strong>os comandos</strong> (para sugerir e repetir), só <strong>neste computador</strong>, e nunca grava <strong>senhas</strong>: o que se digita depois de um pedido de senha, comandos com tokens ou senhas e linhas que começam com espaço ficam de fora. Dá para desligar, guardar só na memória ou apagar tudo em <strong>Preferências &gt; Assistente de comandos</strong>. Veja o capítulo <em>Lembrar e sugerir comandos</em>.</p>
+<h3 id="13-18-como-apago-fixo-ou-reaproveito-os-comandos-que-o-aplicativo-lembrou">13.18 Como apago, fixo ou reaproveito os comandos que o aplicativo lembrou?</h3><p>Em <strong>Preferências &gt; Assistente de comandos &gt; Gerenciar comandos…</strong>: busque, <strong>fixe</strong> (o comando aparece primeiro nas sugestões), adicione, edite, copie para outra conexão, crie um <strong>snippet</strong> ou remova. Veja o capítulo <em>Assistente de comandos</em>.</p>
 
-<h3 id="13-19-atalhos-e-gestos-uteis">13.19 Atalhos e gestos úteis</h3><table>
+<h3 id="13-19-o-aplicativo-lembra-o-que-eu-digito-e-as-senhas">13.19 O aplicativo lembra o que eu digito? E as senhas?</h3><p>Lembra <strong>os comandos</strong> (para sugerir e repetir), só <strong>neste computador</strong>, e nunca grava <strong>senhas</strong>: o que se digita depois de um pedido de senha, comandos com tokens ou senhas e linhas que começam com espaço ficam de fora. Dá para desligar, guardar só na memória ou apagar tudo em <strong>Preferências &gt; Assistente de comandos</strong>. Veja o capítulo <em>Lembrar e sugerir comandos</em>.</p>
+
+<h3 id="13-20-atalhos-e-gestos-uteis">13.20 Atalhos e gestos úteis</h3><table>
 <thead>
 <tr>
 <th>Quero…</th>
@@ -424,7 +426,7 @@ code,kbd{font:.9em ui-monospace,Menlo,Consolas,monospace;background:#f3f4f6;bord
 </tr>
 </tbody></table>
 
-<h3 id="13-20-atalhos-de-teclado">13.20 Atalhos de teclado</h3><p>Os atalhos do aplicativo usam <strong>Ctrl+Shift+…</strong> para <strong>não tomar</strong> as teclas que os programas de terminal usam (Ctrl+C, Ctrl+D, Ctrl+W, Ctrl+F…).</p>
+<h3 id="13-21-atalhos-de-teclado">13.21 Atalhos de teclado</h3><p>Os atalhos do aplicativo usam <strong>Ctrl+Shift+…</strong> para <strong>não tomar</strong> as teclas que os programas de terminal usam (Ctrl+C, Ctrl+D, Ctrl+W, Ctrl+F…).</p>
 <table>
 <thead>
 <tr>
@@ -487,7 +489,7 @@ code,kbd{font:.9em ui-monospace,Menlo,Consolas,monospace;background:#f3f4f6;bord
 </tbody></table>
 <p>Com uma caixa de diálogo aberta, os atalhos ficam desativados.</p>
 
-<h3 id="13-21-o-que-este-aplicativo-ainda-nao-faz">13.21 O que este aplicativo ainda não faz</h3><p>Hoje ele <strong>não</strong> faz transferência de arquivos (SFTP) nem redirecionamento de portas. Também não abre RDP ou VNC: é só SSH.</p>
+<h3 id="13-22-o-que-este-aplicativo-ainda-nao-faz">13.22 O que este aplicativo ainda não faz</h3><p>Hoje ele <strong>não</strong> faz transferência de arquivos (SFTP) nem redirecionamento de portas. Também não abre RDP ou VNC: é só SSH.</p>
 
 </section>
 <section><h2 id="14-ajuda-e-manual-dentro-do-aplicativo">14. Ajuda e manual dentro do aplicativo</h2><p>Este manual também está <strong>dentro do aplicativo</strong>, sempre à mão e <strong>sem precisar de internet</strong>. Ele acompanha a versão que você está usando: o que você lê aqui é o que o aplicativo faz.</p>
@@ -617,6 +619,11 @@ code,kbd{font:.9em ui-monospace,Menlo,Consolas,monospace;background:#f3f4f6;bord
 <div class="note atencao"><strong>Atenção:</strong> <strong>Senhas não são lembradas</strong>: o que você digita depois de um pedido de senha (sudo, ssh…) é ignorado, assim como comandos com <strong>tokens, chaves ou senhas</strong> (por exemplo, `export API_TOKEN=…`, `curl -u usuario:senha`, `mysql -pSenha`) e linhas que <strong>começam com espaço</strong>. Mesmo assim, o histórico fica em um arquivo <strong>sem criptografia</strong> neste computador: se preferir não guardar, use <strong>Só enquanto o aplicativo está aberto</strong>.</div>
 <div class="note dica"><strong>Dica:</strong> <strong>Prévia:</strong> o <strong>↑</strong> do assistente só funciona com <strong>Preferências &gt; Assistente de comandos &gt; ↑ abre a lista de comandos lembrados</strong> ligada (desligada, o padrão, o <strong>↑</strong> vai ao histórico do servidor, e a sugestão em cinza e o <strong>→</strong> continuam). Ligada, o <strong>↑</strong> também funciona com a <strong>linha vazia</strong> (logo após o prompt de um shell): mostra os comandos mais recentes.</div>
 <div class="note dica"><strong>Dica:</strong> O assistente só age quando tem <strong>certeza</strong> do que está na linha. Se você edita com as <strong>setas</strong>, <strong>Home/End</strong> ou <strong>Tab</strong>, ele deixa aquela linha de lado (não sugere e não grava), porque não vê o cursor do servidor (o aviso diz qual tecla causou isso). O app ignora as respostas automáticas do terminal (cores, posição do cursor), que não são teclas. Também fica <strong>desligado</strong> em programas de tela cheia (vim, less, htop) e em prompts que não são de shell (python, mysql…).</div>
+<h3 id="21-4-gerenciando-os-comandos-lembrados">21.4 Gerenciando os comandos lembrados</h3><p><strong>Gerenciar comandos…</strong> abre a tela <strong>Comandos lembrados</strong>: tudo o que o assistente guardou, por conexão (ou de <strong>todas</strong> de uma vez), com quantas vezes cada comando foi usado e quando foi o último uso. <strong>Buscar</strong> filtra por qualquer trecho. Selecione um ou vários (<strong>Ctrl</strong> ou <strong>Shift</strong>) e use os botões: <strong>Fixar</strong> (o comando aparece <strong>primeiro</strong> nas sugestões e <strong>nunca sai</strong> pelo limite de 1000 por conexão), <strong>Adicionar</strong> (escreva um comando que quer sempre à mão; ele já entra fixado), <strong>Editar</strong> (ou dois cliques), <strong>Copiar para…</strong> outra conexão, <strong>Criar snippet</strong> e <strong>Remover</strong> (sempre com confirmação). Com uma conexão escolhida, <strong>Apagar todos desta conexão…</strong> limpa só ela.</p>
+
+<div class="shot"><figure><img src="img/21-gerenciar.png" alt="Gerenciando os comandos lembrados" loading="lazy"></figure><ol class="legend"><li>Filtre por conexão ou veja <strong>todas</strong>.</li><li><strong>Fixar</strong>: aparece primeiro nas sugestões.</li><li>Vira um <strong>snippet</strong> (só cola no prompt).</li></ol></div>
+<div class="note dica"><strong>Dica:</strong> O que você <strong>adiciona</strong> passa pelo mesmo filtro de segurança: comandos com <strong>senhas, tokens ou chaves</strong>, que começam com espaço ou têm várias linhas <strong>não são guardados</strong> (para várias linhas, use um snippet).</div>
+<div class="note dica"><strong>Dica:</strong> A tela também funciona com o assistente <strong>desligado</strong>: o que já foi lembrado continua aí para você revisar ou apagar.</div>
 </section>
 <section><h2 id="22-arquivos-sftp-enviar-e-baixar">22. Arquivos (SFTP): enviar e baixar</h2><p>O <strong>painel de arquivos</strong> mostra as pastas do servidor ao lado das suas sessões e deixa <strong>enviar</strong>, <strong>baixar</strong>, <strong>criar pastas</strong>, <strong>renomear</strong> e <strong>apagar</strong> sem sair do aplicativo. Ele usa o <strong>SFTP</strong> do próprio servidor, com a mesma autenticação da conexão (senha, chave, agente, 2FA e jump host).</p>
 

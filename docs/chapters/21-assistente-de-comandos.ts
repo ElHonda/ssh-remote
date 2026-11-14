@@ -64,6 +64,27 @@ const chapter: Chapter = {
         { kind: "dica", text: "O assistente só age quando tem **certeza** do que está na linha. Se você edita com as **setas**, **Home/End** ou **Tab**, ele deixa aquela linha de lado (não sugere e não grava), porque não vê o cursor do servidor (o aviso diz qual tecla causou isso). O app ignora as respostas automáticas do terminal (cores, posição do cursor), que não são teclas. Também fica **desligado** em programas de tela cheia (vim, less, htop) e em prompts que não são de shell (python, mysql…)." },
       ],
     });
+
+    await prefs.getByRole("button", { name: "Gerenciar comandos…" }).click();
+    const cmds = page.getByRole("dialog", { name: "Comandos lembrados" });
+    await expect(cmds).toBeVisible();
+    await cmds.locator("[data-command]").first().click();
+    await m.step(page, {
+      title: "Gerenciando os comandos lembrados",
+      text: `**Gerenciar comandos…** abre a tela **Comandos lembrados**: tudo o que o assistente guardou, por conexão (ou de **todas** de uma vez), com quantas vezes cada comando foi usado e quando foi o último uso. **Buscar** filtra por qualquer trecho. Selecione um ou vários (**Ctrl** ou **Shift**) e use os botões: **Fixar** (o comando aparece **primeiro** nas sugestões e **nunca sai** pelo limite de 1000 por conexão), **Adicionar** (escreva um comando que quer sempre à mão; ele já entra fixado), **Editar** (ou dois cliques), **Copiar para…** outra conexão, **Criar snippet** e **Remover** (sempre com confirmação). Com uma conexão escolhida, **Apagar todos desta conexão…** limpa só ela.`,
+      shot: "gerenciar",
+      crop: cmds,
+      callouts: [
+        { target: cmds.getByLabel("Conexão", { exact: true }), at: "bl", label: "Filtre por conexão ou veja **todas**." },
+        { target: cmds.getByRole("button", { name: "Fixar", exact: true }), at: "bl", label: "**Fixar**: aparece primeiro nas sugestões." },
+        { target: cmds.getByRole("button", { name: "Criar snippet" }), at: "br", label: "Vira um **snippet** (só cola no prompt)." },
+      ],
+      notes: [
+        { kind: "dica", text: "O que você **adiciona** passa pelo mesmo filtro de segurança: comandos com **senhas, tokens ou chaves**, que começam com espaço ou têm várias linhas **não são guardados** (para várias linhas, use um snippet)." },
+        { kind: "dica", text: "A tela também funciona com o assistente **desligado**: o que já foi lembrado continua aí para você revisar ou apagar." },
+      ],
+    });
+    await cmds.getByRole("button", { name: "Fechar" }).click();
   },
 };
 export default chapter;

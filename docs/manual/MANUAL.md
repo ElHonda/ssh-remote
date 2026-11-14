@@ -882,11 +882,15 @@ Dá. Abra os arquivos (botão direito na conexão, **Abrir arquivos (SFTP)**), t
 
 Sim (recurso experimental): **Abrir em janela separada**, no canto do painel, transforma a **aba ativa** numa janela do sistema que você move para onde quiser (as outras abas ficam onde estão). A sessão continua conectada e fechar a janela a traz de volta. Conexões novas sempre abrem na janela principal. Veja o capítulo *Sessões, abas e painéis*.
 
-### 13.18 O aplicativo lembra o que eu digito? E as senhas?
+### 13.18 Como apago, fixo ou reaproveito os comandos que o aplicativo lembrou?
+
+Em **Preferências > Assistente de comandos > Gerenciar comandos…**: busque, **fixe** (o comando aparece primeiro nas sugestões), adicione, edite, copie para outra conexão, crie um **snippet** ou remova. Veja o capítulo *Assistente de comandos*.
+
+### 13.19 O aplicativo lembra o que eu digito? E as senhas?
 
 Lembra **os comandos** (para sugerir e repetir), só **neste computador**, e nunca grava **senhas**: o que se digita depois de um pedido de senha, comandos com tokens ou senhas e linhas que começam com espaço ficam de fora. Dá para desligar, guardar só na memória ou apagar tudo em **Preferências > Assistente de comandos**. Veja o capítulo *Lembrar e sugerir comandos*.
 
-### 13.19 Atalhos e gestos úteis
+### 13.20 Atalhos e gestos úteis
 
 | Quero… | Faça |
 |---|---|
@@ -907,7 +911,7 @@ Lembra **os comandos** (para sugerir e repetir), só **neste computador**, e nun
 | Mover conexões entre pastas | **Arraste** e solte na pasta |
 | Ver o que vale numa conexão que herda | **Editar** na conexão |
 
-### 13.20 Atalhos de teclado
+### 13.21 Atalhos de teclado
 
 Os atalhos do aplicativo usam **Ctrl+Shift+…** para **não tomar** as teclas que os programas de terminal usam (Ctrl+C, Ctrl+D, Ctrl+W, Ctrl+F…).
 
@@ -929,7 +933,7 @@ Os atalhos do aplicativo usam **Ctrl+Shift+…** para **não tomar** as teclas q
 
 Com uma caixa de diálogo aberta, os atalhos ficam desativados.
 
-### 13.21 O que este aplicativo ainda não faz
+### 13.22 O que este aplicativo ainda não faz
 
 Hoje ele **não** faz transferência de arquivos (SFTP) nem redirecionamento de portas. Também não abre RDP ou VNC: é só SSH.
 
@@ -1308,6 +1312,22 @@ Em **Preferências > Assistente de comandos** você escolhe **lembrar neste comp
 > **Dica:** **Prévia:** o **↑** do assistente só funciona com **Preferências > Assistente de comandos > ↑ abre a lista de comandos lembrados** ligada (desligada, o padrão, o **↑** vai ao histórico do servidor, e a sugestão em cinza e o **→** continuam). Ligada, o **↑** também funciona com a **linha vazia** (logo após o prompt de um shell): mostra os comandos mais recentes.
 
 > **Dica:** O assistente só age quando tem **certeza** do que está na linha. Se você edita com as **setas**, **Home/End** ou **Tab**, ele deixa aquela linha de lado (não sugere e não grava), porque não vê o cursor do servidor (o aviso diz qual tecla causou isso). O app ignora as respostas automáticas do terminal (cores, posição do cursor), que não são teclas. Também fica **desligado** em programas de tela cheia (vim, less, htop) e em prompts que não são de shell (python, mysql…).
+
+### 21.4 Gerenciando os comandos lembrados
+
+**Gerenciar comandos…** abre a tela **Comandos lembrados**: tudo o que o assistente guardou, por conexão (ou de **todas** de uma vez), com quantas vezes cada comando foi usado e quando foi o último uso. **Buscar** filtra por qualquer trecho. Selecione um ou vários (**Ctrl** ou **Shift**) e use os botões: **Fixar** (o comando aparece **primeiro** nas sugestões e **nunca sai** pelo limite de 1000 por conexão), **Adicionar** (escreva um comando que quer sempre à mão; ele já entra fixado), **Editar** (ou dois cliques), **Copiar para…** outra conexão, **Criar snippet** e **Remover** (sempre com confirmação). Com uma conexão escolhida, **Apagar todos desta conexão…** limpa só ela.
+
+![Gerenciando os comandos lembrados](img/21-gerenciar.png)
+
+**Na imagem:**
+
+1. Filtre por conexão ou veja **todas**.
+2. **Fixar**: aparece primeiro nas sugestões.
+3. Vira um **snippet** (só cola no prompt).
+
+> **Dica:** O que você **adiciona** passa pelo mesmo filtro de segurança: comandos com **senhas, tokens ou chaves**, que começam com espaço ou têm várias linhas **não são guardados** (para várias linhas, use um snippet).
+
+> **Dica:** A tela também funciona com o assistente **desligado**: o que já foi lembrado continua aí para você revisar ou apagar.
 
 ## 22. Arquivos (SFTP): enviar e baixar
 

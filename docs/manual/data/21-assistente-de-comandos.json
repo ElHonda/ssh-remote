@@ -52,6 +52,26 @@
         "Apaga tudo o que foi lembrado (pede confirmação)."
       ],
       "image": "img/21-preferencias.png"
+    },
+    {
+      "title": "Gerenciando os comandos lembrados",
+      "text": "**Gerenciar comandos…** abre a tela **Comandos lembrados**: tudo o que o assistente guardou, por conexão (ou de **todas** de uma vez), com quantas vezes cada comando foi usado e quando foi o último uso. **Buscar** filtra por qualquer trecho. Selecione um ou vários (**Ctrl** ou **Shift**) e use os botões: **Fixar** (o comando aparece **primeiro** nas sugestões e **nunca sai** pelo limite de 1000 por conexão), **Adicionar** (escreva um comando que quer sempre à mão; ele já entra fixado), **Editar** (ou dois cliques), **Copiar para…** outra conexão, **Criar snippet** e **Remover** (sempre com confirmação). Com uma conexão escolhida, **Apagar todos desta conexão…** limpa só ela.",
+      "notes": [
+        {
+          "kind": "dica",
+          "text": "O que você **adiciona** passa pelo mesmo filtro de segurança: comandos com **senhas, tokens ou chaves**, que começam com espaço ou têm várias linhas **não são guardados** (para várias linhas, use um snippet)."
+        },
+        {
+          "kind": "dica",
+          "text": "A tela também funciona com o assistente **desligado**: o que já foi lembrado continua aí para você revisar ou apagar."
+        }
+      ],
+      "legend": [
+        "Filtre por conexão ou veja **todas**.",
+        "**Fixar**: aparece primeiro nas sugestões.",
+        "Vira um **snippet** (só cola no prompt)."
+      ],
+      "image": "img/21-gerenciar.png"
     }
   ]
 }
