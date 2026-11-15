@@ -322,6 +322,10 @@
         s.line = "";
         if (res === null) { out += "\r\nlogout\r\n"; emit(s.out, bytes(out)); s.alive = false; mem.sessions.delete(s.id); emit(s.close, typed("exited", { code: 0 })); return; }
         out += "\r\n" + (res ? res + "\r\n" : "") + promptOf(s);
+      } else if (ch === "\t") {
+        // Tab como no bash: completa o nome do comando (um só candidato) e acrescenta o espaço. O app não vê isso.
+        const names = ["whoami", "hostname", "pwd", "ls", "uname", "date", "uptime", "echo"].filter((n) => s.line && !/\s/.test(s.line) && n.startsWith(s.line));
+        if (names.length === 1) { const rest = names[0].slice(s.line.length) + " "; s.line += rest; setTimeout(() => s.alive && emit(s.out, bytes(rest)), 80); } // o eco chega depois da tecla, como numa rede de verdade
       } else if (ch === "\x7f") {
         if (s.line.length) { s.line = s.line.slice(0, -1); out += "\b \b"; }
       } else if (ch >= " ") { s.line += ch; out += ch; }
@@ -589,7 +593,7 @@
       if (!Array.isArray(snippets) || snippets.some((s) => !String(s.name).trim() || !String(s.command).trim())) throw typed("message", { message: "snippet inválido" });
       disk.snippets = clone(snippets); save();
     },
-    get_settings: () => ({ confirm_close_session: true, theme: "dark", terminal_scheme: "auto", terminal_font_size: 13, terminal_mouse: "menu", command_assist: "saved", command_scope: "connection", command_up_list: false, command_sort: "recent", session_log: true, log_format: "text", log_dir: "", ...(clone(disk.settings) ?? {}) }),
+    get_settings: () => ({ confirm_close_session: true, theme: "dark", terminal_scheme: "auto", terminal_font_size: 13, terminal_mouse: "menu", command_assist: "saved", command_scope: "connection", command_sort: "recent", session_log: true, log_format: "text", log_dir: "", ...(clone(disk.settings) ?? {}) }),
     save_settings: ({ settings }) => { disk.settings = clone(settings); save(); },
     save_workspace: ({ layout }) => { disk.workspace = clone(layout); save(); },
     load_workspace: () => clone(disk.workspace) ?? null,
