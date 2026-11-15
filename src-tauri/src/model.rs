@@ -101,6 +101,51 @@ pub struct Inherit {
     pub host: bool,
 }
 
+/// Tipo de túnel: `Local` (-L: porta local → host:porta visto pelo servidor) ou `Dynamic` (-D: proxy SOCKS5 local).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ForwardKind {
+    Local,
+    Dynamic,
+}
+
+/// Túnel salvo na conexão: abre junto com a sessão e fecha com ela. Escuta só em 127.0.0.1.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Forward {
+    pub kind: ForwardKind,
+    /// Porta local onde o túnel escuta (127.0.0.1).
+    pub bind_port: u16,
+    /// Destino (só `Local`), como o servidor o enxerga.
+    #[serde(default)]
+    pub dest_host: String,
+    #[serde(default)]
+    pub dest_port: u16,
+}
+
+impl Forward {
+    /// Erro de configuração (texto para o usuário) ou `None` se o túnel é válido.
+    pub fn validate(&self) -> Option<String> {
+        if self.bind_port == 0 {
+            return Some("a porta local do túnel deve ser entre 1 e 65535".into());
+        }
+        if self.kind == ForwardKind::Local {
+            if self.dest_host.trim().is_empty() {
+                return Some(format!(
+                    "o túnel da porta {} precisa de um host de destino",
+                    self.bind_port
+                ));
+            }
+            if self.dest_port == 0 {
+                return Some(format!(
+                    "o túnel da porta {} precisa de uma porta de destino",
+                    self.bind_port
+                ));
+            }
+        }
+        None
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Connection {
     pub id: String,
@@ -152,6 +197,9 @@ pub struct Connection {
     /// Script de inicialização: linhas digitadas na sessão sempre que o terminal inicia (inclusive ao reconectar).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub startup_script: Option<String>,
+    /// Túneis (port forwarding) desta conexão. Não são herdados nem importados.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub forwards: Vec<Forward>,
 }
 
 #[derive(Debug, Default, Serialize)]
@@ -228,5 +276,28 @@ mod color_tests {
         )
         .unwrap();
         assert_eq!(c.terminal_mouse.as_deref(), Some("putty"));
+    }
+}
+
+#[cfg(test)]
+mod forward_tests {
+    use super::*;
+
+    #[test]
+    fn forwards_are_optional_omitted_when_empty_and_roundtrip() {
+        let c: Connection = serde_json::from_str(
+            r#"{"id":"a","name":"a","host":"h","port":22,"user":"u","protocol":"ssh2"}"#,
+        )
+        .unwrap();
+        assert!(c.forwards.is_empty());
+        assert!(!serde_json::to_string(&c).unwrap().contains("forwards"));
+        let c: Connection = serde_json::from_str(
+            r#"{"id":"a","name":"a","host":"h","port":22,"user":"u","protocol":"ssh2","forwards":[{"kind":"local","bind_port":8080,"dest_host":"db","dest_port":5432},{"kind":"dynamic","bind_port":1080}]}"#,
+        )
+        .unwrap();
+        assert_eq!(c.forwards.len(), 2);
+        assert_eq!(c.forwards[1].kind, ForwardKind::Dynamic);
+        let again: Connection = serde_json::from_str(&serde_json::to_string(&c).unwrap()).unwrap();
+        assert_eq!(again, c);
     }
 }

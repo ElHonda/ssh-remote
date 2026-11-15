@@ -18,6 +18,7 @@ fn jump(auth: Auth, known: bool) -> Target {
         known_fingerprint: known.then(|| env("SSHR_JUMP_FP")),
         via: vec![],
         keepalive: Default::default(),
+        forwards: vec![],
     }
 }
 
@@ -30,6 +31,7 @@ fn target(auth: Auth, via: Vec<Target>) -> Target {
         known_fingerprint: Some(env("SSHR_TARGET_FP")),
         via,
         keepalive: Default::default(),
+        forwards: vec![],
     }
 }
 
@@ -56,6 +58,7 @@ async fn run_echo(t: Target, marker: &str) -> String {
         match o {
             Output::Data(d) => all.extend(d),
             Output::Closed(_) => break,
+            Output::Forwards(_) => {}
         }
     }
     String::from_utf8_lossy(&all).into_owned()

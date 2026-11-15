@@ -367,6 +367,7 @@ pub(crate) mod testkit {
             log_format: None,
             log_cleanup: false,
             startup_script: None,
+            forwards: vec![],
         }
     }
 

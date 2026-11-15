@@ -100,6 +100,7 @@ fn target(port: u16, fingerprint: String) -> Target {
         known_fingerprint: Some(fingerprint),
         via: vec![],
         keepalive: Keepalive::default(),
+        forwards: vec![],
     }
 }
 

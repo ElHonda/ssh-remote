@@ -35,6 +35,7 @@ fn target(host: &str, port: u16, fp: &str, via: Vec<Target>) -> Target {
         known_fingerprint: Some(fp.into()),
         via,
         keepalive: fast_keepalive(),
+        forwards: vec![],
     }
 }
 
@@ -70,6 +71,7 @@ async fn drain(rx: &mut UnboundedReceiver<Output>, limit: Duration) -> (Vec<u8>,
             match rx.recv().await {
                 Some(Output::Data(d)) => all.extend(d),
                 Some(Output::Closed(r)) => return r,
+                Some(Output::Forwards(_)) => {}
                 None => panic!("canal de saída fechou sem Closed"),
             }
         }

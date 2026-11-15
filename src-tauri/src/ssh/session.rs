@@ -36,6 +36,8 @@ pub struct Target {
     /// Saltos (jump hosts) em ordem, do primeiro ao último antes deste destino.
     pub via: Vec<Target>,
     pub keepalive: Keepalive,
+    /// Túneis a abrir junto com o shell (só do destino final; saltos não têm).
+    pub forwards: Vec<crate::model::Forward>,
 }
 
 #[derive(Debug, Clone)]
@@ -445,7 +447,7 @@ async fn authenticate_with_agent(
 /// Sessão ao destino. `_hops` mantém vivas as sessões dos saltos: descartá-las derrubaria o túnel.
 pub(crate) struct Connected {
     pub(crate) session: client::Handle<Client>,
-    _hops: Vec<client::Handle<Client>>,
+    pub(crate) _hops: Vec<client::Handle<Client>>,
 }
 
 /// Conecta e autentica em cada salto e, por fim, no destino (túnel direct-tcpip entre eles).
@@ -521,6 +523,8 @@ pub enum CloseReason {
 
 pub enum Output {
     Data(Vec<u8>),
+    /// Resultado de abrir os túneis (uma vez, logo após conectar).
+    Forwards(Vec<super::forward::ForwardStatus>),
     Closed(CloseReason),
 }
 
@@ -539,8 +543,17 @@ pub async fn open_shell(
         .map_err(other)?;
     channel.request_shell(true).await.map_err(other)?;
 
+    // Os saltos precisam viver tanto quanto a sessão: ficam na tarefa abaixo.
+    let Connected { session, _hops } = conn;
+    let session = Arc::new(session);
+    let (tunnels, status) = super::forward::start(session.clone(), &t.forwards).await;
+    if !status.is_empty() {
+        let _ = out.send(Output::Forwards(status));
+    }
     let (tx, mut rx) = mpsc::unbounded_channel::<Input>();
     tokio::spawn(async move {
+        let _tunnels = tunnels;
+        let _hops = _hops;
         let mut exit: Option<u32> = None;
         let lost = |exit: Option<u32>| match exit {
             Some(code) => CloseReason::Exited(code),
@@ -569,8 +582,7 @@ pub async fn open_shell(
                 },
             }
         };
-        let _ = conn
-            .session
+        let _ = session
             .disconnect(Disconnect::ByApplication, "", "en")
             .await;
         let _ = out.send(Output::Closed(reason));

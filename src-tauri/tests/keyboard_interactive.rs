@@ -130,6 +130,7 @@ fn target(
         known_fingerprint: Some(fingerprint),
         via: vec![],
         keepalive: Keepalive::default(),
+        forwards: vec![],
     }
 }
 
