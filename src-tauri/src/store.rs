@@ -132,6 +132,8 @@ pub struct Settings {
     /// Prévia: o ↑ abre a lista de comandos lembrados do assistente, com algo digitado ou na linha vazia
     /// (desligado = o ↑ sempre vai ao histórico do shell).
     pub command_up_list: bool,
+    /// Ordem das sugestões e do autocompletar (Ctrl+Espaço): "recent" (mais recentes) ou "frequent" (mais usados).
+    pub command_sort: String,
     /// Gravar cada sessão em um arquivo de log (padrão: ligado). Cada conexão pode escolher o contrário.
     pub session_log: bool,
     /// Formato do log: "text" (legível) ou "raw" (bruto, com os escapes do terminal).
@@ -154,6 +156,7 @@ impl Default for Settings {
             command_assist: "saved".into(),
             command_scope: "connection".into(),
             command_up_list: false,
+            command_sort: "recent".into(),
             session_log: true,
             log_format: "text".into(),
             log_dir: String::new(),
@@ -259,6 +262,19 @@ mod settings_tests {
         assert_eq!(
             parse_settings(br#"{"terminal_mouse":"putty"}"#).terminal_mouse,
             "putty"
+        );
+    }
+
+    #[test]
+    fn command_sort_defaults_to_recent_and_accepts_frequent() {
+        assert_eq!(Settings::default().command_sort, "recent");
+        assert_eq!(
+            parse_settings(br#"{"theme":"light"}"#).command_sort,
+            "recent"
+        );
+        assert_eq!(
+            parse_settings(br#"{"command_sort":"frequent"}"#).command_sort,
+            "frequent"
         );
     }
 
