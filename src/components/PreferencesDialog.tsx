@@ -191,10 +191,6 @@ export function PreferencesDialog({ vault, onForgetVault, onClearHistory, onMana
                     <option value="frequent">Mais usados primeiro</option>
                   </select>
                 </label>
-                <label className="check">
-                  <input type="checkbox" checked={settings.command_up_list} onChange={(e) => update({ command_up_list: e.target.checked })} />
-                  <span>Prévia: <b>↑</b> abre a lista de comandos lembrados <small className="hint">(com algo digitado ou na linha vazia; desligado, o ↑ vai ao histórico do servidor)</small></span>
-                </label>
               </>
             )}
             {/* Gerenciar e apagar valem mesmo com o assistente desligado: o que já foi lembrado continua no disco. */}
@@ -206,7 +202,7 @@ export function PreferencesDialog({ vault, onForgetVault, onClearHistory, onMana
               </span>
             </div>
             <p className="hint">
-              Sugere comandos que <b>você já digitou</b> (texto cinza depois do cursor; <b>→</b> completa; <b>Ctrl+Espaço</b> abre o <b>autocompletar</b>, com os comandos de todas as conexões; <b>↑</b> (opção de prévia) escolhe entre os que começam igual).
+              Sugere comandos que <b>você já digitou</b> (texto cinza depois do cursor; <b>→</b> completa; <b>Ctrl+Espaço</b> abre o <b>autocompletar</b>, com os comandos de todas as conexões). As setas <b>↑ ↓</b> continuam sendo do terminal (o histórico do próprio shell).
               Tudo fica <b>neste computador</b> e o aplicativo <b>nunca escreve nada no servidor</b> além do que você digitaria. Senhas e comandos com
               segredos não são lembrados.
             </p>

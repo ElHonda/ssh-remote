@@ -129,9 +129,6 @@ pub struct Settings {
     pub command_assist: String,
     /// De onde vêm as sugestões: "connection" (o histórico da própria conexão) ou "global".
     pub command_scope: String,
-    /// Prévia: o ↑ abre a lista de comandos lembrados do assistente, com algo digitado ou na linha vazia
-    /// (desligado = o ↑ sempre vai ao histórico do shell).
-    pub command_up_list: bool,
     /// Ordem das sugestões e do autocompletar (Ctrl+Espaço): "recent" (mais recentes) ou "frequent" (mais usados).
     pub command_sort: String,
     /// Gravar cada sessão em um arquivo de log (padrão: ligado). Cada conexão pode escolher o contrário.
@@ -155,7 +152,6 @@ impl Default for Settings {
             terminal_mouse: "menu".into(),
             command_assist: "saved".into(),
             command_scope: "connection".into(),
-            command_up_list: false,
             command_sort: "recent".into(),
             session_log: true,
             log_format: "text".into(),
@@ -302,8 +298,11 @@ mod settings_tests {
         );
         let old = parse_settings(br#"{"theme":"light"}"#);
         assert_eq!(old.command_assist, "saved");
-        assert!(!old.command_up_list, "a prévia começa desligada");
-        assert!(parse_settings(br#"{"command_up_list":true}"#).command_up_list);
+        // arquivos antigos podem ter o campo extinto da prévia do ↑: é ignorado sem erro
+        assert_eq!(
+            parse_settings(br#"{"command_up_list":true,"command_sort":"frequent"}"#).command_sort,
+            "frequent"
+        );
         let off = parse_settings(br#"{"command_assist":"off","command_scope":"global"}"#);
         assert_eq!(
             (off.command_assist.as_str(), off.command_scope.as_str()),

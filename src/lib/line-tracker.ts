@@ -18,6 +18,37 @@ export class LineTracker {
   dirty = false;
   /** O que tirou a linha do controle do app (para explicar ao usuário); vazio se nada. */
   lostBy = "";
+  /**
+   * O texto veio da **tela** (o app releu a linha depois de setas, Tab ou apagar tudo). Serve para sugerir,
+   * mas a linha não é gravada no histórico: ela pode ter mudado entre a leitura e o Enter.
+   */
+  synced = false;
+  /** Um Esc sozinho acabou de chegar: no readline, a próxima tecla logo depois vira Alt+tecla. */
+  private escAt: number | null = null;
+
+  /** A linha acabou de começar: nada foi digitado nem se perdeu o controle. */
+  get fresh(): boolean {
+    return this.text === "" && !this.dirty && this.lostBy === "" && this.trusted && !this.synced;
+  }
+
+  /**
+   * O app releu a linha na tela e ela é só o prompt + `text` (cursor no fim): volta a acompanhá-la. Vale só
+   * para sugerir (`synced`): essa linha não é gravada no histórico.
+   */
+  resync(text: string): void {
+    if (this.secret || this.foreign) return;
+    this.text = text;
+    this.trusted = true;
+    this.lostBy = "";
+    this.synced = true;
+    this.dirty = true;
+  }
+
+  /** A linha que vinha da releitura da tela deixou de poder ser lida: volta a ficar sem acompanhamento. */
+  unsync(by: string): void {
+    this.synced = false;
+    this.markLost(by);
+  }
 
   /** O que vale para gravar e sugerir agora. */
   get active(): boolean {
@@ -36,6 +67,8 @@ export class LineTracker {
 
   reset(): void {
     this.dirty = false;
+    this.synced = false;
+    this.escAt = null;
     this.lostBy = "";
     this.text = "";
     this.trusted = true;
@@ -52,16 +85,24 @@ export class LineTracker {
    * Processa um pedaço de entrada. Devolve as linhas **completadas** por Enter que podem ser
    * gravadas (confiáveis, sem segredo, não vazias e sem espaço no início, como o HISTCONTROL=ignorespace).
    */
-  feed(data: string): string[] {
+  feed(data: string, now: number = Date.now()): string[] {
     const committed: string[] = [];
     const commit = () => {
-      if (this.active && this.text.trim() !== "" && !this.text.startsWith(" ")) committed.push(this.text);
+      if (this.active && !this.synced && this.text.trim() !== "" && !this.text.startsWith(" ")) committed.push(this.text);
       this.reset();
     };
     let inPaste = false;
     for (let i = 0; i < data.length; i++) {
       const ch = data[i];
       const code = ch.charCodeAt(0);
+
+      // Um Esc sozinho (sem nada depois no mesmo pedaço) não muda a linha. Mas, no readline, uma tecla
+      // imprimível logo depois dele vira Alt+tecla (ex.: Esc, b = voltar uma palavra): aí a linha se perde.
+      if (this.escAt !== null && ch !== "\x1b") {
+        const recent = now - this.escAt < ESC_WINDOW_MS;
+        this.escAt = null;
+        if (recent && code >= 0x20 && code !== 0x7f && !inPaste) this.markLost(`Esc + ${ch}`);
+      }
 
       if (ch === "\x1b") {
         // Sequências de escape: a colagem entre colchetes é entendida; o resto (setas, Home, Del, Alt+tecla…)
@@ -87,6 +128,7 @@ export class LineTracker {
         i = j;
         if (seq === "\x1b[I" || seq === "\x1b[O") continue; // foco da janela: não é teclado
         if (isTerminalReply(seq)) continue; // resposta automática do terminal, não é tecla
+        if (seq === "\x1b") { this.escAt = now; continue; } // Esc sozinho: não mexe na linha
         this.markLost(describeKey(seq));
         continue;
       }
@@ -122,6 +164,9 @@ export class LineTracker {
     return committed;
   }
 }
+
+/** Janela em que uma tecla depois de um Esc sozinho conta como Alt+tecla (o `keyseq-timeout` do readline é 500 ms). */
+const ESC_WINDOW_MS = 500;
 
 /** Respostas que o xterm envia sozinho (DA, DSR, posição do cursor, modo DEC…): nunca são teclas. */
 export function isTerminalReply(seq: string): boolean {

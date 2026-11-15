@@ -172,8 +172,6 @@ export interface Settings {
   command_assist: CommandAssistMode;
   /** De onde vêm as sugestões: a própria conexão ou o histórico global. */
   command_scope: CommandScope;
-  /** Prévia: o ↑ abre a lista de comandos lembrados (digitado ou linha vazia); desligado, vai ao shell. */
-  command_up_list: boolean;
   /** Ordem das sugestões e do autocompletar (Ctrl+Espaço): mais recentes ou mais usados. */
   command_sort: CommandSort;
   /** Gravar cada sessão em um arquivo de log (padrão: ligado). */
