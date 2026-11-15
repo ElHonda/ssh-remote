@@ -102,6 +102,7 @@ fn build_one(
             .cloned(),
         via: vec![],
         keepalive: Keepalive::default(),
+        forwards: vec![],
     })
 }
 
@@ -116,6 +117,7 @@ pub fn build_target(
     let (dest, _) = find_with_path(roots, conn_id).ok_or(TargetError::NotFound)?;
     let dest_eff = effective(roots, conn_id).ok_or(TargetError::NotFound)?;
     let mut target = build_one(dest, &dest_eff, vault, known_hosts, passphrase)?;
+    target.forwards = dest.forwards.clone();
 
     // Do destino para trás; no fim a lista é invertida para a ordem de conexão.
     let mut chain: Vec<Target> = Vec::new();

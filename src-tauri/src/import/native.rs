@@ -219,6 +219,7 @@ mod tests {
             log_format: Some("raw".into()),
             log_cleanup: true,
             startup_script: None,
+            forwards: vec![],
         })
     }
 

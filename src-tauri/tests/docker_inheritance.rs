@@ -70,6 +70,7 @@ fn wrong_conn(id: &str, host: &str, port: u16) -> Connection {
         log_format: None,
         log_cleanup: false,
         startup_script: None,
+        forwards: vec![],
     }
 }
 
@@ -226,6 +227,7 @@ async fn jump_host_inherited_from_the_folder_reaches_the_internal_target() {
             match o {
                 Output::Data(d) => all.extend(d),
                 Output::Closed(_) => break,
+                Output::Forwards(_) => {}
             }
         }
     })

@@ -7,6 +7,7 @@ use crate::model::{ImportReport, Node};
 use crate::resolve::{self, Effective, FolderView};
 use crate::session_log::{self, LogFormat, LogSpec, SessionLog};
 use crate::sessions::{Prompts, Sessions};
+use crate::ssh::forward::ForwardStatus;
 use crate::ssh::session::{self, CloseReason, Input, Output, Prompter, SshError, Target};
 use crate::ssh::sftp::{Entry, Sftp};
 use crate::target::{build_target, TargetError};
@@ -622,6 +623,7 @@ pub async fn session_open(
     on_output: Channel<InvokeResponseBody>,
     on_close: Channel<CloseInfo>,
     on_prompt: Channel<PromptEvent>,
+    on_forward: Channel<Vec<ForwardStatus>>,
 ) -> Result<Option<String>, CmdError> {
     let target =
         target_for(&state, &id, passphrase)?.with_prompter(make_prompter(&state, on_prompt));
@@ -639,6 +641,9 @@ pub async fn session_open(
                         l.write(&d);
                     }
                     let _ = on_output.send(InvokeResponseBody::Raw(d));
+                }
+                Output::Forwards(f) => {
+                    let _ = on_forward.send(f);
                 }
                 Output::Closed(r) => {
                     if let Some(l) = &log {

@@ -34,6 +34,7 @@ fn with_auth(fp: Option<String>, auth: Auth) -> Target {
         known_fingerprint: fp,
         via: vec![],
         keepalive: Default::default(),
+        forwards: vec![],
     }
 }
 
@@ -73,6 +74,7 @@ async fn interactive_shell_roundtrip() {
         match o {
             Output::Data(d) => all.extend(d),
             Output::Closed(_) => break,
+            Output::Forwards(_) => {}
         }
     }
     assert!(String::from_utf8_lossy(&all).contains("ola-42"));
@@ -137,6 +139,7 @@ async fn jump_host_chain_verifies_each_hop() {
         match o {
             Output::Data(d) => all.extend(d),
             Output::Closed(_) => break,
+            Output::Forwards(_) => {}
         }
     }
     assert!(String::from_utf8_lossy(&all).contains("salto-42"));
@@ -438,4 +441,108 @@ async fn copies_folders_between_local_and_two_remote_sessions() {
     let _ = std::fs::remove_dir_all(&tmp);
     a.close().await;
     b.close().await;
+}
+
+fn free_port() -> u16 {
+    std::net::TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port()
+}
+
+/// Túneis -L e -D contra o sshd local: o destino é um servidor de eco também local.
+#[tokio::test]
+#[ignore]
+async fn local_and_dynamic_forwards_carry_traffic_and_close_with_the_session() {
+    use ssh_remote_lib::model::{Forward, ForwardKind};
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::net::{TcpListener, TcpStream};
+
+    let echo = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let echo_port = echo.local_addr().unwrap().port();
+    tokio::spawn(async move {
+        loop {
+            let (mut s, _) = echo.accept().await.unwrap();
+            tokio::spawn(async move {
+                let mut buf = [0u8; 256];
+                while let Ok(n) = s.read(&mut buf).await {
+                    if n == 0 || s.write_all(&buf[..n]).await.is_err() {
+                        break;
+                    }
+                }
+            });
+        }
+    });
+
+    let (lport, dport) = (free_port(), free_port());
+    let busy = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let busy_port = busy.local_addr().unwrap().port();
+    let mut t = target(Some(fp()));
+    t.forwards = vec![
+        Forward {
+            kind: ForwardKind::Local,
+            bind_port: lport,
+            dest_host: "127.0.0.1".into(),
+            dest_port: echo_port,
+        },
+        Forward {
+            kind: ForwardKind::Dynamic,
+            bind_port: dport,
+            dest_host: String::new(),
+            dest_port: 0,
+        },
+        Forward {
+            kind: ForwardKind::Dynamic,
+            bind_port: busy_port,
+            dest_host: String::new(),
+            dest_port: 0,
+        },
+    ];
+    let (otx, mut orx) = mpsc::unbounded_channel();
+    let tx = open_shell(t, 80, 24, otx).await.unwrap();
+
+    let status = loop {
+        match orx.recv().await.unwrap() {
+            Output::Forwards(s) => break s,
+            _ => continue,
+        }
+    };
+    assert_eq!(status.len(), 3);
+    assert!(status[0].error.is_none() && status[1].error.is_none());
+    assert!(status[2].error.as_deref().unwrap().contains("escutar"));
+
+    // -L
+    let mut c = TcpStream::connect(("127.0.0.1", lport)).await.unwrap();
+    c.write_all(b"ola-L").await.unwrap();
+    let mut buf = [0u8; 5];
+    c.read_exact(&mut buf).await.unwrap();
+    assert_eq!(&buf, b"ola-L");
+
+    // -D (SOCKS5 CONNECT para o eco)
+    let mut c = TcpStream::connect(("127.0.0.1", dport)).await.unwrap();
+    c.write_all(&[5, 1, 0]).await.unwrap();
+    let mut r = [0u8; 2];
+    c.read_exact(&mut r).await.unwrap();
+    assert_eq!(r, [5, 0]);
+    let mut req = vec![5, 1, 0, 1, 127, 0, 0, 1];
+    req.extend_from_slice(&echo_port.to_be_bytes());
+    c.write_all(&req).await.unwrap();
+    let mut rep = [0u8; 10];
+    c.read_exact(&mut rep).await.unwrap();
+    assert_eq!(rep[1], 0, "SOCKS deveria aceitar");
+    c.write_all(b"ola-D").await.unwrap();
+    let mut buf = [0u8; 5];
+    c.read_exact(&mut buf).await.unwrap();
+    assert_eq!(&buf, b"ola-D");
+
+    // Fechar a sessão fecha os túneis.
+    tx.send(Input::Close).unwrap();
+    loop {
+        if let Output::Closed(_) = orx.recv().await.unwrap() {
+            break;
+        }
+    }
+    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+    assert!(TcpStream::connect(("127.0.0.1", lport)).await.is_err());
 }
