@@ -587,3 +587,9 @@ button.primary.warn-solid { background: var(--warn); color: var(--on-warn); }
 .cmds-row .pin:hover, .cmds-row .pin.on { opacity: 1; color: var(--accent); }
 .cmds-empty { padding: 16px 12px; }
 .modal.commands .actions { justify-content: space-between; align-items: center; }
+.assist-list.complete { min-width: min(480px, calc(100% - 24px)); }
+.assist-list.complete [role="option"] { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+.assist-list.complete [role="option"] small { color: var(--muted); font-size: 11px; flex: none; }
+.assist-list.complete [role="option"].sel small { color: inherit; opacity: .8; }
+.assist-sort { display: flex; justify-content: space-between; gap: 16px; padding: 2px 8px 5px; font-size: 11.5px; color: var(--muted); border-bottom: 1px solid var(--line); margin-bottom: 3px; }
+.assist-sort b { color: var(--fg); }

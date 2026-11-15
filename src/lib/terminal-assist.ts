@@ -1,7 +1,7 @@
 import type { IDecoration, IDisposable, IMarker, Terminal } from "@xterm/xterm";
 import type { CommandAssistMode } from "../types";
-import { CommandHistory } from "./command-history";
-import { decideKey, ghostSuffix } from "./assist";
+import { CommandHistory, type CommandSort, type GroupedCommand } from "./command-history";
+import { decideComplete, decideKey, ghostSuffix, isCtrlSpace } from "./assist";
 import { LineTracker } from "./line-tracker";
 import { endsWithSecretPrompt, looksLikeShellPrompt } from "./secrets";
 
@@ -13,6 +13,12 @@ export interface AssistView {
   index: number;
   /** Onde pôr a lista: junto à linha do cursor (px a partir do topo do terminal), abaixo ou acima dela. */
   anchor?: { y: number; above: boolean };
+  /** "up" = escolha com ↑ (Enter executa); "complete" = autocompletar com Ctrl+Espaço (Enter só completa). */
+  kind?: "up" | "complete";
+  /** Autocompletar: de onde vem cada item (conexões e total de usos), na mesma ordem de `matches`. */
+  details?: readonly string[];
+  /** Autocompletar: como a lista está ordenada. */
+  sort?: CommandSort;
 }
 
 export interface AssistOptions {
@@ -23,6 +29,12 @@ export interface AssistOptions {
   global: () => boolean;
   /** Prévia: ↑ abre a lista de comandos lembrados (digitado ou linha vazia); desligado, o ↑ vai ao shell. */
   upList: () => boolean;
+  /** Ordem das sugestões: mais recentes ou mais usados. */
+  sort: () => CommandSort;
+  /** O usuário alternou a ordem na lista (Ctrl+Espaço de novo): guardar a escolha. */
+  onSortChange: (sort: CommandSort) => void;
+  /** Nome da conexão de um escopo do histórico (para mostrar de onde vem cada comando). */
+  scopeLabel: (scope: string) => string;
   /** Envia teclas à sessão (e à transmissão): o mesmo caminho da digitação. */
   send: (data: string) => void;
   history: CommandHistory;
@@ -44,6 +56,10 @@ const TAIL_CHARS = 240;
 export class TerminalAssist implements IDisposable {
   readonly tracker = new LineTracker();
   private cycling = false;
+  /** Autocompletar (Ctrl+Espaço) aberto: candidatos agrupados por comando, de todas as conexões. */
+  private complete: { items: GroupedCommand[]; index: number } | null = null;
+  /** Ordem escolhida na própria lista, valendo até a preferência salva alcançar. */
+  private sortLocal: CommandSort | null = null;
   private index = 0;
   private matches: string[] = [];
   private tail = "";
@@ -94,6 +110,11 @@ export class TerminalAssist implements IDisposable {
       this.tracker.markForeign(!looksLikeShellPrompt(this.promptSeen));
     }
     for (const cmd of this.tracker.feed(data)) this.opts.history.add(this.opts.scope(), cmd);
+    if (this.complete && !fromAssist) {
+      // Digitar (ou Backspace) refina a lista; Enter, setas e outras sequências de controle a fecham.
+      // eslint-disable-next-line no-control-regex
+      if (/[\x00-\x1f]/.test(data)) this.closeComplete(); else this.refreshComplete();
+    }
     this.recompute();
     this.schedule();
   }
@@ -109,6 +130,17 @@ export class TerminalAssist implements IDisposable {
   /** Para `attachCustomKeyEventHandler`: devolve false quando o assistente tratou a tecla. */
   onKey(e: KeyboardEvent): boolean {
     if (e.type !== "keydown" || !this.enabled || this.alternate) return true;
+    if (isCtrlSpace(e)) { e.preventDefault(); this.onCtrlSpace(); this.schedule(); return false; }
+    if (this.complete) {
+      const c = decideComplete(e, { items: this.complete.items.map((i) => i.c), index: this.complete.index, text: this.tracker.text });
+      if (c.close) this.closeComplete(); else this.complete.index = c.index;
+      this.emitView();
+      this.schedule();
+      if (!c.consume) return true;
+      e.preventDefault();
+      if (c.send) this.opts.send(c.send);
+      return false;
+    }
     const d = decideKey(e, {
       enabled: true, active: this.tracker.active, text: this.tracker.text,
       matches: this.matches, cycling: this.cycling, index: this.index, upList: this.opts.upList(),
@@ -138,18 +170,95 @@ export class TerminalAssist implements IDisposable {
   }
 
   private view(): AssistView | null {
-    return this.cycling ? { matches: this.matches, index: this.index, anchor: this.anchor() } : null;
+    if (this.complete) {
+      const sort = this.sort();
+      return {
+        kind: "complete", matches: this.complete.items.map((i) => i.c), index: this.complete.index, anchor: this.anchor(), sort,
+        details: this.complete.items.map((i) => this.detail(i)),
+      };
+    }
+    return this.cycling ? { kind: "up", matches: this.matches, index: this.index, anchor: this.anchor() } : null;
+  }
+
+  private emitView() {
+    this.opts.onView(this.view());
+  }
+
+  private sort(): CommandSort {
+    if (this.sortLocal !== null && this.sortLocal === this.opts.sort()) this.sortLocal = null; // a preferência salva alcançou
+    return this.sortLocal ?? this.opts.sort();
+  }
+
+  /** «web-01, web-02 · 4×»: de onde vem o comando (as duas primeiras conexões) e quantas vezes foi usado. */
+  private detail(g: GroupedCommand): string {
+    const names = [...new Set(g.scopes.map((s) => this.opts.scopeLabel(s)))];
+    const shown = names.slice(0, 2).join(", ") + (names.length > 2 ? ` +${names.length - 2}` : "");
+    return `${shown} · ${g.n}×`;
+  }
+
+  /** Candidatos do autocompletar para o texto atual: de todas as conexões, agrupados por comando. */
+  private completions(): GroupedCommand[] {
+    const text = this.tracker.text;
+    return this.opts.history.grouped(text, 30, text === "", this.sort());
+  }
+
+  private closeComplete() {
+    this.complete = null;
+  }
+
+  private refreshComplete() {
+    if (!this.complete) return;
+    const items = this.tracker.active ? this.completions() : [];
+    if (items.length === 0) this.complete = null;
+    else this.complete = { items, index: 0 };
+    this.emitView();
+  }
+
+  /** Ctrl+Espaço: abre o autocompletar; com ele aberto, alterna entre «mais recentes» e «mais usados». */
+  private onCtrlSpace() {
+    if (this.complete) {
+      const next: CommandSort = this.sort() === "recent" ? "frequent" : "recent";
+      this.sortLocal = next;
+      this.opts.onSortChange(next);
+      this.refreshComplete();
+      return;
+    }
+    const why = this.inactiveReason();
+    if (why) return this.note(why);
+    const text = this.tracker.text;
+    if (text === "" && !looksLikeShellPrompt(this.promptText())) {
+      return this.note(`Autocompletar pausado: o prompt «${this.clip(this.promptText().trim())}» não parece o de um shell.`);
+    }
+    const items = this.completions();
+    if (items.length === 0) {
+      return this.note(text === ""
+        ? "Ainda não há comandos lembrados. Eles aparecem aqui conforme você os digita nas sessões."
+        : `Nenhum comando lembrado começa com «${this.clip(text)}». O assistente só conhece o que você digitou neste aplicativo; o histórico do servidor não é lido.`);
+    }
+    this.note(null);
+    this.setCycling(false, 0); // a lista do ↑ fecha
+    this.complete = { items, index: 0 };
+    this.emitView();
+  }
+
+  private clip(s: string, n = 40): string {
+    return s.length > n ? `…${s.slice(-n)}` : s;
+  }
+
+  /** Por que o assistente não está agindo nesta linha (null = está agindo). */
+  private inactiveReason(): string | null {
+    const t = this.tracker;
+    if (t.secret) return "Assistente pausado: esta linha é a resposta a um pedido de senha.";
+    if (t.foreign) return `Assistente pausado nesta linha: o prompt «${this.clip(this.promptSeen.trim())}» não parece o de um shell.`;
+    if (!t.trusted) return `Assistente pausado nesta linha: o app perdeu o controle da linha${t.lostBy ? ` por «${t.lostBy}»` : ""} (setas, Tab e atalhos de edição mudam a linha no servidor sem o app ver). Apague a linha (Ctrl+C) para voltar.`;
+    return null;
   }
 
   /** Mostra por que o ↑ foi para o shell, com o que o app enxergou. */
   private explainPassThrough() {
     const t = this.tracker;
-    const clip = (s: string, n = 40) => (s.length > n ? `…${s.slice(-n)}` : s);
-    let why: string | null = null;
-    if (t.secret) why = "Assistente pausado: esta linha é a resposta a um pedido de senha.";
-    else if (t.foreign) why = `Assistente pausado nesta linha: o prompt «${clip(this.promptSeen.trim())}» não parece o de um shell.`;
-    else if (!t.trusted) why = `Assistente pausado nesta linha: o app perdeu o controle da linha${t.lostBy ? ` por «${t.lostBy}»` : ""} (setas, Tab e atalhos de edição mudam a linha no servidor sem o app ver). Apague a linha (Ctrl+C) para voltar.`;
-    else if (this.matches.length === 0) why = `Nenhum comando lembrado começa com «${clip(t.text)}». O assistente só conhece o que você digitou neste aplicativo; o histórico do servidor não é lido.`;
+    let why = this.inactiveReason();
+    if (!why && this.matches.length === 0) why = `Nenhum comando lembrado começa com «${this.clip(t.text)}». O assistente só conhece o que você digitou neste aplicativo; o histórico do servidor não é lido.`;
     this.note(why);
   }
 
@@ -174,8 +283,8 @@ export class TerminalAssist implements IDisposable {
     const empty = this.tracker.text === "";
     const allow = empty && this.emptyLineOk();
     this.matches = !this.tracker.active || (empty && !allow) ? []
-      : this.opts.global() ? this.opts.history.matchesAll(this.tracker.text, 20, allow)
-      : this.opts.history.matches(this.opts.scope(), this.tracker.text, 20, allow);
+      : this.opts.global() ? this.opts.history.matchesAll(this.tracker.text, 20, allow, this.sort())
+      : this.opts.history.matches(this.opts.scope(), this.tracker.text, 20, allow, this.sort());
     if (this.matches.length === 0 && this.cycling) this.setCycling(false, 0);
     else if (this.cycling) this.index = Math.min(this.index, this.matches.length - 1);
   }
@@ -199,6 +308,11 @@ export class TerminalAssist implements IDisposable {
     this.recompute();
     if (this.cycling) this.opts.onView(this.view());
     let suffix = ghostSuffix({ enabled: true, active: this.tracker.active, text: this.tracker.text, matches: this.matches, cycling: this.cycling, index: this.index });
+    if (this.complete) {
+      // Com o autocompletar aberto, o texto cinza mostra o que falta para o item escolhido.
+      const pick = this.complete.items[this.complete.index]?.c ?? "";
+      suffix = this.tracker.active && pick.startsWith(this.tracker.text) ? pick.slice(this.tracker.text.length) : "";
+    }
     if (suffix === "") return;
     const b = this.term.buffer.active;
     const room = this.term.cols - b.cursorX;
@@ -221,6 +335,7 @@ export class TerminalAssist implements IDisposable {
   }
 
   dispose(): void {
+    this.complete = null;
     clearTimeout(this.noteTimer);
     if (this.raf) cancelAnimationFrame(this.raf);
     this.clear();

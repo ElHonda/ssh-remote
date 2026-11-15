@@ -373,3 +373,46 @@ describe("gestão dos comandos lembrados", () => {
     expect(h.scopes()).toContain("nova-conexao");
   });
 });
+
+describe("agrupar por comando e ordenar (mais recentes / mais usados)", () => {
+  const make = () => {
+    const h = new CommandHistory();
+    h.add("web-01", "git status", 1000); h.add("web-01", "git status", 1100); h.add("web-01", "git status", 1200); // 3 usos, antigo
+    h.add("web-02", "git status", 1300); // soma: 4 usos, último uso 1300
+    h.add("web-01", "git show", 5000); // 1 uso, recente
+    h.add("db", "git stash", 3000); h.add("db", "git stash", 3100); // 2 usos
+    return h;
+  };
+
+  it("junta o mesmo comando de conexões diferentes, somando usos e guardando de onde veio", () => {
+    const g = make().grouped("git s", 30, false, "recent");
+    const status = g.find((x) => x.c === "git status")!;
+    expect(status).toMatchObject({ n: 4, t: 1300 });
+    expect(status.scopes.sort()).toEqual(["web-01", "web-02"]);
+    expect(g.filter((x) => x.c === "git status")).toHaveLength(1);
+  });
+
+  it("modo «mais recentes»: pelo último uso", () => {
+    expect(make().grouped("git s", 30, false, "recent").map((x) => x.c)).toEqual(["git show", "git stash", "git status"]);
+  });
+
+  it("modo «mais usados»: pelo total de usos (desempate pelo mais recente)", () => {
+    expect(make().grouped("git s", 30, false, "frequent").map((x) => x.c)).toEqual(["git status", "git stash", "git show"]);
+  });
+
+  it("fixados vêm primeiro nos dois modos", () => {
+    const h = make();
+    h.setPinned("web-01", "git show", true);
+    expect(h.grouped("git s", 30, false, "frequent")[0].c).toBe("git show");
+    expect(h.grouped("git s", 30, false, "recent")[0]).toMatchObject({ c: "git show", p: true });
+  });
+
+  it("linha vazia só lista quando pedido; respeita o limite; matches/matchesAll aceitam o modo", () => {
+    const h = make();
+    expect(h.grouped("", 30)).toEqual([]);
+    expect(h.grouped("", 2, true)).toHaveLength(2);
+    expect(h.matches("web-01", "git s", 20, false, "frequent")[0]).toBe("git status");
+    expect(h.matchesAll("git s", 20, false, "frequent")[0]).toBe("git status");
+    expect(h.matchesAll("git s", 20, false, "recent")[0]).toBe("git show");
+  });
+});

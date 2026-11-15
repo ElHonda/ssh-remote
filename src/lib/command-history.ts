@@ -16,9 +16,20 @@ export interface HistoryRow extends HistoryEntry {
   scope: string;
 }
 
-/** Mais fixados primeiro; depois o mais recente, o mais usado e a ordem alfabética. */
-const byRelevance = (a: HistoryEntry, b: HistoryEntry) =>
-  Number(!!b.p) - Number(!!a.p) || b.t - a.t || b.n - a.n || a.c.localeCompare(b.c);
+/** Como ordenar as sugestões: o mais recente primeiro ou o mais usado primeiro (fixados vêm antes em ambos). */
+export type CommandSort = "recent" | "frequent";
+
+/** Mais fixados primeiro; depois pelo critério escolhido, o outro como desempate e a ordem alfabética. */
+export const byRelevance = (a: HistoryEntry, b: HistoryEntry, sort: CommandSort = "recent") =>
+  Number(!!b.p) - Number(!!a.p)
+  || (sort === "frequent" ? b.n - a.n || b.t - a.t : b.t - a.t || b.n - a.n)
+  || a.c.localeCompare(b.c);
+
+/** Um comando com o uso somado de todas as conexões onde ele foi lembrado. */
+export interface GroupedCommand extends HistoryEntry {
+  /** Conexões (escopos) onde ele existe. */
+  scopes: string[];
+}
 
 /** Explica em português por que um comando não pode ser guardado (a partir de `rejectReason`). */
 export function rejectMessage(reason: string): string {
@@ -98,13 +109,13 @@ export class CommandHistory {
   }
 
   /** Comandos que começam com `prefix` e são mais longos que ele, do mais recente ao mais antigo. */
-  matches(scope: string, prefix: string, limit = 20, allowEmpty = false): string[] {
+  matches(scope: string, prefix: string, limit = 20, allowEmpty = false, sort: CommandSort = "recent"): string[] {
     if (prefix === "" && !allowEmpty) return [];
     const bucket = this.data.get(scope);
     if (!bucket) return [];
     return [...bucket.values()]
       .filter((e) => e.c.startsWith(prefix) && e.c.length > prefix.length)
-      .sort(byRelevance)
+      .sort((a, b) => byRelevance(a, b, sort))
       .slice(0, limit)
       .map((e) => e.c);
   }
@@ -114,20 +125,31 @@ export class CommandHistory {
    * conexões conta uma vez, com o uso mais recente. Gravar continua sendo por conexão: trocar o
    * modo nunca perde nada.
    */
-  matchesAll(prefix: string, limit = 20, allowEmpty = false): string[] {
+  matchesAll(prefix: string, limit = 20, allowEmpty = false, sort: CommandSort = "recent"): string[] {
+    return this.grouped(prefix, limit, allowEmpty, sort).map((g) => g.c);
+  }
+
+  /**
+   * Comandos que continuam `prefix`, **agrupados pelo texto** e somando o uso de todas as conexões (o mesmo
+   * comando em várias conexões aparece uma vez, com o uso mais recente e o total de usos).
+   */
+  grouped(prefix: string, limit = 30, allowEmpty = false, sort: CommandSort = "recent"): GroupedCommand[] {
     if (prefix === "" && !allowEmpty) return [];
-    const best = new Map<string, HistoryEntry>();
-    for (const bucket of this.data.values()) {
+    const best = new Map<string, GroupedCommand>();
+    for (const [scope, bucket] of this.data) {
       for (const e of bucket.values()) {
         if (!e.c.startsWith(prefix) || e.c.length <= prefix.length) continue;
         const cur = best.get(e.c);
-        best.set(e.c, cur ? { c: e.c, n: cur.n + e.n, t: Math.max(cur.t, e.t), p: cur.p || e.p } : e);
+        if (!cur) best.set(e.c, { c: e.c, n: e.n, t: e.t, ...(e.p ? { p: true } : {}), scopes: [scope] });
+        else {
+          cur.n += e.n;
+          cur.t = Math.max(cur.t, e.t);
+          if (e.p) cur.p = true;
+          cur.scopes.push(scope);
+        }
       }
     }
-    return [...best.values()]
-      .sort(byRelevance)
-      .slice(0, limit)
-      .map((e) => e.c);
+    return [...best.values()].sort((a, b) => byRelevance(a, b, sort)).slice(0, limit);
   }
 
   size(scope?: string): number {

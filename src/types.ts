@@ -154,6 +154,7 @@ export type LogFormat = "text" | "raw";
 export type ThemePref = "dark" | "light" | "system";
 export type CommandAssistMode = "off" | "session" | "saved";
 export type CommandScope = "connection" | "global";
+export type CommandSort = "recent" | "frequent";
 
 /** Preferências do usuário (espelha `store::Settings` no backend). */
 export interface Settings {
@@ -173,6 +174,8 @@ export interface Settings {
   command_scope: CommandScope;
   /** Prévia: o ↑ abre a lista de comandos lembrados (digitado ou linha vazia); desligado, vai ao shell. */
   command_up_list: boolean;
+  /** Ordem das sugestões e do autocompletar (Ctrl+Espaço): mais recentes ou mais usados. */
+  command_sort: CommandSort;
   /** Gravar cada sessão em um arquivo de log (padrão: ligado). */
   session_log: boolean;
   /** Formato dos logs. */
