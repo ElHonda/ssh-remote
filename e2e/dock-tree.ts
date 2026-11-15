@@ -19,7 +19,7 @@ type N = { id: string; name: string; kind: string; children?: N[]; secret_ref?: 
 const disk = (page: Page) =>
   page.evaluate(() => JSON.parse(sessionStorage.getItem("__mock_state__") ?? "{}") as {
     roots: N[]; secrets: Record<string, string>;
-    settings?: { confirm_close_session: boolean; theme?: string; terminal_scheme?: string; terminal_font_size?: number; terminal_mouse?: string; command_up_list?: boolean; session_log?: boolean; log_format?: string; log_dir?: string };
+    settings?: { confirm_close_session: boolean; theme?: string; terminal_scheme?: string; terminal_font_size?: number; terminal_mouse?: string; session_log?: boolean; log_format?: string; log_dir?: string };
   });
 const find = (ns: N[], f: (n: N) => boolean): N | undefined => {
   for (const n of ns) { if (f(n)) return n; const r = n.children && find(n.children, f); if (r) return r; }
@@ -2503,18 +2503,10 @@ try {
     await popup.close({ runBeforeUnload: true });
   });
 
-  // ---- assistente de comandos (histórico, sugestão e escolha com ↑), tudo no cliente ----
+  // ---- assistente de comandos (histórico, texto cinza e autocompletar), tudo no cliente ----
   const ghost = (page: Page) => page.locator(".cmd-ghost");
   const choices = (page: Page) => page.locator(".assist-list");
   const note = (page: Page) => page.locator(".assist-note");
-  const upListPref = async (page: Page) => {
-    await page.getByRole("button", { name: "Preferências" }).click();
-    await page.getByRole("tab", { name: "Assistente de comandos" }).click();
-    const prefs = page.getByRole("dialog", { name: "Preferências" });
-    await prefs.getByLabel(/Prévia/).check();
-    await page.keyboard.press("Escape");
-    await expect(prefs).toHaveCount(0);
-  };
 
   const termText = (page: Page) => page.locator(".xterm-rows").last();
   const setAssist = async (page: Page, label: RegExp) => {
@@ -2562,28 +2554,18 @@ try {
     expect((await termLines(page)).filter((l) => l.includes("load average")).length).toBe(1);
   });
 
-  await scenario("assistente: ↑ escolhe entre os comandos com o mesmo começo; Enter executa o escolhido; Esc cancela", async (page) => {
-    await upListPref(page);
+  await scenario("assistente: ↑ e ↓ são do terminal: nunca abrem lista, nunca são interceptados e não geram aviso", async (page) => {
     await openSession(page, "web-01");
-    for (const c of ["echo um", "echo dois", "echo tres", "ls"]) await run(page, c);
+    for (const c of ["echo um", "echo dois"]) await run(page, c);
     await typeOnly(page, "echo");
+    await expect(ghost(page)).toHaveCount(1);
     await page.keyboard.press("ArrowUp");
-    await expect(choices(page)).toBeVisible();
-    await expect(choices(page).getByRole("option")).toHaveText(["echo tres", "echo dois", "echo um"]); // do mais recente ao mais antigo
-    await expect(choices(page).getByRole("option", { selected: true })).toHaveText("echo tres");
-    await page.keyboard.press("ArrowUp");
-    await expect(choices(page).getByRole("option", { selected: true })).toHaveText("echo dois");
-    await page.keyboard.press("ArrowDown");
-    await expect(choices(page).getByRole("option", { selected: true })).toHaveText("echo tres");
-    await page.keyboard.press("Escape");
-    await expect(choices(page)).toHaveCount(0); // cancelou, a linha continua só "echo"
-    expect(await promptLine(page)).toMatch(/web-01:~\$ echo$/);
-    await page.keyboard.press("ArrowUp");
-    await page.keyboard.press("ArrowUp");
-    await page.keyboard.press("Enter"); // executa "echo dois"
-    // "dois" aparece duas vezes: a do histórico (primeira execução) e a desta escolha.
-    await expect.poll(async () => (await termLines(page)).filter((l) => l === "dois").length).toBe(2);
     await expect(choices(page)).toHaveCount(0);
+    await expect(note(page)).toHaveCount(0);
+    await expect.poll(() => promptLine(page)).toContain("[A"); // a seta chegou ao terminal (o simulador a mostra como texto)
+    await page.keyboard.press("ArrowDown");
+    await expect(choices(page)).toHaveCount(0);
+    await expect.poll(() => promptLine(page)).toContain("[B");
   });
 
   await scenario("assistente: sem prefixo digitado, ↑ é do shell (a lista não aparece)", async (page) => {
@@ -2595,41 +2577,61 @@ try {
     await expect(ghost(page)).toHaveCount(0);
   });
 
-  await scenario("assistente (prévia): com a opção ligada, ↑ também numa linha vazia escolhe entre os comandos lembrados e Enter executa", async (page) => {
+  await scenario("assistente: um Esc sozinho não pausa a linha (apagar e digitar de novo continua funcionando)", async (page) => {
     await openSession(page, "web-01");
-    await upListPref(page);
-    await expect.poll(async () => (await disk(page)).settings?.command_up_list).toBe(true);
-    await run(page, "echo um");
-    await run(page, "echo dois");
-    await page.locator(".xterm").last().click();
-    await page.keyboard.press("ArrowUp");
-    await expect(choices(page)).toBeVisible();
-    await expect(choices(page)).toContainText("echo dois");
-    await page.keyboard.press("ArrowUp");
-    await page.keyboard.press("Enter");
-    await expect(page.locator(".xterm-rows").last()).toContainText("um");
+    await run(page, "git status");
+    await typeOnly(page, "git s");
+    await page.keyboard.press("Escape"); // um Esc sozinho (o que o usuário apertou ao apagar e recomeçar)
+    for (let k = 0; k < 5; k++) await page.keyboard.press("Backspace");
+    await page.keyboard.type("git s", { delay: 15 });
+    await expect(ghost(page)).toHaveAttribute("data-ghost", "tatus"); // a referência da linha não se perdeu
+    await page.keyboard.press("Control+Space");
+    await expect(page.getByRole("listbox", { name: "Autocompletar comandos" })).toBeVisible();
+    await expect(note(page)).toHaveCount(0);
   });
 
-  await scenario("assistente (prévia): com a opção desligada (padrão) o ↑ nunca abre a lista, nem com algo digitado; a sugestão em cinza e o → seguem", async (page) => {
+  await scenario("assistente: depois de Tab (ou setas) o app relê a linha pela tela e volta a sugerir sozinho", async (page) => {
+    await openSession(page, "web-01");
+    await run(page, "git status");
+    await typeOnly(page, "git s");
+    await expect(ghost(page)).toHaveAttribute("data-ghost", "tatus");
+    await page.keyboard.press("Tab"); // o app não vê o que o shell fez com o Tab...
+    await expect(ghost(page)).toHaveAttribute("data-ghost", "tatus"); // ...mas relê a linha na tela e segue sugerindo
+    await page.keyboard.press("Control+Space");
+    await expect(page.getByRole("listbox", { name: "Autocompletar comandos" })).toBeVisible();
+    await expect(note(page)).toHaveCount(0);
+  });
+
+  await scenario("assistente: Tab que completa o comando (o app não vê) → o texto cinza se ajusta ao que a tela mostra", async (page) => {
     await openSession(page, "web-01");
     await run(page, "echo um");
     await typeOnly(page, "ech");
-    await expect(ghost(page)).toHaveCount(1);
-    await page.keyboard.press("ArrowUp");
-    await expect(choices(page)).toHaveCount(0);
-    await expect(note(page)).toHaveCount(0); // não é um problema do assistente: a opção está desligada
+    await expect(ghost(page)).toHaveAttribute("data-ghost", "o um");
+    await page.keyboard.press("Tab"); // o shell completa para «echo » (com o espaço)
+    await expect.poll(() => promptLine(page)).toMatch(/web-01:~\$ echo$/);
+    await expect(ghost(page)).toHaveAttribute("data-ghost", "um"); // não mais «o um»: o app releu a linha
+    await page.keyboard.press("ArrowRight"); // → completa só o que falta
+    await expect.poll(() => promptLine(page)).toContain("echo um");
+    expect(await promptLine(page)).not.toContain("echo  um"); // sem espaço duplicado
   });
 
-  await scenario("assistente (prévia): com a opção desligada o ↑ numa linha vazia continua do shell", async (page) => {
+  await scenario("assistente: Alt+tecla (Esc, b junto) perde o controle, e a releitura pela tela recupera a linha", async (page) => {
     await openSession(page, "web-01");
-    await page.getByRole("button", { name: "Preferências" }).click();
-    await page.getByRole("tab", { name: "Assistente de comandos" }).click();
-    await expect(page.getByRole("dialog", { name: "Preferências" }).getByLabel(/Prévia/)).not.toBeChecked();
-    await page.keyboard.press("Escape");
     await run(page, "echo um");
-    await page.locator(".xterm").last().click();
-    await page.keyboard.press("ArrowUp");
-    await expect(choices(page)).toHaveCount(0);
+    await typeOnly(page, "ech");
+    await page.keyboard.press("Alt+b");
+    await page.keyboard.press("Backspace"); // tira o «b» que o simulador escreveu (um shell de verdade moveria o cursor)
+    await expect(ghost(page)).toHaveAttribute("data-ghost", "o um");
+  });
+
+  await scenario("assistente: a linha relida da tela serve para sugerir, mas não é gravada no histórico", async (page) => {
+    await openSession(page, "web-01");
+    await typeOnly(page, "echo ol");
+    await page.keyboard.press("Tab"); // perde o controle; a linha passa a vir da tela
+    await page.keyboard.type("a", { delay: 15 });
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(2200);
+    expect(JSON.stringify(await savedHistory(page))).not.toContain("echo ola"); // linha editada: não vira histórico
   });
 
   await scenario("assistente: editar a linha com setas ou Tab a torna não confiável (sem sugestão e sem gravar)", async (page) => {
@@ -2796,21 +2798,19 @@ try {
   });
 
   await scenario("assistente: prompts de pergunta ou de REPL não são tratados como shell", async (page) => {
-    await upListPref(page);
     await setPrompt(page, ">>> ");
     await openWithPrompt(page, ">>>");
     await typeOnly(page, "print");
     await expect(ghost(page)).toHaveCount(0);
-    await page.keyboard.press("ArrowUp");
+    await page.keyboard.press("Control+Space");
     await expect(note(page)).toContainText("não parece o de um shell");
     await expect(note(page)).toContainText(">>>"); // mostra o prompt que ele leu, para ajudar a diagnosticar
   });
 
-  await scenario("assistente: ↑ com algo digitado e sem histórico explica o motivo (e o ↑ vai ao shell)", async (page) => {
-    await upListPref(page);
+  await scenario("assistente: Ctrl+Espaço com algo digitado e sem histórico explica o motivo", async (page) => {
     await openSession(page, "web-01");
     await typeOnly(page, "xyz");
-    await page.keyboard.press("ArrowUp");
+    await page.keyboard.press("Control+Space");
     await expect(note(page)).toContainText("Nenhum comando lembrado começa com «xyz»");
     await expect(note(page)).toContainText("o histórico do servidor não é lido");
     await expect(choices(page)).toHaveCount(0);
@@ -2818,19 +2818,7 @@ try {
     await expect(note(page)).toHaveCount(0);
   });
 
-  await scenario("assistente: depois de editar a linha com setas, o ↑ explica que o assistente pausou", async (page) => {
-    await upListPref(page);
-    await openSession(page, "web-01");
-    await run(page, "echo um");
-    await typeOnly(page, "ech");
-    await page.keyboard.press("ArrowLeft");
-    await page.keyboard.press("ArrowUp");
-    await expect(note(page)).toContainText("perdeu o controle da linha por «←»");
-    await expect(note(page)).toContainText("Ctrl+C");
-  });
-
   await scenario("assistente: ↑ numa linha vazia é do shell e não mostra dica nenhuma", async (page) => {
-    await upListPref(page);
     await openSession(page, "web-01");
     await page.locator(".xterm").last().click();
     await page.keyboard.press("ArrowUp");
@@ -2991,14 +2979,17 @@ try {
     await expect(note(page)).toHaveCount(0);
   }, withGit);
 
-  await scenario("autocompletar: depois de editar a linha com setas o app explica por que pausou", async (page) => {
+  await scenario("autocompletar: o aviso aparece só quando a linha não pode ser relida (pedido de senha)", async (page) => {
     await openSession(page, "web-01");
-    await termInput(page, "git s");
-    await page.keyboard.press("ArrowLeft");
+    await run(page, "askpass");
+    await expect(termText(page)).toContainText("Password:");
+    await page.locator(".xterm").last().click();
+    await page.keyboard.type("segre", { delay: 15 });
     await page.keyboard.press("Control+Space");
     await expect(complete(page)).toHaveCount(0);
-    await expect(note(page)).toContainText("perdeu o controle da linha");
+    await expect(note(page)).toContainText("resposta a um pedido de senha");
   }, withGit);
+
 } finally {
   await browser.close();
   await server.close();
