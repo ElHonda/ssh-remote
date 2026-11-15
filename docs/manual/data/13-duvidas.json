@@ -90,6 +90,11 @@
       "legend": []
     },
     {
+      "title": "Como completo um comando que já usei, em qualquer conexão?",
+      "text": "Digite o começo e aperte **Ctrl+Espaço**: a lista mostra os comandos lembrados de **todas as conexões** (cada um uma vez, com o total de usos). **Enter**, **Tab** ou **→** completam sem executar; **Ctrl+Espaço de novo** alterna entre **mais recentes** e **mais usados**. Veja o capítulo *Assistente de comandos*.",
+      "legend": []
+    },
+    {
       "title": "Como apago, fixo ou reaproveito os comandos que o aplicativo lembrou?",
       "text": "Em **Preferências > Assistente de comandos > Gerenciar comandos…**: busque, **fixe** (o comando aparece primeiro nas sugestões), adicione, edite, copie para outra conexão, crie um **snippet** ou remova. Veja o capítulo *Assistente de comandos*.",
       "legend": []
