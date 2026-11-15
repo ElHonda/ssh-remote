@@ -58,7 +58,7 @@ describe("normalizeSettings", () => {
   });
   it("aceita valores válidos e rejeita os inválidos campo a campo", () => {
     const s = normalizeSettings({ theme: "light", terminal_scheme: "nord", terminal_font_size: 16, confirm_close_session: false, terminal_mouse: "windows", command_assist: "session", command_scope: "global" });
-    expect(s).toEqual({ theme: "light", terminal_scheme: "nord", terminal_font_size: 16, confirm_close_session: false, terminal_mouse: "windows", command_assist: "session", command_scope: "global", command_up_list: false, session_log: true, log_format: "text", log_dir: "" });
+    expect(s).toEqual({ theme: "light", terminal_scheme: "nord", terminal_font_size: 16, confirm_close_session: false, terminal_mouse: "windows", command_assist: "session", command_scope: "global", command_up_list: false, command_sort: "recent", session_log: true, log_format: "text", log_dir: "" });
     const bad = normalizeSettings({ theme: "roxo", terminal_scheme: "inexistente", terminal_font_size: "grande", confirm_close_session: "sim", terminal_mouse: "duplo-clique", command_assist: "tudo", command_scope: "galaxia" });
     expect(bad).toEqual(DEFAULT_SETTINGS);
   });
@@ -91,5 +91,13 @@ describe("normalizeSettings: logs das sessões", () => {
   it("aceita o que é válido e ignora o resto", () => {
     expect(normalizeSettings({ session_log: false, log_format: "raw", log_dir: "D:\\logs" })).toMatchObject({ session_log: false, log_format: "raw", log_dir: "D:\\logs" });
     expect(normalizeSettings({ session_log: "sim", log_format: "xml", log_dir: 5 })).toMatchObject({ session_log: true, log_format: "text", log_dir: "" });
+  });
+});
+
+describe("normalizeSettings: ordem das sugestões", () => {
+  it("padrão mais recentes; aceita mais usados e ignora o resto", () => {
+    expect(normalizeSettings({}).command_sort).toBe("recent");
+    expect(normalizeSettings({ command_sort: "frequent" }).command_sort).toBe("frequent");
+    expect(normalizeSettings({ command_sort: "alfabetica" }).command_sort).toBe("recent");
   });
 });

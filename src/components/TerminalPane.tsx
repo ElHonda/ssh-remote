@@ -39,7 +39,9 @@ export function TerminalPane({ params, api: panel }: IDockviewPanelProps<Termina
   const [state, setState] = useState<SessionState>({ phase: "connecting", attempt: 0 });
   const [passphraseAsk, setPassphraseAsk] = useState<{ path: string; resolve: (v: string | null) => void } | null>(null);
   const { closeTab, openTerminalMenu } = useDockActions();
-  const { settings, theme } = useSettings();
+  const { settings, theme, update: updateSettings } = useSettings();
+  const updateSettingsRef = useRef(updateSettings);
+  updateSettingsRef.current = updateSettings;
   const scheme = resolveScheme(settings.terminal_scheme, theme).colors;
   const termRef = useRef<{ term: Terminal; fit: FitAddon; search: SearchAddon } | null>(null);
   const [search, setSearch] = useState<SearchState | null>(null);
@@ -53,6 +55,8 @@ export function TerminalPane({ params, api: panel }: IDockviewPanelProps<Termina
   assistModeRef.current = settings.command_assist;
   const assistScopeRef = useRef(settings.command_scope);
   assistScopeRef.current = settings.command_scope;
+  const sortRef = useRef(settings.command_sort);
+  sortRef.current = settings.command_sort;
   const upListRef = useRef(settings.command_up_list);
   upListRef.current = settings.command_up_list;
   const assistRef = useRef<TerminalAssist | null>(null);
@@ -185,6 +189,9 @@ export function TerminalPane({ params, api: panel }: IDockviewPanelProps<Termina
       scope: () => params.connId, // grava sempre na conexão; o modo global só muda de onde vêm as sugestões
       global: () => assistScopeRef.current === "global",
       upList: () => upListRef.current,
+      sort: () => sortRef.current,
+      onSortChange: (s) => updateSettingsRef.current({ command_sort: s }),
+      scopeLabel: (id) => lookupRef.current(id)?.name ?? "conexão removida",
       // O que o assistente completa vai pelo mesmo caminho da digitação (inclusive a transmissão).
       send: (d) => { c.input(d); broadcast.fanout(panel.id, d); assist?.onInput(d, true); },
       history: commandHistory,
