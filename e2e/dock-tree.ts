@@ -2837,6 +2837,168 @@ try {
     await expect(note(page)).toHaveCount(0);
     await expect(choices(page)).toHaveCount(0);
   });
+
+  // ---- autocompletar com Ctrl+Espaço (U22) ----
+  const T0 = Date.now();
+  const GIT_HISTORY = {
+    "web-01": [
+      { c: "git status", n: 3, t: T0 - 3 * 3600_000 },
+      { c: "git show", n: 1, t: T0 - 60_000 },
+    ],
+    "web-02": [{ c: "git status", n: 1, t: T0 - 2 * 3600_000 }],
+    "db-01": [{ c: "git stash", n: 2, t: T0 - 600_000 }],
+  };
+  const withGit = { history: GIT_HISTORY };
+  const complete = (page: Page) => page.getByRole("listbox", { name: "Autocompletar comandos" });
+  const completeItems = (page: Page) => complete(page).locator('[role="option"] code').allTextContents();
+  const termInput = async (page: Page, text: string) => {
+    await page.locator(".xterm").last().click();
+    await page.keyboard.type(text, { delay: 15 });
+  };
+  const lastPrompt = async (page: Page) => (await termLines(page)).filter((l) => l.includes("web-01:~$")).at(-1) ?? "";
+
+  await scenario("autocompletar: Ctrl+Espaço lista os comandos de TODAS as conexões, agrupados pelo comando", async (page) => {
+    await openSession(page, "web-01");
+    await termInput(page, "git s");
+    await page.keyboard.press("Control+Space");
+    await expect(complete(page)).toBeVisible();
+    expect(await completeItems(page)).toEqual(["git show", "git stash", "git status"]); // mais recentes primeiro
+    await expect(complete(page).locator('[role="option"]', { hasText: "git status" })).toContainText("web-01, web-02 · 4×"); // um item só, com o uso somado
+    await expect(complete(page).locator('[role="option"]', { hasText: "git stash" })).toContainText("db-01 · 2×"); // de outra conexão
+    await expect(complete(page)).toContainText("Mais recentes");
+    await expect(ghost(page)).toHaveAttribute("data-ghost", "how"); // o texto cinza segue o item escolhido
+  }, withGit);
+
+  await scenario("autocompletar: Ctrl+Espaço de novo alterna entre «mais recentes» e «mais usados» e a escolha é guardada", async (page) => {
+    await openSession(page, "web-01");
+    await termInput(page, "git s");
+    await page.keyboard.press("Control+Space");
+    await page.keyboard.press("Control+Space");
+    await expect(complete(page)).toContainText("Mais usados");
+    expect(await completeItems(page)).toEqual(["git status", "git stash", "git show"]);
+    await expect.poll(async () => (await disk(page)).settings).toMatchObject({ command_sort: "frequent" });
+    await page.keyboard.press("Control+Space");
+    await expect(complete(page)).toContainText("Mais recentes");
+    expect(await completeItems(page)).toEqual(["git show", "git stash", "git status"]);
+    await expect.poll(async () => (await disk(page)).settings).toMatchObject({ command_sort: "recent" });
+  }, withGit);
+
+  await scenario("autocompletar: Enter completa o item escolhido sem executar", async (page) => {
+    await openSession(page, "web-01");
+    await termInput(page, "git s");
+    await page.keyboard.press("Control+Space");
+    await page.keyboard.press("ArrowDown"); // git stash
+    await page.keyboard.press("Enter");
+    await expect(complete(page)).toHaveCount(0);
+    await expect.poll(() => lastPrompt(page)).toContain("git stash");
+    await page.waitForTimeout(300);
+    const lines = await termLines(page);
+    expect(lines.filter((l) => l.includes("git stash")).length).toBe(1); // só a linha digitada: nada rodou (a saída de um comando repetiria o prompt)
+    expect(await lastPrompt(page)).toContain("git stash"); // continua no prompt, esperando o Enter do usuário
+  }, withGit);
+
+  await scenario("autocompletar: Tab e → também completam; Esc fecha sem mexer na linha", async (page) => {
+    await openSession(page, "web-01");
+    await termInput(page, "git s");
+    await page.keyboard.press("Control+Space");
+    await page.keyboard.press("Escape");
+    await expect(complete(page)).toHaveCount(0);
+    expect(await lastPrompt(page)).toContain("git s");
+    expect(await lastPrompt(page)).not.toContain("git sh");
+    await page.keyboard.press("Control+Space");
+    await page.keyboard.press("Tab");
+    await expect.poll(() => lastPrompt(page)).toContain("git show");
+    await page.keyboard.press("Control+C"); // limpa a linha
+    await termInput(page, "git sta");
+    await page.keyboard.press("Control+Space");
+    await page.keyboard.press("ArrowRight");
+    await expect.poll(() => lastPrompt(page)).toMatch(/git sta(tus|sh)/);
+  }, withGit);
+
+  await scenario("autocompletar: a lista se refina enquanto você digita e amplia com Backspace", async (page) => {
+    await openSession(page, "web-01");
+    await termInput(page, "git s");
+    await page.keyboard.press("Control+Space");
+    expect(await completeItems(page)).toHaveLength(3);
+    await page.keyboard.type("t", { delay: 15 });
+    await page.keyboard.type("a", { delay: 15 });
+    await page.keyboard.type("s", { delay: 15 });
+    await expect.poll(() => completeItems(page)).toEqual(["git stash"]); // "git stas"
+    await page.keyboard.press("Backspace");
+    await expect.poll(() => completeItems(page)).toEqual(["git stash", "git status"]); // "git sta"
+    await page.keyboard.type("x", { delay: 15 }); // "git stax": nada combina
+    await expect(complete(page)).toHaveCount(0); // a lista fecha sozinha
+  }, withGit);
+
+  await scenario("autocompletar: com a linha vazia lista os comandos recentes e completa o comando inteiro", async (page) => {
+    await openSession(page, "web-01");
+    await page.locator(".xterm").last().click();
+    await page.keyboard.press("Control+Space");
+    await expect(complete(page)).toBeVisible();
+    expect((await completeItems(page))[0]).toBe("git show");
+    await page.keyboard.press("Enter");
+    await expect.poll(() => lastPrompt(page)).toContain("git show");
+  }, withGit);
+
+  await scenario("autocompletar: sem nenhum comando que combine, explica em vez de abrir a lista", async (page) => {
+    await openSession(page, "web-01");
+    await termInput(page, "zzz");
+    await page.keyboard.press("Control+Space");
+    await expect(complete(page)).toHaveCount(0);
+    await expect(note(page)).toContainText("Nenhum comando lembrado começa com «zzz»");
+  }, withGit);
+
+  await scenario("autocompletar: «Mais usados primeiro» nas Preferências vale para o texto cinza e para a lista", async (page) => {
+    await page.getByRole("button", { name: "Preferências" }).click();
+    await page.getByRole("tab", { name: "Assistente de comandos" }).click();
+    await page.getByLabel("Ordem das sugestões e do autocompletar").selectOption("frequent");
+    await page.keyboard.press("Escape");
+    await openSession(page, "web-01");
+    await termInput(page, "git s");
+    await expect(ghost(page)).toHaveAttribute("data-ghost", "tatus"); // o mais usado (4×), não o mais recente
+    await page.keyboard.press("Control+Space");
+    await expect(complete(page)).toContainText("Mais usados");
+    expect((await completeItems(page))[0]).toBe("git status");
+  }, withGit);
+
+  await scenario("autocompletar: comandos fixados vêm primeiro nos dois modos", async (page) => {
+    await openSession(page, "web-01");
+    await termInput(page, "git s");
+    await page.keyboard.press("Control+Space");
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "Preferências" }).click();
+    await page.getByRole("tab", { name: "Assistente de comandos" }).click();
+    await page.getByRole("button", { name: "Gerenciar comandos…" }).click();
+    await cmdDlg(page).getByRole("button", { name: "Fixar git stash" }).click();
+    await cmdDlg(page).getByRole("button", { name: "Fechar" }).click();
+    await page.keyboard.press("Escape");
+    await page.locator(".xterm").last().click();
+    await page.keyboard.press("Control+Space");
+    expect((await completeItems(page))[0]).toBe("git stash");
+    await page.keyboard.press("Control+Space"); // mais usados
+    expect((await completeItems(page))[0]).toBe("git stash");
+  }, withGit);
+
+  await scenario("autocompletar: com o assistente desligado o Ctrl+Espaço não faz nada (vai ao terminal)", async (page) => {
+    await page.getByRole("button", { name: "Preferências" }).click();
+    await page.getByRole("tab", { name: "Assistente de comandos" }).click();
+    await page.getByRole("radio", { name: /Desligado/ }).check();
+    await page.keyboard.press("Escape");
+    await openSession(page, "web-01");
+    await termInput(page, "git s");
+    await page.keyboard.press("Control+Space");
+    await expect(complete(page)).toHaveCount(0);
+    await expect(note(page)).toHaveCount(0);
+  }, withGit);
+
+  await scenario("autocompletar: depois de editar a linha com setas o app explica por que pausou", async (page) => {
+    await openSession(page, "web-01");
+    await termInput(page, "git s");
+    await page.keyboard.press("ArrowLeft");
+    await page.keyboard.press("Control+Space");
+    await expect(complete(page)).toHaveCount(0);
+    await expect(note(page)).toContainText("perdeu o controle da linha");
+  }, withGit);
 } finally {
   await browser.close();
   await server.close();
