@@ -44,6 +44,26 @@ const chapter: Chapter = {
     });
     await page.keyboard.press("Escape");
 
+    await page.keyboard.press("Backspace"); // a linha estava «echo»: fica «ech»
+    await page.keyboard.press("Control+Space");
+    const completar = page.getByRole("listbox", { name: "Autocompletar comandos" });
+    await expect(completar).toBeVisible();
+    await m.step(page, {
+      title: "Autocompletar com Ctrl+Espaço",
+      text: `Aperte **Ctrl+Espaço** (como nos editores de código) para abrir o **autocompletar**: uma lista dos comandos lembrados que continuam o que você digitou, **de todas as conexões**. O mesmo comando usado em várias conexões aparece **uma vez**, com as conexões de onde vem e o **total de usos** (por exemplo, *web-01, web-02 · 4×*). **↑ ↓** escolhem, **Enter**, **Tab** ou **→ completam** a linha **sem executar** (você confere e aperta Enter) e **Esc** fecha. A lista se **refina enquanto você digita** (e amplia com Backspace). Também funciona com a linha vazia.`,
+      shot: "autocompletar",
+      crop: page.locator(".pane"),
+      callouts: [
+        { target: completar.locator(".assist-sort"), at: "tr", label: "A ordem atual. **Ctrl+Espaço de novo** alterna entre **mais recentes** e **mais usados**." },
+        { target: completar.locator('[role="option"]').first(), at: "tr", label: "O escolhido (e o texto cinza mostra o que falta)." },
+      ],
+      notes: [
+        { kind: "dica", text: "A ordem (**mais recentes** ou **mais usados**) também vale para o texto cinza e para a lista do ↑, e fica guardada. Dá para trocá-la em **Preferências > Assistente de comandos > Ordem das sugestões**. Comandos **fixados** (tela *Gerenciar comandos…*) vêm sempre primeiro." },
+        { kind: "atencao", text: "O **Ctrl+Espaço** só age no prompt de um **shell**. Em programas de tela cheia (vim, less, htop…) ele segue para o programa, e depois de editar a linha com setas, Tab ou Home/End o app avisa que **pausou** (ele não vê o cursor do servidor)." },
+      ],
+    });
+    await page.keyboard.press("Escape");
+
     await page.getByRole("button", { name: "Preferências" }).click();
     const prefs = page.getByRole("dialog", { name: "Preferências" });
     await prefs.getByRole("tab", { name: "Assistente de comandos" }).click();

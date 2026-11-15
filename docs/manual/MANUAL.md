@@ -882,15 +882,19 @@ Dá. Abra os arquivos (botão direito na conexão, **Abrir arquivos (SFTP)**), t
 
 Sim (recurso experimental): **Abrir em janela separada**, no canto do painel, transforma a **aba ativa** numa janela do sistema que você move para onde quiser (as outras abas ficam onde estão). A sessão continua conectada e fechar a janela a traz de volta. Conexões novas sempre abrem na janela principal. Veja o capítulo *Sessões, abas e painéis*.
 
-### 13.18 Como apago, fixo ou reaproveito os comandos que o aplicativo lembrou?
+### 13.18 Como completo um comando que já usei, em qualquer conexão?
+
+Digite o começo e aperte **Ctrl+Espaço**: a lista mostra os comandos lembrados de **todas as conexões** (cada um uma vez, com o total de usos). **Enter**, **Tab** ou **→** completam sem executar; **Ctrl+Espaço de novo** alterna entre **mais recentes** e **mais usados**. Veja o capítulo *Assistente de comandos*.
+
+### 13.19 Como apago, fixo ou reaproveito os comandos que o aplicativo lembrou?
 
 Em **Preferências > Assistente de comandos > Gerenciar comandos…**: busque, **fixe** (o comando aparece primeiro nas sugestões), adicione, edite, copie para outra conexão, crie um **snippet** ou remova. Veja o capítulo *Assistente de comandos*.
 
-### 13.19 O aplicativo lembra o que eu digito? E as senhas?
+### 13.20 O aplicativo lembra o que eu digito? E as senhas?
 
 Lembra **os comandos** (para sugerir e repetir), só **neste computador**, e nunca grava **senhas**: o que se digita depois de um pedido de senha, comandos com tokens ou senhas e linhas que começam com espaço ficam de fora. Dá para desligar, guardar só na memória ou apagar tudo em **Preferências > Assistente de comandos**. Veja o capítulo *Lembrar e sugerir comandos*.
 
-### 13.20 Atalhos e gestos úteis
+### 13.21 Atalhos e gestos úteis
 
 | Quero… | Faça |
 |---|---|
@@ -911,7 +915,7 @@ Lembra **os comandos** (para sugerir e repetir), só **neste computador**, e nun
 | Mover conexões entre pastas | **Arraste** e solte na pasta |
 | Ver o que vale numa conexão que herda | **Editar** na conexão |
 
-### 13.21 Atalhos de teclado
+### 13.22 Atalhos de teclado
 
 Os atalhos do aplicativo usam **Ctrl+Shift+…** para **não tomar** as teclas que os programas de terminal usam (Ctrl+C, Ctrl+D, Ctrl+W, Ctrl+F…).
 
@@ -933,7 +937,7 @@ Os atalhos do aplicativo usam **Ctrl+Shift+…** para **não tomar** as teclas q
 
 Com uma caixa de diálogo aberta, os atalhos ficam desativados.
 
-### 13.22 O que este aplicativo ainda não faz
+### 13.23 O que este aplicativo ainda não faz
 
 Hoje ele **não** faz transferência de arquivos (SFTP) nem redirecionamento de portas. Também não abre RDP ou VNC: é só SSH.
 
@@ -1296,7 +1300,22 @@ Com a opção **Prévia: ↑ abre a lista de comandos lembrados** ligada (Prefer
 
 > **Dica:** O histórico é **por conexão** (o de produção não aparece em homologação), mas você pode usar o de **todas** as conexões nas Preferências.
 
-### 21.3 Preferências do assistente
+### 21.3 Autocompletar com Ctrl+Espaço
+
+Aperte **Ctrl+Espaço** (como nos editores de código) para abrir o **autocompletar**: uma lista dos comandos lembrados que continuam o que você digitou, **de todas as conexões**. O mesmo comando usado em várias conexões aparece **uma vez**, com as conexões de onde vem e o **total de usos** (por exemplo, *web-01, web-02 · 4×*). **↑ ↓** escolhem, **Enter**, **Tab** ou **→ completam** a linha **sem executar** (você confere e aperta Enter) e **Esc** fecha. A lista se **refina enquanto você digita** (e amplia com Backspace). Também funciona com a linha vazia.
+
+![Autocompletar com Ctrl+Espaço](img/21-autocompletar.png)
+
+**Na imagem:**
+
+1. A ordem atual. **Ctrl+Espaço de novo** alterna entre **mais recentes** e **mais usados**.
+2. O escolhido (e o texto cinza mostra o que falta).
+
+> **Dica:** A ordem (**mais recentes** ou **mais usados**) também vale para o texto cinza e para a lista do ↑, e fica guardada. Dá para trocá-la em **Preferências > Assistente de comandos > Ordem das sugestões**. Comandos **fixados** (tela *Gerenciar comandos…*) vêm sempre primeiro.
+
+> **Atenção:** O **Ctrl+Espaço** só age no prompt de um **shell**. Em programas de tela cheia (vim, less, htop…) ele segue para o programa, e depois de editar a linha com setas, Tab ou Home/End o app avisa que **pausou** (ele não vê o cursor do servidor).
+
+### 21.4 Preferências do assistente
 
 Em **Preferências > Assistente de comandos** você escolhe **lembrar neste computador** (o histórico fica guardado entre as aberturas), **só enquanto o aplicativo está aberto** (nada vai ao disco) ou **desligado**. Também escolhe de onde vêm as sugestões e pode **apagar o histórico** quando quiser.
 
@@ -1313,7 +1332,7 @@ Em **Preferências > Assistente de comandos** você escolhe **lembrar neste comp
 
 > **Dica:** O assistente só age quando tem **certeza** do que está na linha. Se você edita com as **setas**, **Home/End** ou **Tab**, ele deixa aquela linha de lado (não sugere e não grava), porque não vê o cursor do servidor (o aviso diz qual tecla causou isso). O app ignora as respostas automáticas do terminal (cores, posição do cursor), que não são teclas. Também fica **desligado** em programas de tela cheia (vim, less, htop) e em prompts que não são de shell (python, mysql…).
 
-### 21.4 Gerenciando os comandos lembrados
+### 21.5 Gerenciando os comandos lembrados
 
 **Gerenciar comandos…** abre a tela **Comandos lembrados**: tudo o que o assistente guardou, por conexão (ou de **todas** de uma vez), com quantas vezes cada comando foi usado e quando foi o último uso. **Buscar** filtra por qualquer trecho. Selecione um ou vários (**Ctrl** ou **Shift**) e use os botões: **Fixar** (o comando aparece **primeiro** nas sugestões e **nunca sai** pelo limite de 1000 por conexão), **Adicionar** (escreva um comando que quer sempre à mão; ele já entra fixado), **Editar** (ou dois cliques), **Copiar para…** outra conexão, **Criar snippet** e **Remover** (sempre com confirmação). Com uma conexão escolhida, **Apagar todos desta conexão…** limpa só ela.
 
