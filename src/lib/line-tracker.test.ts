@@ -266,3 +266,108 @@ describe("respostas automáticas do terminal", () => {
     expect(u.lostBy).toBe("Tab");
   });
 });
+
+describe("Esc sozinho e releitura da linha pela tela", () => {
+  it("um Esc sozinho não tira a linha do controle", () => {
+    const t = new LineTracker();
+    t.feed("git s", 1000);
+    t.feed("\x1b", 1100);
+    expect(t.trusted).toBe(true);
+    expect(t.text).toBe("git s");
+    expect(t.feed("\r", 5000)).toEqual(["git s"]);
+  });
+
+  it("uma tecla imprimível logo depois do Esc vira Alt+tecla e a linha se perde (como no readline)", () => {
+    const t = new LineTracker();
+    t.feed("ls", 1000);
+    t.feed("\x1b", 2000);
+    t.feed("b", 2100); // 100 ms depois: Esc, b = voltar uma palavra
+    expect(t.trusted).toBe(false);
+    expect(t.lostBy).toBe("Esc + b");
+  });
+
+  it("depois de meio segundo o Esc já era uma tecla à parte: a linha segue acompanhada", () => {
+    const t = new LineTracker();
+    t.feed("ls", 1000);
+    t.feed("\x1b", 2000);
+    t.feed("a", 2600);
+    expect(t.trusted).toBe(true);
+    expect(t.text).toBe("lsa");
+  });
+
+  it("Esc seguido de Enter ou Ctrl+C não perde a linha", () => {
+    const t = new LineTracker();
+    t.feed("ls", 1000);
+    t.feed("\x1b", 2000);
+    t.feed("\x03", 2050); // Ctrl+C
+    expect(t.trusted).toBe(true);
+    expect(t.text).toBe("");
+  });
+
+  it("Alt+tecla no mesmo pedaço (ESC b junto) continua perdendo a linha", () => {
+    const t = new LineTracker();
+    t.feed("ls");
+    t.feed("\x1bb");
+    expect(t.trusted).toBe(false);
+  });
+
+  it("«linha nova»: só até digitar algo, perder o controle ou reler pela tela", () => {
+    const t = new LineTracker();
+    expect(t.fresh).toBe(true);
+    t.feed("a");
+    expect(t.fresh).toBe(false);
+    t.reset();
+    expect(t.fresh).toBe(true);
+    t.feed("\t");
+    expect(t.fresh).toBe(false);
+  });
+
+  it("releitura: volta a acompanhar a linha, serve para sugerir, mas não é gravada no histórico", () => {
+    const t = new LineTracker();
+    t.feed("git sta");
+    t.feed("\t"); // Tab: o shell mudou a linha sem o app ver
+    expect(t.active).toBe(false);
+    t.resync("git status");
+    expect(t.active).toBe(true);
+    expect(t.text).toBe("git status");
+    expect(t.synced).toBe(true);
+    t.feed(" -s"); // digitar depois continua acompanhado
+    expect(t.text).toBe("git status -s");
+    expect(t.feed("\r")).toEqual([]); // não grava: a linha veio da tela
+    expect(t.synced).toBe(false); // e a próxima linha começa limpa
+    expect(t.text).toBe("");
+  });
+
+  it("releitura com a linha vazia (apagou tudo) deixa o assistente ativo de novo", () => {
+    const t = new LineTracker();
+    t.feed("ls");
+    t.feed("\x15"); // Ctrl+U apaga a linha: aqui o app acompanha...
+    t.feed("\x01"); // ...mas Ctrl+A perde o controle
+    expect(t.active).toBe(false);
+    t.resync("");
+    expect(t.active).toBe(true);
+    expect(t.text).toBe("");
+  });
+
+  it("não relê durante pedido de senha nem em prompt que não é de shell", () => {
+    const t = new LineTracker();
+    t.markSecretPrompt();
+    t.feed("x\t");
+    t.resync("segredo");
+    expect(t.secret).toBe(true);
+    expect(t.text).not.toBe("segredo");
+  });
+});
+
+describe("releitura contínua", () => {
+  it("unsync devolve a linha ao estado «sem acompanhamento»", () => {
+    const t = new LineTracker();
+    t.feed("ls\t");
+    t.resync("ls");
+    expect(t.active).toBe(true);
+    t.unsync("tela");
+    expect(t.active).toBe(false);
+    expect(t.synced).toBe(false);
+    expect(t.lostBy).toBe("tela");
+  });
+});

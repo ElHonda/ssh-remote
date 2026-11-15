@@ -57,8 +57,6 @@ export function TerminalPane({ params, api: panel }: IDockviewPanelProps<Termina
   assistScopeRef.current = settings.command_scope;
   const sortRef = useRef(settings.command_sort);
   sortRef.current = settings.command_sort;
-  const upListRef = useRef(settings.command_up_list);
-  upListRef.current = settings.command_up_list;
   const assistRef = useRef<TerminalAssist | null>(null);
   const [assistView, setAssistView] = useState<AssistView | null>(null);
   const [assistNote, setAssistNote] = useState<string | null>(null);
@@ -188,7 +186,6 @@ export function TerminalPane({ params, api: panel }: IDockviewPanelProps<Termina
       mode: () => assistModeRef.current,
       scope: () => params.connId, // grava sempre na conexão; o modo global só muda de onde vêm as sugestões
       global: () => assistScopeRef.current === "global",
-      upList: () => upListRef.current,
       sort: () => sortRef.current,
       onSortChange: (s) => updateSettingsRef.current({ command_sort: s }),
       scopeLabel: (id) => lookupRef.current(id)?.name ?? "conexão removida",

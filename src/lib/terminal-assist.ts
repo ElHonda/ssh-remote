@@ -5,19 +5,17 @@ import { decideComplete, decideKey, ghostSuffix, isCtrlSpace } from "./assist";
 import { LineTracker } from "./line-tracker";
 import { endsWithSecretPrompt, looksLikeShellPrompt } from "./secrets";
 
-/** A lista de escolha (↑) que a tela mostra. */
+/** A lista do autocompletar (Ctrl+Espaço) que a tela mostra. */
 export interface AssistView {
-  /** Comandos candidatos, do mais recente ao mais antigo. */
+  /** Comandos candidatos, na ordem escolhida. */
   matches: readonly string[];
   /** O escolhido. */
   index: number;
   /** Onde pôr a lista: junto à linha do cursor (px a partir do topo do terminal), abaixo ou acima dela. */
   anchor?: { y: number; above: boolean };
-  /** "up" = escolha com ↑ (Enter executa); "complete" = autocompletar com Ctrl+Espaço (Enter só completa). */
-  kind?: "up" | "complete";
-  /** Autocompletar: de onde vem cada item (conexões e total de usos), na mesma ordem de `matches`. */
+  /** De onde vem cada item (conexões e total de usos), na mesma ordem de `matches`. */
   details?: readonly string[];
-  /** Autocompletar: como a lista está ordenada. */
+  /** Como a lista está ordenada. */
   sort?: CommandSort;
 }
 
@@ -25,10 +23,8 @@ export interface AssistOptions {
   mode: () => CommandAssistMode;
   /** Escopo onde se grava: o id da conexão. */
   scope: () => string;
-  /** Sugerir a partir de todas as conexões (não só desta)? */
+  /** O texto cinza sugere a partir de todas as conexões (não só desta)? */
   global: () => boolean;
-  /** Prévia: ↑ abre a lista de comandos lembrados (digitado ou linha vazia); desligado, o ↑ vai ao shell. */
-  upList: () => boolean;
   /** Ordem das sugestões: mais recentes ou mais usados. */
   sort: () => CommandSort;
   /** O usuário alternou a ordem na lista (Ctrl+Espaço de novo): guardar a escolha. */
@@ -38,7 +34,7 @@ export interface AssistOptions {
   /** Envia teclas à sessão (e à transmissão): o mesmo caminho da digitação. */
   send: (data: string) => void;
   history: CommandHistory;
-  /** A lista de escolha mudou (null = fechada). */
+  /** A lista do autocompletar mudou (null = fechada). */
   onView: (view: AssistView | null) => void;
   /** Uma dica explicando por que o assistente não agiu (null = some). */
   onNote: (note: string | null) => void;
@@ -48,26 +44,47 @@ export interface AssistOptions {
 const TAIL_CHARS = 240;
 
 /**
+ * Lê a linha de comando que está na tela: do começo da linha (incluindo as linhas quebradas acima) até o
+ * cursor. Devolve null se o cursor não está no fim do que foi escrito (há texto depois dele), porque aí o
+ * que está à esquerda não é a linha toda.
+ */
+export function readScreenLine(term: Terminal): string | null {
+  const b = term.buffer.active;
+  const row = b.baseY + b.cursorY;
+  let first = row;
+  while (first > 0 && b.getLine(first)?.isWrapped) first--;
+  let before = "";
+  for (let r = first; r < row; r++) before += b.getLine(r)?.translateToString(false) ?? "";
+  const cur = b.getLine(row);
+  if (!cur) return null;
+  const upToCursor = cur.translateToString(false, 0, b.cursorX);
+  const rest = cur.translateToString(true, b.cursorX).trim();
+  // Texto depois do cursor (cursor no meio, ou prompt à direita como o RPROMPT do zsh): não dá para saber.
+  let below = "";
+  for (let r = row + 1; r <= row + 3 && b.getLine(r)?.isWrapped; r++) below += b.getLine(r)?.translateToString(true) ?? "";
+  if (rest !== "" || below.trim() !== "") return null;
+  return before + upToCursor; // sem aparar o fim: um espaço digitado faz parte da linha
+}
+
+/**
  * Assistente de comandos de um terminal: acompanha a linha digitada, lembra os comandos, mostra a
- * sugestão em texto fantasma depois do cursor e deixa escolher entre os comandos com o mesmo prefixo
- * com ↑. Tudo no cliente: **só envia as teclas que faltam** (o que o usuário digitaria) e nunca
- * escreve nada além disso no servidor.
+ * sugestão em texto cinza depois do cursor (→ completa) e abre o autocompletar com Ctrl+Espaço. As setas
+ * ↑ e ↓ **nunca** são interceptadas: são do terminal. Tudo no cliente: **só envia as teclas que faltam**
+ * (o que o usuário digitaria) e nunca escreve nada além disso no servidor.
  */
 export class TerminalAssist implements IDisposable {
   readonly tracker = new LineTracker();
-  private cycling = false;
   /** Autocompletar (Ctrl+Espaço) aberto: candidatos agrupados por comando, de todas as conexões. */
   private complete: { items: GroupedCommand[]; index: number } | null = null;
   /** Ordem escolhida na própria lista, valendo até a preferência salva alcançar. */
   private sortLocal: CommandSort | null = null;
-  private index = 0;
   private matches: string[] = [];
   private tail = "";
   private deco: IDecoration | undefined;
   private marker: IMarker | undefined;
   private raf = 0;
   private noteTimer: ReturnType<typeof setTimeout> | undefined;
-  /** O que havia antes do cursor quando a linha começou (para explicar um prompt não reconhecido). */
+  /** O que havia antes do cursor quando a linha começou (o prompt): serve para reler a linha pela tela. */
   private promptSeen = "";
   private readonly subs: IDisposable[] = [];
   private readonly decoder = new TextDecoder();
@@ -92,6 +109,28 @@ export class TerminalAssist implements IDisposable {
   }
 
   /**
+   * O app perdeu o controle da linha (setas, Tab, apagar tudo…): relê a linha na tela e, se ela é o prompt
+   * conhecido + um texto (com o cursor no fim), volta a acompanhá-la. Assim o assistente se recupera sozinho.
+   */
+  private trySync(): void {
+    const t = this.tracker;
+    if (t.secret || t.foreign || this.promptSeen === "") return;
+    // Linha acompanhada pelo que foi digitado (`trusted`, não `synced`): nada a reler. Linha vinda da tela
+    // (`synced`) é relida a cada quadro: o eco do servidor chega depois da tecla (Tab, por exemplo).
+    if (t.trusted && !t.synced) return;
+    const line = readScreenLine(this.term);
+    if (line === null || !line.startsWith(this.promptSeen)) {
+      if (t.synced) t.unsync("tela"); // a linha na tela deixou de ser «prompt + texto»
+      return;
+    }
+    // O prompt foi guardado sem os espaços do fim (o xterm os apara): o que sobra começa pelo espaço que o separa do texto.
+    const text = line.slice(this.promptSeen.length).replace(/^ +/, "");
+    // eslint-disable-next-line no-control-regex
+    if (/[\x00-\x1f\x7f]/.test(text)) return; // não é uma linha simples que o app entenda
+    t.resync(text);
+  }
+
+  /**
    * O usuário digitou (ou colou) `data`. Também é chamado com o que o próprio assistente enviou, para a
    * linha acompanhada continuar igual à do servidor.
    */
@@ -99,15 +138,15 @@ export class TerminalAssist implements IDisposable {
     if (!this.enabled) { this.tracker.reset(); this.clear(); return; }
     if (this.alternate) { this.tracker.reset(); this.clear(); return; } // vim, less, htop…: não é um shell
     if (!fromAssist) {
-      this.setCycling(false, 0);
-      // A dica some quando você digita de verdade; o próprio ↑ (uma sequência de escape) não a apaga.
+      // A dica some quando você digita de verdade; teclas de controle e setas não a apagam.
       // eslint-disable-next-line no-control-regex
       if (/[^\x00-\x1f\x7f]/.test(data.replace(/\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b./g, ""))) this.note(null);
     }
-    // No começo de uma linha, o que está antes do cursor precisa parecer o prompt de um shell.
-    if (this.tracker.text === "" && /[^\r\n\x00-\x1f\x7f]/.test(data)) {
+    // Começo de uma linha: guarda o prompt (para reler a linha pela tela depois) e confere se parece o de um shell.
+    if (this.tracker.fresh && !/^[\r\n]*$/.test(data) && !/^\x1b\[[IO]$/.test(data)) {
       this.promptSeen = this.promptText();
-      this.tracker.markForeign(!looksLikeShellPrompt(this.promptSeen));
+      // eslint-disable-next-line no-control-regex
+      if (/[^\r\n\x00-\x1f\x7f]/.test(data)) this.tracker.markForeign(!looksLikeShellPrompt(this.promptSeen));
     }
     for (const cmd of this.tracker.feed(data)) this.opts.history.add(this.opts.scope(), cmd);
     if (this.complete && !fromAssist) {
@@ -141,17 +180,8 @@ export class TerminalAssist implements IDisposable {
       if (c.send) this.opts.send(c.send);
       return false;
     }
-    const d = decideKey(e, {
-      enabled: true, active: this.tracker.active, text: this.tracker.text,
-      matches: this.matches, cycling: this.cycling, index: this.index, upList: this.opts.upList(),
-    });
-    this.setCycling(d.cycling, d.index);
-    if (!d.consume) {
-      // ↑ com algo digitado e o assistente sem agir: diz por quê (em vez de o ↑ "não funcionar" sem explicação).
-      if (e.key === "ArrowUp" && this.opts.upList() && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey && this.tracker.dirty) this.explainPassThrough();
-      this.schedule();
-      return true;
-    }
+    const d = decideKey(e, { enabled: true, active: this.tracker.active, text: this.tracker.text, matches: this.matches });
+    if (!d.consume) return true;
     e.preventDefault();
     if (d.send) this.opts.send(d.send);
     this.schedule();
@@ -170,14 +200,11 @@ export class TerminalAssist implements IDisposable {
   }
 
   private view(): AssistView | null {
-    if (this.complete) {
-      const sort = this.sort();
-      return {
-        kind: "complete", matches: this.complete.items.map((i) => i.c), index: this.complete.index, anchor: this.anchor(), sort,
-        details: this.complete.items.map((i) => this.detail(i)),
-      };
-    }
-    return this.cycling ? { kind: "up", matches: this.matches, index: this.index, anchor: this.anchor() } : null;
+    if (!this.complete) return null;
+    return {
+      matches: this.complete.items.map((i) => i.c), index: this.complete.index, anchor: this.anchor(), sort: this.sort(),
+      details: this.complete.items.map((i) => this.detail(i)),
+    };
   }
 
   private emitView() {
@@ -223,6 +250,12 @@ export class TerminalAssist implements IDisposable {
       this.refreshComplete();
       return;
     }
+    // Linha nova ainda sem nada digitado: o que está antes do cursor é o prompt.
+    if (this.tracker.fresh) {
+      this.promptSeen = this.promptText();
+      this.tracker.markForeign(!looksLikeShellPrompt(this.promptSeen));
+    }
+    this.trySync(); // se a linha foi editada (setas, Tab, apagar tudo), relê pela tela
     const why = this.inactiveReason();
     if (why) return this.note(why);
     const text = this.tracker.text;
@@ -236,7 +269,6 @@ export class TerminalAssist implements IDisposable {
         : `Nenhum comando lembrado começa com «${this.clip(text)}». O assistente só conhece o que você digitou neste aplicativo; o histórico do servidor não é lido.`);
     }
     this.note(null);
-    this.setCycling(false, 0); // a lista do ↑ fecha
     this.complete = { items, index: 0 };
     this.emitView();
   }
@@ -250,16 +282,8 @@ export class TerminalAssist implements IDisposable {
     const t = this.tracker;
     if (t.secret) return "Assistente pausado: esta linha é a resposta a um pedido de senha.";
     if (t.foreign) return `Assistente pausado nesta linha: o prompt «${this.clip(this.promptSeen.trim())}» não parece o de um shell.`;
-    if (!t.trusted) return `Assistente pausado nesta linha: o app perdeu o controle da linha${t.lostBy ? ` por «${t.lostBy}»` : ""} (setas, Tab e atalhos de edição mudam a linha no servidor sem o app ver). Apague a linha (Ctrl+C) para voltar.`;
+    if (!t.trusted) return `Assistente pausado nesta linha: o app não conseguiu reler a linha${t.lostBy ? ` depois de «${t.lostBy}»` : ""}. Apague a linha ou aperte Enter para voltar.`;
     return null;
-  }
-
-  /** Mostra por que o ↑ foi para o shell, com o que o app enxergou. */
-  private explainPassThrough() {
-    const t = this.tracker;
-    let why = this.inactiveReason();
-    if (!why && this.matches.length === 0) why = `Nenhum comando lembrado começa com «${this.clip(t.text)}». O assistente só conhece o que você digitou neste aplicativo; o histórico do servidor não é lido.`;
-    this.note(why);
   }
 
   private note(text: string | null) {
@@ -268,25 +292,12 @@ export class TerminalAssist implements IDisposable {
     if (text) this.noteTimer = setTimeout(() => this.opts.onNote(null), 7000);
   }
 
-  private setCycling(cycling: boolean, index: number) {
-    this.cycling = cycling;
-    this.index = index;
-    this.opts.onView(this.view());
-  }
-
-  /** Linha vazia só vale com a prévia ligada e o que está antes do cursor parecendo um prompt de shell. */
-  private emptyLineOk(): boolean {
-    return this.opts.upList() && looksLikeShellPrompt(this.promptText());
-  }
-
+  /** O texto cinza: o primeiro candidato do histórico, só com algo já digitado. */
   private recompute() {
-    const empty = this.tracker.text === "";
-    const allow = empty && this.emptyLineOk();
-    this.matches = !this.tracker.active || (empty && !allow) ? []
-      : this.opts.global() ? this.opts.history.matchesAll(this.tracker.text, 20, allow, this.sort())
-      : this.opts.history.matches(this.opts.scope(), this.tracker.text, 20, allow, this.sort());
-    if (this.matches.length === 0 && this.cycling) this.setCycling(false, 0);
-    else if (this.cycling) this.index = Math.min(this.index, this.matches.length - 1);
+    const text = this.tracker.text;
+    this.matches = !this.tracker.active || text === "" ? []
+      : this.opts.global() ? this.opts.history.matchesAll(text, 20, false, this.sort())
+      : this.opts.history.matches(this.opts.scope(), text, 20, false, this.sort());
   }
 
   private schedule() {
@@ -301,13 +312,14 @@ export class TerminalAssist implements IDisposable {
     this.marker = undefined;
   }
 
-  /** Desenha o texto fantasma depois do cursor, na célula certa (o xterm cuida da posição). */
+  /** Desenha o texto cinza depois do cursor, na célula certa (o xterm cuida da posição). */
   private render() {
     this.clear();
     if (!this.enabled || this.alternate) return;
+    this.trySync(); // depois de setas, Tab ou apagar tudo, a linha volta a ser acompanhada pela tela
     this.recompute();
-    if (this.cycling) this.opts.onView(this.view());
-    let suffix = ghostSuffix({ enabled: true, active: this.tracker.active, text: this.tracker.text, matches: this.matches, cycling: this.cycling, index: this.index });
+    if (this.complete) this.emitView();
+    let suffix = ghostSuffix({ enabled: true, active: this.tracker.active, text: this.tracker.text, matches: this.matches });
     if (this.complete) {
       // Com o autocompletar aberto, o texto cinza mostra o que falta para o item escolhido.
       const pick = this.complete.items[this.complete.index]?.c ?? "";
