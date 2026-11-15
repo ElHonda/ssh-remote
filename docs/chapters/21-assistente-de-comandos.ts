@@ -25,26 +25,6 @@ const chapter: Chapter = {
       callouts: [{ target: page.locator(".cmd-ghost"), at: "tr", label: "Sugestão: o complemento do comando mais recente. **→** completa." }],
     });
 
-    await page.keyboard.type("ho", { delay: 10 });
-    await page.getByRole("button", { name: "Preferências" }).click();
-    await page.getByRole("tab", { name: "Assistente de comandos" }).click();
-    await page.getByRole("dialog", { name: "Preferências" }).getByLabel(/Prévia/).check();
-    await page.keyboard.press("Escape");
-    await page.locator(".xterm").last().click();
-    await page.keyboard.press("ArrowUp");
-    await page.keyboard.press("ArrowUp");
-    await expect(page.locator(".assist-list")).toBeVisible();
-    await m.step(page, {
-      title: "Escolhendo com ↑",
-      text: `Com a opção **Prévia: ↑ abre a lista de comandos lembrados** ligada (Preferências > Assistente de comandos), digitou o começo de um comando? Aperte **↑** para ver os **últimos comandos com aquele começo**, do mais recente ao mais antigo, e **↑ ↓** para escolher. **Enter** **executa** o escolhido, **→** só o **completa** (para você editar) e **Esc** cancela. Com a opção **desligada** (o padrão), o **↑** é sempre do próprio terminal (o histórico do servidor).`,
-      shot: "escolha",
-      crop: page.locator(".pane"),
-      callouts: [{ target: page.locator(".assist-list"), at: "tr", label: "Comandos com o mesmo começo. O escolhido fica em destaque." }],
-      notes: [{ kind: "atencao", text: "O assistente só conhece **o que você digitou neste aplicativo**: no começo o histórico está **vazio** e, sem correspondência, o **↑** vai para o histórico do próprio servidor, como num terminal comum. O aplicativo **não lê** o histórico do servidor (isso exigiria executar comandos lá). Quando o **↑** não age, uma **dica** aparece dizendo o motivo." }, { kind: "dica", text: "O histórico é **por conexão** (o de produção não aparece em homologação), mas você pode usar o de **todas** as conexões nas Preferências." }],
-    });
-    await page.keyboard.press("Escape");
-
-    await page.keyboard.press("Backspace"); // a linha estava «echo»: fica «ech»
     await page.keyboard.press("Control+Space");
     const completar = page.getByRole("listbox", { name: "Autocompletar comandos" });
     await expect(completar).toBeVisible();
@@ -58,7 +38,7 @@ const chapter: Chapter = {
         { target: completar.locator('[role="option"]').first(), at: "tr", label: "O escolhido (e o texto cinza mostra o que falta)." },
       ],
       notes: [
-        { kind: "dica", text: "A ordem (**mais recentes** ou **mais usados**) também vale para o texto cinza e para a lista do ↑, e fica guardada. Dá para trocá-la em **Preferências > Assistente de comandos > Ordem das sugestões**. Comandos **fixados** (tela *Gerenciar comandos…*) vêm sempre primeiro." },
+        { kind: "dica", text: "A ordem (**mais recentes** ou **mais usados**) também vale para o texto cinza e fica guardada. Dá para trocá-la em **Preferências > Assistente de comandos > Ordem das sugestões**. Comandos **fixados** (tela *Gerenciar comandos…*) vêm sempre primeiro." },
         { kind: "atencao", text: "O **Ctrl+Espaço** só age no prompt de um **shell**. Em programas de tela cheia (vim, less, htop…) ele segue para o programa, e depois de editar a linha com setas, Tab ou Home/End o app avisa que **pausou** (ele não vê o cursor do servidor)." },
       ],
     });
@@ -80,7 +60,7 @@ const chapter: Chapter = {
       ],
       notes: [
         { kind: "atencao", text: "**Senhas não são lembradas**: o que você digita depois de um pedido de senha (sudo, ssh…) é ignorado, assim como comandos com **tokens, chaves ou senhas** (por exemplo, \\`export API_TOKEN=…\\`, \\`curl -u usuario:senha\\`, \\`mysql -pSenha\\`) e linhas que **começam com espaço**. Mesmo assim, o histórico fica em um arquivo **sem criptografia** neste computador: se preferir não guardar, use **Só enquanto o aplicativo está aberto**." },
-        { kind: "dica", text: "**Prévia:** o **↑** do assistente só funciona com **Preferências > Assistente de comandos > ↑ abre a lista de comandos lembrados** ligada (desligada, o padrão, o **↑** vai ao histórico do servidor, e a sugestão em cinza e o **→** continuam). Ligada, o **↑** também funciona com a **linha vazia** (logo após o prompt de um shell): mostra os comandos mais recentes." },
+        { kind: "dica", text: "O **↑** e o **↓** são **sempre do terminal** (o histórico do servidor): o assistente só usa o **→** (texto cinza) e o **Ctrl+Espaço** (lista)." },
         { kind: "dica", text: "O assistente só age quando tem **certeza** do que está na linha. Se você edita com as **setas**, **Home/End** ou **Tab**, ele deixa aquela linha de lado (não sugere e não grava), porque não vê o cursor do servidor (o aviso diz qual tecla causou isso). O app ignora as respostas automáticas do terminal (cores, posição do cursor), que não são teclas. Também fica **desligado** em programas de tela cheia (vim, less, htop) e em prompts que não são de shell (python, mysql…)." },
       ],
     });

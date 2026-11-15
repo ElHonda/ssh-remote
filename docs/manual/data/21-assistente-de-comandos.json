@@ -13,30 +13,12 @@
       "image": "img/21-sugestao.png"
     },
     {
-      "title": "Escolhendo com ↑",
-      "text": "Com a opção **Prévia: ↑ abre a lista de comandos lembrados** ligada (Preferências > Assistente de comandos), digitou o começo de um comando? Aperte **↑** para ver os **últimos comandos com aquele começo**, do mais recente ao mais antigo, e **↑ ↓** para escolher. **Enter** **executa** o escolhido, **→** só o **completa** (para você editar) e **Esc** cancela. Com a opção **desligada** (o padrão), o **↑** é sempre do próprio terminal (o histórico do servidor).",
-      "notes": [
-        {
-          "kind": "atencao",
-          "text": "O assistente só conhece **o que você digitou neste aplicativo**: no começo o histórico está **vazio** e, sem correspondência, o **↑** vai para o histórico do próprio servidor, como num terminal comum. O aplicativo **não lê** o histórico do servidor (isso exigiria executar comandos lá). Quando o **↑** não age, uma **dica** aparece dizendo o motivo."
-        },
-        {
-          "kind": "dica",
-          "text": "O histórico é **por conexão** (o de produção não aparece em homologação), mas você pode usar o de **todas** as conexões nas Preferências."
-        }
-      ],
-      "legend": [
-        "Comandos com o mesmo começo. O escolhido fica em destaque."
-      ],
-      "image": "img/21-escolha.png"
-    },
-    {
       "title": "Autocompletar com Ctrl+Espaço",
       "text": "Aperte **Ctrl+Espaço** (como nos editores de código) para abrir o **autocompletar**: uma lista dos comandos lembrados que continuam o que você digitou, **de todas as conexões**. O mesmo comando usado em várias conexões aparece **uma vez**, com as conexões de onde vem e o **total de usos** (por exemplo, *web-01, web-02 · 4×*). **↑ ↓** escolhem, **Enter**, **Tab** ou **→ completam** a linha **sem executar** (você confere e aperta Enter) e **Esc** fecha. A lista se **refina enquanto você digita** (e amplia com Backspace). Também funciona com a linha vazia.",
       "notes": [
         {
           "kind": "dica",
-          "text": "A ordem (**mais recentes** ou **mais usados**) também vale para o texto cinza e para a lista do ↑, e fica guardada. Dá para trocá-la em **Preferências > Assistente de comandos > Ordem das sugestões**. Comandos **fixados** (tela *Gerenciar comandos…*) vêm sempre primeiro."
+          "text": "A ordem (**mais recentes** ou **mais usados**) também vale para o texto cinza e fica guardada. Dá para trocá-la em **Preferências > Assistente de comandos > Ordem das sugestões**. Comandos **fixados** (tela *Gerenciar comandos…*) vêm sempre primeiro."
         },
         {
           "kind": "atencao",
@@ -59,7 +41,7 @@
         },
         {
           "kind": "dica",
-          "text": "**Prévia:** o **↑** do assistente só funciona com **Preferências > Assistente de comandos > ↑ abre a lista de comandos lembrados** ligada (desligada, o padrão, o **↑** vai ao histórico do servidor, e a sugestão em cinza e o **→** continuam). Ligada, o **↑** também funciona com a **linha vazia** (logo após o prompt de um shell): mostra os comandos mais recentes."
+          "text": "O **↑** e o **↓** são **sempre do terminal** (o histórico do servidor): o assistente só usa o **→** (texto cinza) e o **Ctrl+Espaço** (lista)."
         },
         {
           "kind": "dica",
