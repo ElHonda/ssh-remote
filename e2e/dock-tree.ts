@@ -1489,12 +1489,12 @@ try {
     const prefs = page.getByRole("dialog", { name: "Preferências" });
     expect((await prefs.boundingBox())!.width).toBeGreaterThan(780);
     const tabs = prefs.getByRole("tablist", { name: "Seções das preferências" }).getByRole("tab");
-    await expect(tabs).toHaveText(["Aparência", "Terminal", "Assistente de comandos", "Logs das sessões", "Segurança"]);
+    await expect(tabs).toHaveText(["Aparência", "Terminal", "Assistente de comandos", "Logs das sessões", "Sincronização", "Segurança"]);
     await expect(tabs.first()).toHaveAttribute("aria-selected", "true"); // abre em Aparência
     const tabLeft = (await tabs.first().boundingBox())!.x;
     expect((await prefs.getByRole("tabpanel").boundingBox())!.x).toBeGreaterThan(tabLeft + 150); // abas ao lado do conteúdo
     const height = (await prefs.boundingBox())!.height;
-    for (const name of ["Terminal", "Assistente de comandos", "Logs das sessões", "Segurança", "Aparência"]) {
+    for (const name of ["Terminal", "Assistente de comandos", "Logs das sessões", "Sincronização", "Segurança", "Aparência"]) {
       await prefs.getByRole("tab", { name }).click();
       await expect(prefs.getByRole("tab", { name })).toHaveAttribute("aria-selected", "true");
       await expect(prefs.getByRole("tabpanel")).toHaveCount(1); // só a aba escolhida
@@ -3039,6 +3039,64 @@ try {
     await expect(dlg.getByRole("tab", { name: "Túneis" })).toHaveAttribute("aria-selected", "true");
     await expect(dlg.locator(".error")).toContainText("host de destino");
     expect(await savedForwards(page, "web-01")).toHaveLength(0);
+  });
+
+  // ---- sincronização por pasta compartilhada ----
+  const syncTab = async (page: Page) => { await openPrefs(page); await prefs(page).getByRole("tab", { name: "Sincronização" }).click(); };
+  const syncOnDisk = async (page: Page) => (await disk(page)).sync as { dir?: string; last_sync?: string | null } | null | undefined;
+
+  await scenario("sincronização: ligar exige pasta e senha, guarda a configuração e mostra a pasta", async (page) => {
+    await syncTab(page);
+    const dlg = prefs(page);
+    const enable = dlg.getByRole("button", { name: "Ligar sincronização" });
+    await expect(enable).toBeDisabled();
+    await dlg.getByRole("button", { name: "Escolher…" }).click();
+    await expect(dlg.getByLabel("Pasta de sincronização")).toHaveValue("/home/usuario/Downloads");
+    await expect(enable).toBeDisabled(); // falta a senha
+    await dlg.getByLabel("Senha de sincronização").fill("segredo-sync");
+    await enable.click();
+    await expect(dlg.getByText("Ainda não sincronizou.")).toBeVisible();
+    await expect(dlg.getByLabel("Pasta de sincronização")).toHaveValue("/home/usuario/Downloads");
+    expect((await syncOnDisk(page))?.dir).toBe("/home/usuario/Downloads");
+    // a senha digitada não fica na tela nem volta a aparecer
+    await expect(dlg.getByLabel("Senha de sincronização")).toHaveCount(0);
+  });
+
+  await scenario("sincronização: sincronizar agora traz o que veio de outra máquina e lista as decisões automáticas", async (page) => {
+    await syncTab(page);
+    const dlg = prefs(page);
+    await dlg.getByRole("button", { name: "Escolher…" }).click();
+    await dlg.getByLabel("Senha de sincronização").fill("segredo-sync");
+    await dlg.getByRole("button", { name: "Ligar sincronização" }).click();
+    await expect(dlg.getByRole("button", { name: "Sincronizar agora" })).toBeVisible();
+    await page.evaluate(() => (window as unknown as { __mock: { syncIncoming(c: unknown[], k: string[]): void } }).__mock.syncIncoming(
+      [{ kind: "connection", id: "sync-db", name: "banco-vindo-da-nuvem", host: "10.9.9.9", port: 22, user: "dba", protocol: "ssh2", startup_script: "echo oi" }],
+      ["«web-01» foi alterada nas duas máquinas: ficou a versão daqui e a da outra máquina virou «web-01 (outra máquina)»"],
+    ));
+    await dlg.getByRole("button", { name: "Sincronizar agora" }).click();
+    const report = dlg.getByRole("status", { name: "Resultado da sincronização" });
+    await expect(report).toContainText("1 item novo veio de outra máquina");
+    await expect(report).toContainText("enviados para a pasta compartilhada");
+    await expect(report).toContainText("1 script de inicialização veio de outra máquina");
+    await expect(report).toContainText("outra máquina)»");
+    await expect(dlg.getByText(/Última sincronização: \d{2}\/\d{2}\/\d{4}/)).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(treeRow(page, "banco-vindo-da-nuvem")).toBeVisible(); // a árvore foi recarregada
+  });
+
+  await scenario("sincronização: sem nada novo diz que tudo estava igual; desligar pede confirmação e não apaga conexões", async (page) => {
+    await syncTab(page);
+    const dlg = prefs(page);
+    await dlg.getByRole("button", { name: "Escolher…" }).click();
+    await dlg.getByLabel("Senha de sincronização").fill("segredo-sync");
+    await dlg.getByRole("button", { name: "Ligar sincronização" }).click();
+    await dlg.getByRole("button", { name: "Sincronizar agora" }).click();
+    await expect(dlg.getByRole("status", { name: "Resultado da sincronização" })).not.toContainText("veio");
+    await dlg.getByRole("button", { name: "Desligar…" }).click();
+    await page.getByRole("button", { name: "Desligar", exact: true }).click();
+    await expect(dlg.getByRole("button", { name: "Ligar sincronização" })).toBeVisible();
+    expect(await syncOnDisk(page)).toBeFalsy();
+    expect(JSON.stringify((await disk(page)).roots)).toContain("web-01");
   });
 
 } finally {
