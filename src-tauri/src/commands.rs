@@ -1230,46 +1230,27 @@ pub fn sync_now(state: State<'_, AppState>) -> Result<SyncReport, CmdError> {
         .ok_or_else(|| {
             msg("A senha de sincronização não está no cofre: ligue a sincronização de novo")
         })?;
-    let file = sync_file(&cfg.dir);
-    let remote = match std::fs::read(&file) {
-        Ok(b) => Some(b),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
-        Err(e) => return Err(msg(e)),
-    };
-    let base = std::fs::read(store::sync_base_path()).ok();
     let local = store::load_connections();
-    let secret_of = |r: &str| vault.get(r).map(str::to_string);
-    let out = crate::sync::plan(
+    let version = local.version.max(1);
+    let (_, summary) = crate::sync::run(
+        std::path::Path::new(&cfg.dir),
+        &store::sync_base_path(),
         &password,
-        base.as_deref(),
-        remote.as_deref(),
         &local.roots,
-        &secret_of,
+        vault,
+        &|roots| {
+            store::save_connections(&store::Connections {
+                version,
+                roots: roots.to_vec(),
+            })
+        },
     )
     .map_err(msg)?;
-    // Ordem: cofre, árvore daqui, arquivo da pasta e por fim a base. Se algo falhar no meio, a base
-    // antiga continua e a próxima sincronização refaz a mesclagem sem perder nada.
-    if !out.set_secrets.is_empty() {
-        vault.set_many(out.set_secrets.clone()).map_err(msg)?;
-    }
-    for r in &out.remove_secrets {
-        vault.remove(r).map_err(msg)?;
-    }
-    store::save_connections(&store::Connections {
-        version: local.version.max(1),
-        roots: out.roots.clone(),
-    })
-    .map_err(msg)?;
-    store::write_bytes_atomic(&file, &out.remote_bytes).map_err(msg)?;
-    store::write_bytes_atomic(&store::sync_base_path(), &out.base_bytes).map_err(msg)?;
     let last_sync = chrono::Local::now().format("%d/%m/%Y %H:%M").to_string();
     store::save_sync_config(&store::SyncConfig {
         dir: cfg.dir,
         last_sync: Some(last_sync.clone()),
     })
     .map_err(msg)?;
-    Ok(SyncReport {
-        summary: out.summary,
-        last_sync,
-    })
+    Ok(SyncReport { summary, last_sync })
 }
