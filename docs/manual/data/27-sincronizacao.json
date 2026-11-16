@@ -1,0 +1,41 @@
+{
+  "id": "sincronizacao",
+  "number": 27,
+  "title": "Sincronizar entre computadores",
+  "intro": "Usa o aplicativo em mais de um computador? A **sincronização** mantém **conexões, pastas e senhas do cofre** iguais nos dois, usando uma **pasta compartilhada** que você já tem (Dropbox, OneDrive, Syncthing, pasta de rede…). Não há servidor do aplicativo no meio: ele grava na pasta **um único arquivo cifrado** pela **senha de sincronização**.",
+  "steps": [
+    {
+      "title": "Ligando a sincronização",
+      "text": "Em **Preferências > Sincronização**, escolha a **pasta compartilhada** e digite a **senha de sincronização**. No segundo computador, escolha a **mesma pasta** (já sincronizada pelo seu serviço) e use a **mesma senha**: se estiver errada, o aplicativo recusa e **não muda nada**.",
+      "notes": [
+        {
+          "kind": "atencao",
+          "text": "A senha fica guardada no **cofre** deste computador (por isso ele precisa estar desbloqueado). **Se você perder a senha, o arquivo não pode ser recuperado.**"
+        }
+      ],
+      "legend": [
+        "A pasta que o seu Dropbox/OneDrive/Syncthing já replica.",
+        "A mesma em todos os computadores."
+      ],
+      "image": "img/27-ligar.png"
+    },
+    {
+      "title": "Sincronizando",
+      "text": "**Sincronizar agora** junta o que mudou aqui com o que mudou nas outras máquinas e mostra o resultado. Quem mudou **só de um lado** vence; um item **apagado** em uma máquina some das outras (se não foi alterado). Se **os dois lados mudaram a mesma conexão**, fica a versão **deste computador** e a da outra máquina vira uma cópia **«(outra máquina)»**: nada é perdido, e você decide qual manter.",
+      "notes": [
+        {
+          "kind": "dica",
+          "text": "A sincronização é **manual**: clique em **Sincronizar agora** quando quiser (por exemplo, ao abrir o aplicativo)."
+        },
+        {
+          "kind": "atencao",
+          "text": "Só **conexões, pastas e senhas** são sincronizadas. **Preferências, histórico de comandos, snippets e logs** ficam em cada computador. Os **scripts de inicialização** são sincronizados e o aplicativo **avisa** quando um vem de outra máquina, porque ele os digitará nos servidores."
+        }
+      ],
+      "legend": [
+        "O que veio, o que foi enviado e as decisões automáticas."
+      ],
+      "image": "img/27-resultado.png"
+    }
+  ]
+}

@@ -30,6 +30,7 @@ Versão 0.1.0. Este manual é gerado automaticamente (`mise run docs`): não edi
 24. [Logs das sessões](#24-logs-das-sessoes)
 25. [Script de inicialização do terminal](#25-script-de-inicializacao-do-terminal)
 26. [Túneis (port forwarding)](#26-tuneis-port-forwarding)
+27. [Sincronizar entre computadores](#27-sincronizar-entre-computadores)
 
 ## 1. Conhecendo a tela
 
@@ -895,11 +896,15 @@ Em **Preferências > Assistente de comandos > Gerenciar comandos…**: busque, *
 
 Crie um **túnel** na aba **Túneis** da conexão: uma **porta local** vira o **host:porta** que o servidor enxerga (ou um proxy **SOCKS5**). Escuta só em **127.0.0.1** e fecha com a sessão. Veja o capítulo *Túneis*.
 
-### 13.21 O aplicativo lembra o que eu digito? E as senhas?
+### 13.21 Como deixo as conexões iguais em dois computadores?
+
+Em **Preferências > Sincronização**, escolha uma **pasta compartilhada** (Dropbox, OneDrive, Syncthing…) e uma **senha de sincronização**, a mesma nos dois computadores. O aplicativo grava ali um arquivo **cifrado** com as conexões e as senhas. Veja o capítulo *Sincronizar entre computadores*.
+
+### 13.22 O aplicativo lembra o que eu digito? E as senhas?
 
 Lembra **os comandos** (para sugerir e repetir), só **neste computador**, e nunca grava **senhas**: o que se digita depois de um pedido de senha, comandos com tokens ou senhas e linhas que começam com espaço ficam de fora. Dá para desligar, guardar só na memória ou apagar tudo em **Preferências > Assistente de comandos**. Veja o capítulo *Lembrar e sugerir comandos*.
 
-### 13.22 Atalhos e gestos úteis
+### 13.23 Atalhos e gestos úteis
 
 | Quero… | Faça |
 |---|---|
@@ -920,7 +925,7 @@ Lembra **os comandos** (para sugerir e repetir), só **neste computador**, e nun
 | Mover conexões entre pastas | **Arraste** e solte na pasta |
 | Ver o que vale numa conexão que herda | **Editar** na conexão |
 
-### 13.23 Atalhos de teclado
+### 13.24 Atalhos de teclado
 
 Os atalhos do aplicativo usam **Ctrl+Shift+…** para **não tomar** as teclas que os programas de terminal usam (Ctrl+C, Ctrl+D, Ctrl+W, Ctrl+F…).
 
@@ -942,7 +947,7 @@ Os atalhos do aplicativo usam **Ctrl+Shift+…** para **não tomar** as teclas q
 
 Com uma caixa de diálogo aberta, os atalhos ficam desativados.
 
-### 13.24 O que este aplicativo ainda não faz
+### 13.25 O que este aplicativo ainda não faz
 
 Hoje ele **não** faz transferência de arquivos (SFTP) nem redirecionamento de portas. Também não abre RDP ou VNC: é só SSH.
 
@@ -1537,3 +1542,34 @@ Ao conectar, o painel mostra o selo **⇄ 2/2**: quantos túneis conseguiram esc
 1. Túneis escutando / total. O mouse mostra cada um.
 
 > **Dica:** Fechar a sessão (ou perder a conexão) **fecha os túneis**; as conexões que passavam por eles são encerradas.
+
+## 27. Sincronizar entre computadores
+
+Usa o aplicativo em mais de um computador? A **sincronização** mantém **conexões, pastas e senhas do cofre** iguais nos dois, usando uma **pasta compartilhada** que você já tem (Dropbox, OneDrive, Syncthing, pasta de rede…). Não há servidor do aplicativo no meio: ele grava na pasta **um único arquivo cifrado** pela **senha de sincronização**.
+
+### 27.1 Ligando a sincronização
+
+Em **Preferências > Sincronização**, escolha a **pasta compartilhada** e digite a **senha de sincronização**. No segundo computador, escolha a **mesma pasta** (já sincronizada pelo seu serviço) e use a **mesma senha**: se estiver errada, o aplicativo recusa e **não muda nada**.
+
+![Ligando a sincronização](img/27-ligar.png)
+
+**Na imagem:**
+
+1. A pasta que o seu Dropbox/OneDrive/Syncthing já replica.
+2. A mesma em todos os computadores.
+
+> **Atenção:** A senha fica guardada no **cofre** deste computador (por isso ele precisa estar desbloqueado). **Se você perder a senha, o arquivo não pode ser recuperado.**
+
+### 27.2 Sincronizando
+
+**Sincronizar agora** junta o que mudou aqui com o que mudou nas outras máquinas e mostra o resultado. Quem mudou **só de um lado** vence; um item **apagado** em uma máquina some das outras (se não foi alterado). Se **os dois lados mudaram a mesma conexão**, fica a versão **deste computador** e a da outra máquina vira uma cópia **«(outra máquina)»**: nada é perdido, e você decide qual manter.
+
+![Sincronizando](img/27-resultado.png)
+
+**Na imagem:**
+
+1. O que veio, o que foi enviado e as decisões automáticas.
+
+> **Dica:** A sincronização é **manual**: clique em **Sincronizar agora** quando quiser (por exemplo, ao abrir o aplicativo).
+
+> **Atenção:** Só **conexões, pastas e senhas** são sincronizadas. **Preferências, histórico de comandos, snippets e logs** ficam em cada computador. Os **scripts de inicialização** são sincronizados e o aplicativo **avisa** quando um vem de outra máquina, porque ele os digitará nos servidores.
