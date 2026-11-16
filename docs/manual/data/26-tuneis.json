@@ -1,0 +1,41 @@
+{
+  "id": "tuneis",
+  "number": 26,
+  "title": "Túneis (port forwarding)",
+  "intro": "Precisa acessar um banco de dados, um painel web ou outro serviço que só o servidor enxerga? Um **túnel** leva uma porta do **seu computador** até lá, pela própria conexão SSH. Os túneis ficam salvos **na conexão**, abrem **junto com a sessão** e fecham quando ela termina. O aplicativo **não executa nada no servidor**: só abre os canais do SSH.",
+  "steps": [
+    {
+      "title": "Criando túneis",
+      "text": "No formulário da conexão, abra a aba **Túneis** e use **Adicionar túnel**. O tipo **Local** leva uma **porta local** até um **host e porta** como o **servidor** os enxerga (por exemplo, o banco `db.interno:5432` aparece em `127.0.0.1:5433`). O tipo **SOCKS5** cria um **proxy local**: configure o navegador para usá-lo e o tráfego sai pelo servidor.",
+      "notes": [
+        {
+          "kind": "atencao",
+          "text": "Os túneis escutam **só em 127.0.0.1**: outras máquinas da rede **não** conseguem usá-los. A **porta local** precisa estar livre e **não pode se repetir** na mesma conexão."
+        },
+        {
+          "kind": "dica",
+          "text": "Túneis **não são herdados** das pastas e **não vêm** das importações (JSON, mRemoteNG, ssh_config): cada conexão guarda os seus."
+        }
+      ],
+      "legend": [
+        "Local: porta daqui → host:porta visto pelo servidor.",
+        "SOCKS5: proxy em 127.0.0.1 que sai pelo servidor."
+      ],
+      "image": "img/26-criar.png"
+    },
+    {
+      "title": "Túneis ativos",
+      "text": "Ao conectar, o painel mostra o selo **⇄ 2/2**: quantos túneis conseguiram escutar, do total. Passe o mouse para ver a lista. Se uma porta já estiver em uso, o selo fica **vermelho** e o aviso diz qual túnel falhou; **os outros continuam funcionando**. Ao **reconectar**, os túneis abrem de novo.",
+      "notes": [
+        {
+          "kind": "dica",
+          "text": "Fechar a sessão (ou perder a conexão) **fecha os túneis**; as conexões que passavam por eles são encerradas."
+        }
+      ],
+      "legend": [
+        "Túneis escutando / total. O mouse mostra cada um."
+      ],
+      "image": "img/26-ativos.png"
+    }
+  ]
+}
