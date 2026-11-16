@@ -3,7 +3,7 @@ import {
   authSummary, completedHost, defaultsFromForm, emptyDefaultsForm, folderPasswordAction, formFromDefaults,
   describeForward, hostPartProblem, inheritedHint, validateConnection, validateForwards, validateDefaultsForm, type DefaultsForm,
 } from "./inherit";
-import { isNoop, plural, summaryLines } from "./format";
+import { isNoop, plural, summaryLines, syncLines } from "./format";
 import { NO_INHERIT, type Connection, type FolderDefaults, type MergeSummary } from "../types";
 
 const base = (over: Partial<DefaultsForm> = {}): DefaultsForm => ({ ...emptyDefaultsForm(), ...over });
@@ -222,5 +222,25 @@ describe("túneis (port forwarding)", () => {
   it("a validação da conexão inclui os túneis", () => {
     const c = { id: "a", name: "a", host: "h", port: 22, user: "u", protocol: "ssh2", forwards: [{ ...local, dest_port: 0 }] } as Connection;
     expect(validateConnection(c)).toMatch(/porta de destino/);
+  });
+});
+
+describe("resumo da sincronização", () => {
+  const vazio = { added_here: 0, updated_here: 0, removed_here: 0, pushed: 0, scripts_from_remote: 0, conflicts: [] };
+  it("diz que tudo estava igual quando nada mudou", () => {
+    expect(syncLines(vazio)).toEqual(["Tudo já estava igual"]);
+  });
+  it("conta o que veio, mudou, saiu e foi enviado", () => {
+    const l = syncLines({ ...vazio, added_here: 2, updated_here: 1, removed_here: 1, pushed: 3 });
+    expect(l).toEqual([
+      "2 itens novos vieram de outra máquina",
+      "1 item atualizado aqui",
+      "1 item removido aqui (apagado em outra máquina)",
+      "3 itens enviados para a pasta compartilhada",
+    ]);
+  });
+  it("avisa quando scripts de inicialização vieram de fora", () => {
+    expect(syncLines({ ...vazio, scripts_from_remote: 1 }).at(-1)).toMatch(/1 script de inicialização veio de outra máquina.*confira-o/);
+    expect(syncLines({ ...vazio, scripts_from_remote: 2 }).at(-1)).toMatch(/2 scripts de inicialização vieram.*confira-os/);
   });
 });

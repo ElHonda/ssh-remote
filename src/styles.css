@@ -601,3 +601,6 @@ button.primary.warn-solid { background: var(--warn); color: var(--on-warn); }
 .fwd-badge { position: absolute; top: 6px; right: 70px; z-index: 5; padding: 2px 8px; border: 1px solid var(--line); border-radius: 999px; background: var(--elevated); color: var(--muted); font-size: 11px; opacity: .75; }
 .fwd-badge:hover { opacity: 1; color: var(--fg); }
 .fwd-badge.bad { border-color: var(--err); color: var(--err); opacity: 1; }
+
+.sync-report { margin: 10px 0; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--elevated); }
+.sync-report ul { margin: 4px 0; padding-left: 18px; }

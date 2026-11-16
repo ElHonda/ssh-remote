@@ -4,6 +4,7 @@ import { api } from "../lib/api";
 import { useConfirm } from "../lib/confirm-context";
 import { formatSize } from "../lib/sftp";
 import type { LogFormat } from "../types";
+import { SyncSection } from "./SyncSection";
 import { useSettings } from "../lib/settings-context";
 import { MAX_FONT_SIZE, MIN_FONT_SIZE } from "../lib/settings";
 import { SCHEMES, resolveScheme } from "../lib/terminal-schemes";
@@ -18,12 +19,13 @@ const ASSIST_MODES: { id: CommandAssistMode; label: string; hint: string }[] = [
   { id: "off", label: "Desligado", hint: "Sem sugestões e sem lembrar o que você digita." },
 ];
 
-type PrefsTab = "appearance" | "terminal" | "assistant" | "logs" | "security";
+type PrefsTab = "appearance" | "terminal" | "assistant" | "logs" | "sync" | "security";
 const TABS: { id: PrefsTab; label: string }[] = [
   { id: "appearance", label: "Aparência" },
   { id: "terminal", label: "Terminal" },
   { id: "assistant", label: "Assistente de comandos" },
   { id: "logs", label: "Logs das sessões" },
+  { id: "sync", label: "Sincronização" },
   { id: "security", label: "Segurança" },
 ];
 
@@ -63,10 +65,14 @@ interface PrefsProps {
   onClearHistory: () => void;
   /** Abre a tela «Comandos lembrados». */
   onManageCommands: () => void;
+  /** Pede o desbloqueio do cofre (a sincronização guarda a senha nele). */
+  ensureVault: () => Promise<boolean>;
+  /** Recarrega as conexões depois de uma sincronização. */
+  onSynced: () => Promise<void>;
   onClose: () => void;
 }
 
-export function PreferencesDialog({ vault, onForgetVault, onClearHistory, onManageCommands, onClose }: PrefsProps) {
+export function PreferencesDialog({ vault, onForgetVault, onClearHistory, onManageCommands, ensureVault, onSynced, onClose }: PrefsProps) {
   const { settings, update } = useSettings();
   const confirm = useConfirm();
   const [tab, setTab] = useState<PrefsTab>("appearance");
@@ -273,6 +279,11 @@ export function PreferencesDialog({ vault, onForgetVault, onClearHistory, onMana
               nada é apagado sozinho.
             </p>
           </section>
+            </div>
+          )}
+          {tab === "sync" && (
+            <div className="prefs-panel" role="tabpanel" id="prefs-panel-sync" aria-labelledby="prefs-tab-sync">
+              <SyncSection ensureVault={ensureVault} onSynced={onSynced} />
             </div>
           )}
           {tab === "security" && (

@@ -578,6 +578,26 @@
         return sum;
       } finally { mem.transfers.delete(transferId); }
     },
+    // Sincronização: a «pasta compartilhada» é simulada; `__mock.syncIncoming(conexões, conflitos)` imita o que outra máquina enviou.
+    sync_status: () => ({ configured: !!disk.sync?.dir, dir: disk.sync?.dir ?? "", last_sync: disk.sync?.last_sync ?? null, dir_ok: true }),
+    sync_setup: ({ dir, password }) => {
+      if (!password) throw typed("message", { message: "Informe a senha de sincronização" });
+      if (!mem.unlocked) throw typed("vault_locked");
+      if (disk.sync?.remotePassword && disk.sync.remotePassword !== password) throw typed("message", { message: "senha de sincronização incorreta ou arquivo corrompido" });
+      disk.sync = { dir, password, remotePassword: password, last_sync: null }; save();
+      return { configured: true, dir, last_sync: null, dir_ok: true };
+    },
+    sync_disable: () => { disk.sync = null; save(); },
+    sync_now: () => {
+      if (!disk.sync?.dir) throw typed("message", { message: "A sincronização não está ligada" });
+      if (!mem.unlocked) throw typed("vault_locked");
+      const incoming = mem.syncIncoming ?? { conns: [], conflicts: [] };
+      mem.syncIncoming = null;
+      for (const c of incoming.conns) disk.roots.push(clone(c));
+      const total = disk.roots.length;
+      disk.sync.last_sync = "16/11/2026 09:30"; save();
+      return { summary: { added_here: incoming.conns.length, updated_here: 0, removed_here: 0, pushed: total, scripts_from_remote: incoming.conns.filter((c) => c.startup_script).length, conflicts: incoming.conflicts }, last_sync: disk.sync.last_sync };
+    },
     close_popout: () => {},
     logs_info: () => ({ dir: (disk.settings?.log_dir || "/home/usuario/.config/ssh-remote/logs"), files: mem.logFiles.length, bytes: mem.logFiles.reduce((t, f) => t + f.size, 0) }),
     logs_open_folder: ({ connId }) => { mem.logOps.push({ op: "open", connId }); },
@@ -645,6 +665,7 @@
       }
     },
     blackout(on) { mem.blackout = !!on; },
+    syncIncoming(conns, conflicts = []) { mem.syncIncoming = { conns: clone(conns), conflicts }; },
     behavior(connId, b) { mem.behavior[connId] = { ...(mem.behavior[connId] || {}), ...b }; },
     answerAsk(a) { mem.dialogs.ask = a; },
     clipboard: () => mem.clipboard ?? "",
