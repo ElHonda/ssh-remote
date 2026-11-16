@@ -1,4 +1,4 @@
-import type { CmdError, PromptRequest } from "../types";
+import type { CmdError, ForwardStatus, PromptRequest } from "../types";
 
 /** Por que a sessão terminou (espelha `CloseInfo` do backend). */
 export type CloseInfo =
@@ -21,6 +21,7 @@ export interface SessionApi {
     connId: string, sessionId: string, cols: number, rows: number, passphrase: string | undefined,
     onOutput: (data: Uint8Array) => void, onClose: (info: CloseInfo) => void,
     askPrompt: (request: PromptRequest) => Promise<string[] | null>,
+    onForwards?: (status: ForwardStatus[]) => void,
   ): Promise<string | null | void>;
   write(sessionId: string, data: Uint8Array): void;
   resize(sessionId: string, cols: number, rows: number): void;
@@ -41,6 +42,8 @@ export interface SessionUi {
   onLog?(path: string | null): void;
   /** O terminal (re)iniciou: a sessão acabou de conectar (inclusive depois de uma reconexão). */
   onReady?(): void;
+  /** Resultado de abrir os túneis da conexão (vazio = sem túneis ou a sessão acabou). */
+  onForwards?(status: ForwardStatus[]): void;
 }
 
 export interface SessionOptions {
@@ -171,7 +174,7 @@ export class SessionController {
   private set(state: SessionState): void {
     this.state = state;
     if (!this.disposed) {
-      if (state.phase !== "connected") this.ui.onLog?.(null);
+      if (state.phase !== "connected") { this.ui.onLog?.(null); this.ui.onForwards?.([]); }
       this.ui.onState(state);
     }
   }
@@ -216,6 +219,7 @@ export class SessionController {
             else earlyClose = info; // o fim chegou antes da resposta do `open`
           },
           (request) => this.ui.askPrompt(request),
+          (status) => { if (this.isCurrent(gen)) this.ui.onForwards?.(status); },
         );
         opened = true;
         if (!this.isCurrent(gen)) {

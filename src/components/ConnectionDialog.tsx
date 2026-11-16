@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { ColorSwatches } from "./ColorSwatches";
 import { MOUSE_MODES, isMouseMode } from "../lib/terminal-mouse";
 import { open as openFile } from "@tauri-apps/plugin-dialog";
-import { NO_INHERIT, type AuthMethod, type Connection, type Folder, type FolderView, type Inherit } from "../types";
+import { NO_INHERIT, type AuthMethod, type Connection, type Folder, type Forward, type FolderView, type Inherit } from "../types";
 import type { FolderOption } from "../lib/tree";
 import { api } from "../lib/api";
 import {
@@ -12,16 +12,18 @@ import {
 import { InheritToggle } from "./InheritToggle";
 import { useHelp } from "../lib/help-context";
 
-type ConnTab = "general" | "access" | "terminal" | "logs";
+type ConnTab = "general" | "access" | "terminal" | "tunnels" | "logs";
 const CONN_TABS: { id: ConnTab; label: string }[] = [
   { id: "general", label: "Geral" },
   { id: "access", label: "Acesso" },
   { id: "terminal", label: "Terminal" },
+  { id: "tunnels", label: "Túneis" },
   { id: "logs", label: "Logs" },
 ];
 
 /** Em qual aba está o campo de que fala a mensagem de erro (para levar o usuário até ela). */
 export function tabForError(message: string): ConnTab {
+  if (/t[uú]nel|t[uú]neis/i.test(message)) return "tunnels";
   if (/script|linhas|controle|mouse/i.test(message)) return "terminal";
   if (/usu[aá]rio|porta|chave|senha|jump|passphrase|autentica/i.test(message)) return "access";
   return "general";
@@ -259,6 +261,7 @@ function ConnectionForm({ target, onSave, onCancel, connections }: Props & { tar
       ...c, name: c.name.trim(), host: c.host.trim(), user: c.user.trim(), inherit: inh,
       key_path: useKey ? c.key_path || null : null, use_agent: method === "agent", interactive: method === "interactive", jump_host: c.jump_host || null,
       startup_script: (c.startup_script ?? "").trim() ? c.startup_script : null,
+      forwards: (c.forwards ?? []).length ? c.forwards : undefined,
     };
     // O erro leva o usuário até a aba do campo (o formulário tem abas).
     const fail = (msg: string) => { setTab(tabForError(msg)); setError(msg); };
@@ -441,6 +444,35 @@ function ConnectionForm({ target, onSave, onCancel, connections }: Props & { tar
               />
               <p className="hint">Cada linha é digitada na sessão quando o terminal inicia e a cada reconexão. Não coloque senhas aqui.</p>
             </div>
+              </div>
+            )}
+            {tab === "tunnels" && (
+              <div className="prefs-panel" role="tabpanel" id="conn-panel-tunnels" aria-labelledby="conn-tab-tunnels">
+                <p className="hint">Túneis abrem junto com a sessão e fecham com ela. Escutam só neste computador (127.0.0.1). <b>Local</b> leva uma porta daqui a um host:porta visto pelo servidor; <b>SOCKS5</b> cria um proxy local que sai pelo servidor.</p>
+                {(c.forwards ?? []).map((f, i) => {
+                  const upd = (patch: Partial<Forward>) => set("forwards", (c.forwards ?? []).map((x, j) => (j === i ? { ...x, ...patch } : x)));
+                  const num = (v: string) => (v === "" ? 0 : Number(v));
+                  return (
+                    <div className="fwd-row" role="group" aria-label={`Túnel ${i + 1}`} key={i}>
+                      <select aria-label="Tipo do túnel" value={f.kind} onChange={(e) => upd({ kind: e.target.value === "dynamic" ? "dynamic" : "local" })}>
+                        <option value="local">Local</option>
+                        <option value="dynamic">SOCKS5</option>
+                      </select>
+                      <input aria-label="Porta local" type="number" min={1} max={65535} placeholder="Porta local" value={f.bind_port || ""} onChange={(e) => upd({ bind_port: num(e.target.value) })} />
+                      {f.kind === "local" ? (
+                        <>
+                          <span aria-hidden="true">→</span>
+                          <input aria-label="Host de destino" placeholder="Host de destino" value={f.dest_host ?? ""} onChange={(e) => upd({ dest_host: e.target.value })} />
+                          <input aria-label="Porta de destino" type="number" min={1} max={65535} placeholder="Porta" value={f.dest_port || ""} onChange={(e) => upd({ dest_port: num(e.target.value) })} />
+                        </>
+                      ) : <span className="hint">proxy SOCKS5 em 127.0.0.1</span>}
+                      <button type="button" aria-label={`Remover túnel ${i + 1}`} onClick={() => set("forwards", (c.forwards ?? []).filter((_, j) => j !== i))}>×</button>
+                    </div>
+                  );
+                })}
+                <div>
+                  <button type="button" onClick={() => set("forwards", [...(c.forwards ?? []), { kind: "local", bind_port: 0, dest_host: "", dest_port: 0 }])}>Adicionar túnel</button>
+                </div>
               </div>
             )}
             {tab === "logs" && (

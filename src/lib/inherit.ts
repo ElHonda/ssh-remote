@@ -1,5 +1,5 @@
 import { validateScript } from "./startup-script";
-import { NO_INHERIT, type AuthDefaults, type AuthMethod, type Connection, type FolderDefaults, type FolderView, type Resolved } from "../types";
+import { NO_INHERIT, type AuthDefaults, type AuthMethod, type Connection, type FolderDefaults, type Forward, type FolderView, type Resolved } from "../types";
 
 /** Estado de edição dos padrões de uma pasta: cada campo tem um "definir nesta pasta". */
 export interface DefaultsForm {
@@ -132,6 +132,27 @@ export const viewField = <K extends keyof FolderView>(view: FolderView | null, k
  * Valida o formulário de conexão. `inheritsUser`: o usuário virá de uma pasta que o define, então
  * o campo próprio pode ficar vazio. Porta herdada também dispensa a porta própria.
  */
+/** Texto curto de um túnel (ex.: «127.0.0.1:8080 → db:5432» ou «SOCKS5 em 127.0.0.1:1080»). */
+export function describeForward(f: Forward): string {
+  return f.kind === "dynamic" ? `SOCKS5 em 127.0.0.1:${f.bind_port}` : `127.0.0.1:${f.bind_port} → ${f.dest_host ?? ""}:${f.dest_port ?? ""}`;
+}
+
+/** Erro de configuração dos túneis (texto para o usuário) ou null. */
+export function validateForwards(list: Forward[] | undefined): string | null {
+  const seen = new Set<number>();
+  const portOk = (n: unknown) => Number.isInteger(n) && (n as number) >= 1 && (n as number) <= 65535;
+  for (const f of list ?? []) {
+    if (!portOk(f.bind_port)) return "Túnel: a porta local deve ser entre 1 e 65535";
+    if (seen.has(f.bind_port)) return `Túnel: a porta local ${f.bind_port} aparece em mais de um túnel`;
+    seen.add(f.bind_port);
+    if (f.kind === "local") {
+      if (!(f.dest_host ?? "").trim()) return `Túnel da porta ${f.bind_port}: informe o host de destino`;
+      if (!portOk(f.dest_port)) return `Túnel da porta ${f.bind_port}: a porta de destino deve ser entre 1 e 65535`;
+    }
+  }
+  return null;
+}
+
 export function validateConnection(c: Connection, inheritsUser = false): string | null {
   const inh = c.inherit ?? NO_INHERIT;
   if (!c.name.trim()) return "Informe um nome";
@@ -139,5 +160,5 @@ export function validateConnection(c: Connection, inheritsUser = false): string 
   if (!inh.port && (!Number.isInteger(c.port) || c.port < 1 || c.port > 65535)) return "Porta inválida (1–65535)";
   if (!inheritsUser && !c.user.trim()) return "Informe o usuário";
   if (!inh.startup_script) { const e = validateScript(c.startup_script); if (e) return e; }
-  return null;
+  return validateForwards(c.forwards);
 }

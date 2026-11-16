@@ -26,6 +26,8 @@ import { AssistList } from "./AssistList";
 import { useAskPrompt } from "../lib/prompt-context";
 import { StartupRunner, scriptLines, validateScript } from "../lib/startup-script";
 import { looksLikeShellPrompt } from "../lib/secrets";
+import { describeForward } from "../lib/inherit";
+import type { ForwardStatus } from "../types";
 
 export interface TerminalParams {
   connId: string;
@@ -62,6 +64,8 @@ export function TerminalPane({ params, api: panel }: IDockviewPanelProps<Termina
   const [assistNote, setAssistNote] = useState<string | null>(null);
   /** Arquivo de log da sessão (null = não está gravando). */
   const [logPath, setLogPath] = useState<string | null>(null);
+  /** Túneis da conexão e se cada um conseguiu escutar. */
+  const [forwards, setForwards] = useState<ForwardStatus[]>([]);
   /** Script de inicialização em andamento (linha atual e total) e o aviso de por que ele parou. */
   const [scriptRun, setScriptRun] = useState<{ step: number; total: number } | null>(null);
   const [scriptNote, setScriptNote] = useState<string | null>(null);
@@ -144,6 +148,7 @@ export function TerminalPane({ params, api: panel }: IDockviewPanelProps<Termina
         askPrompt: (req) => askPromptRef.current(req, abort.signal),
         onState: setState,
         onLog: setLogPath,
+        onForwards: setForwards,
         // O terminal (re)iniciou: roda o script de inicialização da conexão (o da pasta, se herdado), de novo a cada reconexão.
         onReady: () => {
           runnerRef.current?.cancel();
@@ -340,6 +345,14 @@ export function TerminalPane({ params, api: panel }: IDockviewPanelProps<Termina
       }}
     >
       <div ref={ref} className="term-host" style={{ background: scheme.background }} />
+      {forwards.length > 0 && (
+        <div
+          className={`fwd-badge${forwards.some((f) => f.error) ? " bad" : ""}`} role="status" aria-label="Túneis da conexão"
+          title={forwards.map((f) => `${f.error ? "✗" : "✓"} ${describeForward(f.forward)}${f.error ? `\n   ${f.error}` : ""}`).join("\n")}
+        >
+          ⇄ {forwards.filter((f) => !f.error).length}/{forwards.length}
+        </div>
+      )}
       {logPath && (
         <button
           type="button" className="rec-badge" aria-label="Sessão sendo gravada em log"

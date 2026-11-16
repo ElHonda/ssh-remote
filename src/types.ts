@@ -74,6 +74,23 @@ export interface Connection {
   log_cleanup?: boolean;
   /** Script de inicialização: linhas digitadas na sessão sempre que o terminal inicia (inclusive ao reconectar). */
   startup_script?: string | null;
+  /** Túneis (port forwarding) desta conexão; abrem com a sessão. Não são herdados nem importados. */
+  forwards?: Forward[];
+}
+
+/** Túnel local (-L: porta local → host:porta visto pelo servidor) ou dinâmico (-D: proxy SOCKS5 local). */
+export interface Forward {
+  kind: "local" | "dynamic";
+  /** Porta onde escuta em 127.0.0.1. */
+  bind_port: number;
+  dest_host?: string;
+  dest_port?: number;
+}
+
+/** Resultado de abrir um túnel: `error` vazio = escutando. */
+export interface ForwardStatus {
+  forward: Forward;
+  error: string | null;
 }
 
 export type Node = Folder | Connection;
