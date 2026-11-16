@@ -294,6 +294,12 @@
     const s = { prompt: b.prompt, id: a.sessionId, host: hostnameOf(found.conn), user: eff.user.value || "usuario", line: "", out: a.onOutput, close: a.onClose, alive: true, connId: a.id };
     mem.sessions.set(a.sessionId, s);
     setTimeout(() => s.alive && emit(s.out, bytes(banner(s))), 30);
+    // Túneis da conexão: a porta 22 simula «porta ocupada»; os demais escutam.
+    const fwds = found.conn.forwards ?? [];
+    if (fwds.length && a.onForward) {
+      const status = fwds.map((f) => ({ forward: f, error: f.bind_port === 22 ? `não foi possível escutar em 127.0.0.1:${f.bind_port}: Address already in use (os error 98)` : null }));
+      setTimeout(() => s.alive && emit(a.onForward, status), 40);
+    }
     // Log da sessão: a conexão vence a preferência global (padrão: ligado), como no backend.
     const st = disk.settings ?? {};
     const on = found.conn.session_log ?? st.session_log ?? true;

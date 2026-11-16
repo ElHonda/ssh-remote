@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   authSummary, completedHost, defaultsFromForm, emptyDefaultsForm, folderPasswordAction, formFromDefaults,
-  hostPartProblem, inheritedHint, validateConnection, validateDefaultsForm, type DefaultsForm,
+  describeForward, hostPartProblem, inheritedHint, validateConnection, validateForwards, validateDefaultsForm, type DefaultsForm,
 } from "./inherit";
 import { isNoop, plural, summaryLines } from "./format";
 import { NO_INHERIT, type Connection, type FolderDefaults, type MergeSummary } from "../types";
@@ -199,5 +199,28 @@ describe("prefixo e sufixo de host da pasta", () => {
     expect(completedHost("web", undefined, ".corp.local")).toBe("web.corp.local");
     expect(completedHost("21", "10.51.", ".x")).toBe("10.51.21.x");
     expect(completedHost("host", null, null)).toBe("host");
+  });
+});
+
+describe("túneis (port forwarding)", () => {
+  const local = { kind: "local" as const, bind_port: 8080, dest_host: "db", dest_port: 5432 };
+  it("descreve cada túnel", () => {
+    expect(describeForward(local)).toBe("127.0.0.1:8080 → db:5432");
+    expect(describeForward({ kind: "dynamic", bind_port: 1080 })).toBe("SOCKS5 em 127.0.0.1:1080");
+  });
+  it("aceita túneis válidos e a lista vazia", () => {
+    expect(validateForwards(undefined)).toBeNull();
+    expect(validateForwards([local, { kind: "dynamic", bind_port: 1080 }])).toBeNull();
+  });
+  it("explica o que falta ou está repetido", () => {
+    expect(validateForwards([{ ...local, bind_port: 0 }])).toMatch(/porta local/);
+    expect(validateForwards([{ ...local, bind_port: 70000 }])).toMatch(/porta local/);
+    expect(validateForwards([local, { kind: "dynamic", bind_port: 8080 }])).toMatch(/mais de um túnel/);
+    expect(validateForwards([{ ...local, dest_host: "  " }])).toMatch(/host de destino/);
+    expect(validateForwards([{ ...local, dest_port: 0 }])).toMatch(/porta de destino/);
+  });
+  it("a validação da conexão inclui os túneis", () => {
+    const c = { id: "a", name: "a", host: "h", port: 22, user: "u", protocol: "ssh2", forwards: [{ ...local, dest_port: 0 }] } as Connection;
+    expect(validateConnection(c)).toMatch(/porta de destino/);
   });
 });

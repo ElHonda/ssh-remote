@@ -1,5 +1,5 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
-import type { CmdError, Effective, FolderView, ImportPreview, MergeMode, Node, PromptRequest, Settings, Snippet } from "../types";
+import type { CmdError, Effective, ForwardStatus, FolderView, ImportPreview, MergeMode, Node, PromptRequest, Settings, Snippet } from "../types";
 import type { CloseInfo, SessionApi } from "./session";
 import type { SftpEntry } from "./sftp";
 
@@ -122,12 +122,15 @@ export const api = {
   sessionOpen: (
     id: string, sessionId: string, cols: number, rows: number, passphrase: string | undefined,
     onOutput: (b: Uint8Array) => void, onClose: (info: CloseInfo) => void, askPrompt: AskPromptFn,
+    onForwards: (status: ForwardStatus[]) => void = () => undefined,
   ) => {
     const out = new Channel<ArrayBuffer>();
     out.onmessage = (m) => onOutput(new Uint8Array(m));
     const close = new Channel<CloseInfo>();
     close.onmessage = onClose;
-    return invoke<string | null>("session_open", { id, sessionId, cols, rows, passphrase, onOutput: out, onClose: close, onPrompt: promptChannel(askPrompt) });
+    const fwd = new Channel<ForwardStatus[]>();
+    fwd.onmessage = onForwards;
+    return invoke<string | null>("session_open", { id, sessionId, cols, rows, passphrase, onOutput: out, onClose: close, onPrompt: promptChannel(askPrompt), onForward: fwd });
   },
 };
 
@@ -136,8 +139,8 @@ export const asCmdError = (e: unknown): CmdError =>
 
 /** Adaptador do backend Tauri para o `SessionController`. */
 export const sessionApi: SessionApi = {
-  open: (connId, sessionId, cols, rows, passphrase, onOutput, onClose, askPrompt) =>
-    api.sessionOpen(connId, sessionId, cols, rows, passphrase, onOutput, onClose, askPrompt),
+  open: (connId, sessionId, cols, rows, passphrase, onOutput, onClose, askPrompt, onForwards) =>
+    api.sessionOpen(connId, sessionId, cols, rows, passphrase, onOutput, onClose, askPrompt, onForwards),
   write: (sessionId, data) => void api.sessionWrite(sessionId, Array.from(data)),
   resize: (sessionId, cols, rows) => void api.sessionResize(sessionId, cols, rows),
   close: (sessionId) => api.sessionClose(sessionId),

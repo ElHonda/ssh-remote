@@ -3,7 +3,7 @@ import {
   BACKOFF_MS, MAX_AUTO_ATTEMPTS, STABLE_AFTER_MS, SessionController, backoffMs,
   type CloseInfo, type SessionApi, type SessionState, type SessionUi,
 } from "./session";
-import type { CmdError, PromptRequest } from "../types";
+import type { CmdError, ForwardStatus, PromptRequest } from "../types";
 
 interface PendingOpen {
   sessionId: string;
@@ -25,10 +25,13 @@ class FakeApi implements SessionApi {
   live = new Set<string>();
   autoResolve = false;
   logPath: string | null = null;
+  forwardsCb: ((s: ForwardStatus[]) => void) | undefined;
 
   open(_c: string, sessionId: string, _cols: number, _rows: number, passphrase: string | undefined,
     onOutput: (b: Uint8Array) => void, onClose: (i: CloseInfo) => void,
-    askPrompt: (r: PromptRequest) => Promise<string[] | null>): Promise<string | null | void> {
+    askPrompt: (r: PromptRequest) => Promise<string[] | null>,
+    onForwards?: (s: ForwardStatus[]) => void): Promise<string | null | void> {
+    this.forwardsCb = onForwards;
     return new Promise<string | null | void>((resolve, reject) => {
       const p: PendingOpen = {
         sessionId, passphrase, onOutput, onClose, askPrompt, settled: false,
@@ -63,6 +66,8 @@ class FakeUi implements SessionUi {
   async confirmTrust(host: string, port: number, fp: string) { this.trustAsked.push({ host, port, fp }); return this.trustAnswers.shift() ?? true; }
   async askPrompt(r: PromptRequest) { this.prompts.push(r); return this.promptAnswers.shift() ?? null; }
   async askPassphrase() { this.passphraseAsked++; return this.passphraseAnswers.shift() ?? null; }
+  forwards: unknown[][] = [];
+  onForwards(f: unknown[]) { this.forwards.push(f); }
   logs: (string | null)[] = [];
   onLog(p: string | null) { this.logs.push(p); }
   onState(s: SessionState) { this.states.push(s); }
@@ -114,6 +119,39 @@ describe("log da sessão", () => {
   it("sem log (desligado), informa null", async () => {
     const m = await connected();
     expect(m.ui.logs.at(-1)).toBeNull();
+  });
+});
+
+describe("túneis da sessão", () => {
+  const status: ForwardStatus[] = [
+    { forward: { kind: "local", bind_port: 8080, dest_host: "db", dest_port: 5432 }, error: null },
+    { forward: { kind: "dynamic", bind_port: 1080 }, error: "porta em uso" },
+  ];
+
+  it("repassa o resultado ao abrir e esvazia quando a sessão acaba", async () => {
+    const m = make();
+    m.c.start();
+    await settle();
+    m.api.last.resolve();
+    m.api.forwardsCb?.(status);
+    await settle();
+    expect(m.ui.forwards.at(-1)).toEqual(status);
+    m.api.remoteClose(m.api.last, { kind: "exited", code: 0 });
+    await settle();
+    expect(m.ui.forwards.at(-1)).toEqual([]);
+  });
+
+  it("ignora o resultado de uma sessão que já foi substituída", async () => {
+    const m = make();
+    m.c.start();
+    await settle();
+    const old = m.api.forwardsCb;
+    m.api.last.resolve();
+    await settle();
+    m.c.dispose();
+    const before = m.ui.forwards.length;
+    old?.(status);
+    expect(m.ui.forwards.length).toBe(before);
   });
 });
 
