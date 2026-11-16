@@ -42,6 +42,37 @@ pub fn save_connections(c: &Connections) -> std::io::Result<()> {
     )
 }
 
+/// Sincronização por pasta compartilhada (`sync.json`): pasta escolhida e quando foi a última vez.
+#[derive(Serialize, Deserialize, Default, Clone, Debug, PartialEq)]
+pub struct SyncConfig {
+    pub dir: String,
+    #[serde(default)]
+    pub last_sync: Option<String>,
+}
+
+pub fn load_sync_config() -> SyncConfig {
+    std::fs::read(data_dir().join("sync.json"))
+        .ok()
+        .and_then(|b| serde_json::from_slice(&b).ok())
+        .unwrap_or_default()
+}
+
+pub fn save_sync_config(c: &SyncConfig) -> std::io::Result<()> {
+    write_atomic(
+        &data_dir().join("sync.json"),
+        &serde_json::to_vec_pretty(c).unwrap(),
+    )
+}
+
+/// A «base» da última sincronização (cifrada), usada na mesclagem de três pontas.
+pub fn sync_base_path() -> PathBuf {
+    data_dir().join("sync_base.bin")
+}
+
+pub fn write_bytes_atomic(path: &std::path::Path, bytes: &[u8]) -> std::io::Result<()> {
+    write_atomic(&path.to_path_buf(), bytes)
+}
+
 /// known_hosts próprio: "host:porta" -> fingerprint SHA256.
 pub type KnownHosts = HashMap<String, String>;
 

@@ -11,6 +11,7 @@ pub mod sessions;
 pub mod snippets;
 pub mod ssh;
 pub mod store;
+pub mod sync;
 pub mod target;
 pub mod vault;
 
@@ -38,6 +39,10 @@ pub fn run() {
             commands::save_settings,
             commands::list_connections,
             commands::save_connections,
+            commands::sync_status,
+            commands::sync_setup,
+            commands::sync_disable,
+            commands::sync_now,
             commands::import_preview,
             commands::import_mremoteng,
             commands::load_history,

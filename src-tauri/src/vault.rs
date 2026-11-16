@@ -34,7 +34,7 @@ pub struct Vault {
     secrets: HashMap<String, String>,
 }
 
-fn derive(password: &str, salt: &[u8]) -> Result<[u8; 32], VaultError> {
+pub(crate) fn derive(password: &str, salt: &[u8]) -> Result<[u8; 32], VaultError> {
     let mut key = [0u8; 32];
     Argon2::default()
         .hash_password_into(password.as_bytes(), salt, &mut key)
