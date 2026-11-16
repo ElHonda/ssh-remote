@@ -2037,8 +2037,8 @@ try {
     await page.getByRole("tab", { name: "Logs das sessões" }).click();
     return page.getByRole("dialog", { name: "Preferências" });
   };
-  /** Abre a edição da conexão (na aba pedida; o formulário tem abas: Geral, Acesso, Terminal e Logs). */
-  const editConn = async (page: Page, name: string, tab: "Geral" | "Acesso" | "Terminal" | "Logs" = "Geral") => {
+  /** Abre a edição da conexão (na aba pedida; o formulário tem abas: Geral, Acesso, Terminal, Túneis e Logs). */
+  const editConn = async (page: Page, name: string, tab: "Geral" | "Acesso" | "Terminal" | "Túneis" | "Logs" = "Geral") => {
     await treeRow(page, name).hover();
     await treeRow(page, name).getByTitle("Editar").click();
     const dlg = page.locator(".modal").first();
@@ -2200,13 +2200,13 @@ try {
     await expect(f).toContainText("prefixo do host só pode ter");
   });
 
-  await scenario("edição da conexão: abas Geral, Acesso, Terminal e Logs, de tamanho fixo e sem rolagem horizontal", async (page) => {
+  await scenario("edição da conexão: abas Geral, Acesso, Terminal, Túneis e Logs, de tamanho fixo e sem rolagem horizontal", async (page) => {
     const dlg = await editConn(page, "web-01");
     const tabs = dlg.getByRole("tablist", { name: "Seções da conexão" }).getByRole("tab");
-    await expect(tabs).toHaveText(["Geral", "Acesso", "Terminal", "Logs"]);
+    await expect(tabs).toHaveText(["Geral", "Acesso", "Terminal", "Túneis", "Logs"]);
     await expect(tabs.first()).toHaveAttribute("aria-selected", "true");
     const height = (await dlg.boundingBox())!.height;
-    for (const name of ["Acesso", "Terminal", "Logs", "Geral"]) {
+    for (const name of ["Acesso", "Terminal", "Túneis", "Logs", "Geral"]) {
       await dlg.getByRole("tab", { name }).click();
       await expect(dlg.getByRole("tabpanel")).toHaveCount(1);
       expect(Math.abs((await dlg.boundingBox())!.height - height)).toBeLessThan(2);
@@ -2989,6 +2989,57 @@ try {
     await expect(complete(page)).toHaveCount(0);
     await expect(note(page)).toContainText("resposta a um pedido de senha");
   }, withGit);
+
+  // ---- túneis (port forwarding) ----
+  const savedForwards = async (page: Page, id: string) => (find((await disk(page)).roots, (n) => n.id === id) as { forwards?: unknown[] }).forwards ?? [];
+  const addTunnel = async (dlg: ReturnType<Page["locator"]>, i: number, kind: "Local" | "SOCKS5", port: string, host = "", dest = "") => {
+    await dlg.getByRole("button", { name: "Adicionar túnel" }).click();
+    const row = dlg.getByRole("group", { name: `Túnel ${i}` });
+    await row.getByLabel("Tipo do túnel").selectOption({ label: kind });
+    await row.getByLabel("Porta local").fill(port);
+    if (kind === "Local") { await row.getByLabel("Host de destino").fill(host); await row.getByLabel("Porta de destino").fill(dest); }
+  };
+
+  await scenario("túneis: salva local e SOCKS5 na conexão e o selo mostra quantos estão escutando", async (page) => {
+    const dlg = await editConn(page, "web-01", "Túneis");
+    await addTunnel(dlg, 1, "Local", "8080", "db.interno", "5432");
+    await addTunnel(dlg, 2, "SOCKS5", "1080");
+    await addTunnel(dlg, 3, "Local", "22", "x", "1"); // o mock simula porta ocupada
+    await dlg.getByRole("button", { name: "Salvar" }).click();
+    await expect.poll(async () => (await savedForwards(page, "web-01")).length).toBe(3);
+    expect((await savedForwards(page, "web-01"))[0]).toMatchObject({ kind: "local", bind_port: 8080, dest_host: "db.interno", dest_port: 5432 });
+    await openSession(page, "web-01");
+    const badge = page.locator(".fwd-badge");
+    await expect(badge).toHaveText(/2\/3/);
+    await expect(badge).toHaveClass(/bad/);
+    await expect(badge).toHaveAttribute("title", /8080 → db\.interno:5432/);
+    await expect(badge).toHaveAttribute("title", /Address already in use/);
+  });
+
+  await scenario("túneis: sem túneis não há selo; remover tira da conexão", async (page) => {
+    const dlg = await editConn(page, "web-01", "Túneis");
+    await addTunnel(dlg, 1, "SOCKS5", "1080");
+    await dlg.getByRole("button", { name: "Salvar" }).click();
+    await expect.poll(async () => (await savedForwards(page, "web-01")).length).toBe(1);
+    const again = await editConn(page, "web-01", "Túneis");
+    await again.getByRole("button", { name: "Remover túnel 1" }).click();
+    await again.getByRole("button", { name: "Salvar" }).click();
+    await expect.poll(async () => (await savedForwards(page, "web-01")).length).toBe(0);
+    await openSession(page, "web-01");
+    await expect(page.locator(".xterm").last()).toBeVisible();
+    await expect(page.locator(".fwd-badge")).toHaveCount(0);
+  });
+
+  await scenario("túneis: dado incompleto leva à aba Túneis e explica", async (page) => {
+    const dlg = await editConn(page, "web-01");
+    await dlg.getByRole("tab", { name: "Túneis" }).click();
+    await addTunnel(dlg, 1, "Local", "8080", "", "5432");
+    await dlg.getByRole("tab", { name: "Geral" }).click();
+    await dlg.getByRole("button", { name: "Salvar" }).click();
+    await expect(dlg.getByRole("tab", { name: "Túneis" })).toHaveAttribute("aria-selected", "true");
+    await expect(dlg.locator(".error")).toContainText("host de destino");
+    expect(await savedForwards(page, "web-01")).toHaveLength(0);
+  });
 
 } finally {
   await browser.close();
