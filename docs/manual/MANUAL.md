@@ -29,6 +29,7 @@ Versão 0.1.0. Este manual é gerado automaticamente (`mise run docs`): não edi
 23. [Arquivos em dois painéis (estilo WinSCP)](#23-arquivos-em-dois-paineis-estilo-winscp)
 24. [Logs das sessões](#24-logs-das-sessoes)
 25. [Script de inicialização do terminal](#25-script-de-inicializacao-do-terminal)
+26. [Túneis (port forwarding)](#26-tuneis-port-forwarding)
 
 ## 1. Conhecendo a tela
 
@@ -890,11 +891,15 @@ Digite o começo e aperte **Ctrl+Espaço**: a lista mostra os comandos lembrados
 
 Em **Preferências > Assistente de comandos > Gerenciar comandos…**: busque, **fixe** (o comando aparece primeiro nas sugestões), adicione, edite, copie para outra conexão, crie um **snippet** ou remova. Veja o capítulo *Assistente de comandos*.
 
-### 13.20 O aplicativo lembra o que eu digito? E as senhas?
+### 13.20 Como acesso um banco de dados ou painel que só o servidor enxerga?
+
+Crie um **túnel** na aba **Túneis** da conexão: uma **porta local** vira o **host:porta** que o servidor enxerga (ou um proxy **SOCKS5**). Escuta só em **127.0.0.1** e fecha com a sessão. Veja o capítulo *Túneis*.
+
+### 13.21 O aplicativo lembra o que eu digito? E as senhas?
 
 Lembra **os comandos** (para sugerir e repetir), só **neste computador**, e nunca grava **senhas**: o que se digita depois de um pedido de senha, comandos com tokens ou senhas e linhas que começam com espaço ficam de fora. Dá para desligar, guardar só na memória ou apagar tudo em **Preferências > Assistente de comandos**. Veja o capítulo *Lembrar e sugerir comandos*.
 
-### 13.21 Atalhos e gestos úteis
+### 13.22 Atalhos e gestos úteis
 
 | Quero… | Faça |
 |---|---|
@@ -915,7 +920,7 @@ Lembra **os comandos** (para sugerir e repetir), só **neste computador**, e nun
 | Mover conexões entre pastas | **Arraste** e solte na pasta |
 | Ver o que vale numa conexão que herda | **Editar** na conexão |
 
-### 13.22 Atalhos de teclado
+### 13.23 Atalhos de teclado
 
 Os atalhos do aplicativo usam **Ctrl+Shift+…** para **não tomar** as teclas que os programas de terminal usam (Ctrl+C, Ctrl+D, Ctrl+W, Ctrl+F…).
 
@@ -937,7 +942,7 @@ Os atalhos do aplicativo usam **Ctrl+Shift+…** para **não tomar** as teclas q
 
 Com uma caixa de diálogo aberta, os atalhos ficam desativados.
 
-### 13.23 O que este aplicativo ainda não faz
+### 13.24 O que este aplicativo ainda não faz
 
 Hoje ele **não** faz transferência de arquivos (SFTP) nem redirecionamento de portas. Também não abre RDP ou VNC: é só SSH.
 
@@ -1501,3 +1506,34 @@ Uma **pasta** também pode definir o script (em **Padrões da pasta**). As conex
 > **Atenção:** **Importar** um arquivo (do mRemoteNG, do `~/.ssh/config` ou um JSON exportado) **nunca traz scripts**: eles são descartados e o relatório avisa. Assim, um arquivo de terceiros não consegue fazer o aplicativo digitar comandos nos seus servidores. A **exportação** mantém os scripts, mas ao importar de volta é preciso reescrevê-los.
 
 > **Dica:** O **Testar** da conexão **nunca roda o script**: ele só autentica e desconecta.
+
+## 26. Túneis (port forwarding)
+
+Precisa acessar um banco de dados, um painel web ou outro serviço que só o servidor enxerga? Um **túnel** leva uma porta do **seu computador** até lá, pela própria conexão SSH. Os túneis ficam salvos **na conexão**, abrem **junto com a sessão** e fecham quando ela termina. O aplicativo **não executa nada no servidor**: só abre os canais do SSH.
+
+### 26.1 Criando túneis
+
+No formulário da conexão, abra a aba **Túneis** e use **Adicionar túnel**. O tipo **Local** leva uma **porta local** até um **host e porta** como o **servidor** os enxerga (por exemplo, o banco `db.interno:5432` aparece em `127.0.0.1:5433`). O tipo **SOCKS5** cria um **proxy local**: configure o navegador para usá-lo e o tráfego sai pelo servidor.
+
+![Criando túneis](img/26-criar.png)
+
+**Na imagem:**
+
+1. Local: porta daqui → host:porta visto pelo servidor.
+2. SOCKS5: proxy em 127.0.0.1 que sai pelo servidor.
+
+> **Atenção:** Os túneis escutam **só em 127.0.0.1**: outras máquinas da rede **não** conseguem usá-los. A **porta local** precisa estar livre e **não pode se repetir** na mesma conexão.
+
+> **Dica:** Túneis **não são herdados** das pastas e **não vêm** das importações (JSON, mRemoteNG, ssh_config): cada conexão guarda os seus.
+
+### 26.2 Túneis ativos
+
+Ao conectar, o painel mostra o selo **⇄ 2/2**: quantos túneis conseguiram escutar, do total. Passe o mouse para ver a lista. Se uma porta já estiver em uso, o selo fica **vermelho** e o aviso diz qual túnel falhou; **os outros continuam funcionando**. Ao **reconectar**, os túneis abrem de novo.
+
+![Túneis ativos](img/26-ativos.png)
+
+**Na imagem:**
+
+1. Túneis escutando / total. O mouse mostra cada um.
+
+> **Dica:** Fechar a sessão (ou perder a conexão) **fecha os túneis**; as conexões que passavam por eles são encerradas.
