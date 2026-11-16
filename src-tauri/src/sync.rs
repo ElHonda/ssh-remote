@@ -448,6 +448,47 @@ pub fn plan(
     })
 }
 
+/// Sincroniza de ponta a ponta. Ordem: cofre, árvore daqui (`save_roots`), arquivo da pasta e por
+/// fim a base. Se algo falhar no meio, a base antiga continua e a próxima sincronização refaz a
+/// mesclagem sem perder nada.
+pub fn run(
+    dir: &std::path::Path,
+    base_path: &std::path::Path,
+    password: &str,
+    local_roots: &[Node],
+    vault: &mut crate::vault::Vault,
+    save_roots: &dyn Fn(&[Node]) -> std::io::Result<()>,
+) -> Result<(Vec<Node>, SyncSummary), String> {
+    let file = dir.join(FILE_NAME);
+    let remote = match std::fs::read(&file) {
+        Ok(b) => Some(b),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+        Err(e) => return Err(e.to_string()),
+    };
+    let base = std::fs::read(base_path).ok();
+    let secret_of = |r: &str| vault.get(r).map(str::to_string);
+    let out = plan(
+        password,
+        base.as_deref(),
+        remote.as_deref(),
+        local_roots,
+        &secret_of,
+    )
+    .map_err(|e| e.to_string())?;
+    if !out.set_secrets.is_empty() {
+        vault
+            .set_many(out.set_secrets.clone())
+            .map_err(|e| e.to_string())?;
+    }
+    for r in &out.remove_secrets {
+        vault.remove(r).map_err(|e| e.to_string())?;
+    }
+    save_roots(&out.roots).map_err(|e| e.to_string())?;
+    crate::store::write_bytes_atomic(&file, &out.remote_bytes).map_err(|e| e.to_string())?;
+    crate::store::write_bytes_atomic(base_path, &out.base_bytes).map_err(|e| e.to_string())?;
+    Ok((out.roots, out.summary))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -693,6 +734,121 @@ mod tests {
         )
         .unwrap();
         assert_eq!(names(&o4.roots).len(), 2);
+    }
+
+    struct Tmp(std::path::PathBuf);
+    impl Drop for Tmp {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+    fn tmp() -> Tmp {
+        let d = std::env::temp_dir().join(format!("sync-test-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&d).unwrap();
+        Tmp(d)
+    }
+
+    /// Uma «máquina»: cofre, árvore e base próprios; a pasta compartilhada é de todas.
+    struct Machine {
+        dir: Tmp,
+        vault: crate::vault::Vault,
+        roots: std::cell::RefCell<Vec<Node>>,
+    }
+    impl Machine {
+        fn new(roots: Vec<Node>, secrets: &[(&str, &str)]) -> Self {
+            let dir = tmp();
+            let mut vault = crate::vault::Vault::open(&dir.0.join("vault.json"), "m").unwrap();
+            vault
+                .set_many(
+                    secrets
+                        .iter()
+                        .map(|(a, b)| (a.to_string(), b.to_string()))
+                        .collect(),
+                )
+                .unwrap();
+            Machine {
+                dir,
+                vault,
+                roots: roots.into(),
+            }
+        }
+        fn sync(&mut self, shared: &std::path::Path) -> SyncSummary {
+            let local = self.roots.borrow().clone();
+            let cell = &self.roots;
+            let (roots, sum) = run(
+                shared,
+                &self.dir.0.join("base.bin"),
+                "senha-sync",
+                &local,
+                &mut self.vault,
+                &|r| {
+                    *cell.borrow_mut() = r.to_vec();
+                    Ok(())
+                },
+            )
+            .unwrap();
+            assert_eq!(roots, *self.roots.borrow());
+            sum
+        }
+    }
+
+    #[test]
+    fn two_machines_converge_through_the_shared_folder_including_secrets_and_deletions() {
+        let shared = tmp();
+        let mut a = Machine::new(
+            vec![conn("a", "a", true), conn("b", "b", false)],
+            &[("a", "pw-a")],
+        );
+        let mut b = Machine::new(vec![conn("c", "c", true)], &[("c", "pw-c")]);
+        a.sync(&shared.0);
+        let s = b.sync(&shared.0);
+        assert_eq!(s.added_here, 2);
+        a.sync(&shared.0);
+        assert_eq!(names(&a.roots.borrow()), names(&b.roots.borrow()));
+        assert_eq!(b.vault.get("a"), Some("pw-a"));
+        assert_eq!(a.vault.get("c"), Some("pw-c"));
+        // Apaga «b» em B e muda a senha de «a» em A.
+        let kept: Vec<Node> = b
+            .roots
+            .borrow()
+            .iter()
+            .filter(|n| node_id(n) != "b")
+            .cloned()
+            .collect();
+        *b.roots.borrow_mut() = kept;
+        a.vault
+            .set_many([("a".to_string(), "pw-a2".to_string())].into())
+            .unwrap();
+        a.sync(&shared.0); // envia a nova senha
+        b.sync(&shared.0); // recebe a senha e envia a remoção
+        assert_eq!(b.vault.get("a"), Some("pw-a2"));
+        let s = a.sync(&shared.0);
+        assert_eq!(s.removed_here, 1);
+        assert_eq!(names(&a.roots.borrow()), names(&b.roots.borrow()));
+        assert!(!names(&a.roots.borrow()).contains(&"b".to_string()));
+        // Sem mudanças: nada a fazer em nenhuma das duas.
+        assert_eq!(b.sync(&shared.0), SyncSummary::default());
+        assert_eq!(a.sync(&shared.0), SyncSummary::default());
+    }
+
+    #[test]
+    fn wrong_password_on_an_existing_file_changes_nothing_here() {
+        let shared = tmp();
+        let mut a = Machine::new(vec![conn("a", "a", false)], &[]);
+        a.sync(&shared.0);
+        let mut b = Machine::new(vec![conn("x", "x", false)], &[]);
+        let before = b.roots.borrow().clone();
+        let r = run(
+            &shared.0,
+            &b.dir.0.join("base.bin"),
+            "errada",
+            &before,
+            &mut b.vault,
+            &|_| Ok(()),
+        );
+        assert!(r.is_err());
+        assert_eq!(*b.roots.borrow(), before);
+        assert!(!b.dir.0.join("base.bin").exists());
     }
 
     #[test]
