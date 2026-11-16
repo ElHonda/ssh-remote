@@ -1098,6 +1098,8 @@ export default function App() {
       {modal?.kind === "prefs" && (
         <PreferencesDialog
           vault={vault}
+          ensureVault={ensureVault}
+          onSynced={async () => { setNodes(await api.listConnections()); await refreshEffective(); }}
           onManageCommands={() => setModal({ kind: "commands" })}
           onClearHistory={async () => {
             const { ok } = await confirm({

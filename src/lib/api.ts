@@ -1,5 +1,5 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
-import type { CmdError, Effective, ForwardStatus, FolderView, ImportPreview, MergeMode, Node, PromptRequest, Settings, Snippet } from "../types";
+import type { CmdError, Effective, ForwardStatus, FolderView, ImportPreview, MergeMode, Node, PromptRequest, Settings, Snippet, SyncReport, SyncStatus } from "../types";
 import type { CloseInfo, SessionApi } from "./session";
 import type { SftpEntry } from "./sftp";
 
@@ -113,6 +113,11 @@ export const api = {
     ch.onmessage = onProgress;
     return invoke<CopySummary>("fs_copy", { srcEp, srcDir, name, dstEp, dstDir, existing, transferId, onProgress: ch });
   },
+  /** Sincronização por pasta compartilhada: estado, ligar (pasta + senha), desligar e sincronizar agora. */
+  syncStatus: () => invoke<SyncStatus>("sync_status"),
+  syncSetup: (dir: string, password: string) => invoke<SyncStatus>("sync_setup", { dir, password }),
+  syncDisable: () => invoke<void>("sync_disable"),
+  syncNow: () => invoke<SyncReport>("sync_now"),
   /** Fecha de verdade uma janela separada (o `window.close()` da página não basta em todos os sistemas). */
   closePopout: (id: string) => invoke<void>("close_popout", { id }),
   /** Logs das sessões: onde ficam e quanto ocupam; abrir a pasta; apagar (de uma conexão ou de todas). */

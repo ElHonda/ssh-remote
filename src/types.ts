@@ -104,6 +104,14 @@ export type CmdError =
   | { kind: "auth_cancelled" }
   | { kind: "message"; message: string };
 
+/** Sincronização por pasta compartilhada. */
+export interface SyncStatus { configured: boolean; dir: string; last_sync: string | null; dir_ok: boolean }
+export interface SyncSummary {
+  added_here: number; updated_here: number; removed_here: number; pushed: number;
+  scripts_from_remote: number; conflicts: string[];
+}
+export interface SyncReport { summary: SyncSummary; last_sync: string }
+
 export interface ImportReport {
   imported: number;
   skipped_non_ssh: number;
