@@ -1127,3 +1127,149 @@ pub fn logs_delete(conn_id: Option<String>) -> LogsDeleted {
         bytes: r.bytes,
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// Sincronização por pasta compartilhada (conexões e senhas, cifradas pela senha de sincronização).
+// ---------------------------------------------------------------------------------------------
+
+#[derive(Serialize)]
+pub struct SyncStatus {
+    pub configured: bool,
+    pub dir: String,
+    pub last_sync: Option<String>,
+    /// A pasta escolhida ainda existe?
+    pub dir_ok: bool,
+}
+
+#[tauri::command]
+pub fn sync_status() -> SyncStatus {
+    let c = store::load_sync_config();
+    SyncStatus {
+        configured: !c.dir.is_empty(),
+        dir_ok: !c.dir.is_empty() && std::path::Path::new(&c.dir).is_dir(),
+        dir: c.dir,
+        last_sync: c.last_sync,
+    }
+}
+
+fn sync_file(dir: &str) -> std::path::PathBuf {
+    std::path::Path::new(dir).join(crate::sync::FILE_NAME)
+}
+
+/// Liga a sincronização: guarda a pasta e a senha (no cofre). Se a pasta já tem o arquivo de outra
+/// máquina, confere a senha antes de aceitar.
+#[tauri::command]
+pub fn sync_setup(
+    state: State<'_, AppState>,
+    dir: String,
+    password: String,
+) -> Result<SyncStatus, CmdError> {
+    let dir = dir.trim().to_string();
+    if password.is_empty() {
+        return Err(msg("Informe a senha de sincronização"));
+    }
+    if !std::path::Path::new(&dir).is_dir() {
+        return Err(msg("A pasta escolhida não existe"));
+    }
+    let mut guard = state.vault.lock().unwrap();
+    let vault = guard.as_mut().ok_or(CmdError::VaultLocked)?;
+    if let Ok(bytes) = std::fs::read(sync_file(&dir)) {
+        crate::sync::open(&password, &bytes).map_err(msg)?;
+    }
+    vault
+        .set_many(HashMap::from([(
+            crate::sync::VAULT_KEY.to_string(),
+            password,
+        )]))
+        .map_err(msg)?;
+    // Outra pasta ou outra senha: a base antiga não vale mais.
+    let _ = std::fs::remove_file(store::sync_base_path());
+    store::save_sync_config(&store::SyncConfig {
+        dir,
+        last_sync: None,
+    })
+    .map_err(msg)?;
+    drop(guard);
+    Ok(sync_status())
+}
+
+/// Desliga a sincronização neste computador (o arquivo na pasta e os dados daqui ficam como estão).
+#[tauri::command]
+pub fn sync_disable(state: State<'_, AppState>) -> Result<(), CmdError> {
+    if let Some(v) = state.vault.lock().unwrap().as_mut() {
+        v.remove(crate::sync::VAULT_KEY).map_err(msg)?;
+    }
+    let _ = std::fs::remove_file(store::sync_base_path());
+    store::save_sync_config(&store::SyncConfig::default()).map_err(msg)
+}
+
+#[derive(Serialize)]
+pub struct SyncReport {
+    pub summary: crate::sync::SyncSummary,
+    pub last_sync: String,
+}
+
+/// Sincroniza agora: mescla, grava as senhas no cofre, a árvore daqui e o arquivo da pasta.
+#[tauri::command]
+pub fn sync_now(state: State<'_, AppState>) -> Result<SyncReport, CmdError> {
+    let cfg = store::load_sync_config();
+    if cfg.dir.is_empty() {
+        return Err(msg("A sincronização não está ligada"));
+    }
+    if !std::path::Path::new(&cfg.dir).is_dir() {
+        return Err(msg(format!(
+            "A pasta de sincronização não está disponível: {}",
+            cfg.dir
+        )));
+    }
+    let mut guard = state.vault.lock().unwrap();
+    let vault = guard.as_mut().ok_or(CmdError::VaultLocked)?;
+    let password = vault
+        .get(crate::sync::VAULT_KEY)
+        .map(str::to_string)
+        .ok_or_else(|| {
+            msg("A senha de sincronização não está no cofre: ligue a sincronização de novo")
+        })?;
+    let file = sync_file(&cfg.dir);
+    let remote = match std::fs::read(&file) {
+        Ok(b) => Some(b),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+        Err(e) => return Err(msg(e)),
+    };
+    let base = std::fs::read(store::sync_base_path()).ok();
+    let local = store::load_connections();
+    let secret_of = |r: &str| vault.get(r).map(str::to_string);
+    let out = crate::sync::plan(
+        &password,
+        base.as_deref(),
+        remote.as_deref(),
+        &local.roots,
+        &secret_of,
+    )
+    .map_err(msg)?;
+    // Ordem: cofre, árvore daqui, arquivo da pasta e por fim a base. Se algo falhar no meio, a base
+    // antiga continua e a próxima sincronização refaz a mesclagem sem perder nada.
+    if !out.set_secrets.is_empty() {
+        vault.set_many(out.set_secrets.clone()).map_err(msg)?;
+    }
+    for r in &out.remove_secrets {
+        vault.remove(r).map_err(msg)?;
+    }
+    store::save_connections(&store::Connections {
+        version: local.version.max(1),
+        roots: out.roots.clone(),
+    })
+    .map_err(msg)?;
+    store::write_bytes_atomic(&file, &out.remote_bytes).map_err(msg)?;
+    store::write_bytes_atomic(&store::sync_base_path(), &out.base_bytes).map_err(msg)?;
+    let last_sync = chrono::Local::now().format("%d/%m/%Y %H:%M").to_string();
+    store::save_sync_config(&store::SyncConfig {
+        dir: cfg.dir,
+        last_sync: Some(last_sync.clone()),
+    })
+    .map_err(msg)?;
+    Ok(SyncReport {
+        summary: out.summary,
+        last_sync,
+    })
+}
