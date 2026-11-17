@@ -3099,6 +3099,39 @@ try {
     expect(JSON.stringify((await disk(page)).roots)).toContain("web-01");
   });
 
+  await scenario("alternar entre abas mantém a rolagem do terminal (no fim, ou onde o usuário deixou)", async (page) => {
+    await openSession(page, "web-01");
+    await openSession(page, "db-01");
+    await tabs(page, "web-01").first().click();
+    const out = page.locator(".xterm-rows").last();
+    for (let i = 0; i < 60; i++) await run(page, `echo linha-${i}`);
+    await expect(out).toContainText("linha-59");
+    const top = () => page.locator(".xterm-viewport").evaluateAll((els) => {
+      const v = els.find((e) => (e as HTMLElement).clientHeight > 0) as HTMLElement;
+      return { st: v.scrollTop, max: v.scrollHeight - v.clientHeight };
+    });
+    // 1) no fim: continua no fim depois de ir e voltar
+    for (let i = 0; i < 3; i++) {
+      await tabs(page, "db-01").first().click();
+      await tabs(page, "web-01").first().click();
+    }
+    await expect.poll(async () => { const t = await top(); return t.max - t.st; }, { message: "parte 1 (no fim)" }).toBeLessThan(3);
+    await expect(out).toContainText("linha-59");
+    // 2) rolando para cima: volta exatamente onde estava
+    await page.waitForTimeout(400); // deixa a restauração da aba assentar
+    await page.locator(".xterm").last().hover();
+    await page.mouse.wheel(0, -400);
+    await expect.poll(async () => (await top()).st).toBeGreaterThan(0);
+    const before = (await top()).st;
+    expect(before).toBeLessThan((await top()).max - 3);
+    for (let i = 0; i < 3; i++) {
+      await tabs(page, "db-01").first().click();
+      await tabs(page, "web-01").first().click();
+    }
+    await page.waitForTimeout(400);
+    await expect.poll(async () => Math.abs((await top()).st - before), { message: "parte 2 (posição do usuário)" }).toBeLessThan(16); // o xterm rola de linha em linha
+  });
+
 } finally {
   await browser.close();
   await server.close();
