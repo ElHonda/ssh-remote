@@ -206,7 +206,49 @@ export function TerminalPane({ params, api: panel }: IDockviewPanelProps<Termina
     const resize = term.onResize(({ cols, rows }) => c.resize(cols, rows));
     const ro = new ResizeObserver(() => fit.fit());
     ro.observe(el);
-    const active = panel.onDidActiveChange(() => fit.fit());
+    // Ao trocar de aba o painel some (display:none) e o navegador zera a rolagem do xterm. Guardamos a posição
+    // enquanto o terminal está visível e a restauramos quando ele volta (no fim, se estava no fim).
+    const scrollMemo = { line: 0, atBottom: true };
+    const isShown = () => el.clientHeight > 0 && el.clientWidth > 0;
+    let settleUntil = 0; // logo depois de reaparecer, o navegador ainda manda a rolagem zerada: não vale como posição do usuário
+    const viewport = () => el.querySelector<HTMLElement>(".xterm-viewport");
+    const remember = () => {
+      if (!isShown()) return;
+      const vp = viewport();
+      if (!vp || !term.rows) return;
+      const b = term.buffer.active;
+      if (Date.now() < settleUntil) return; // eventos da própria restauração (e a rolagem zerada do navegador) não são do usuário
+      // A rolagem feita pelo usuário (roda, barra) só chega aqui pelo DOM: o xterm não dispara onScroll nela.
+      const rowH = vp.scrollHeight / (b.baseY + term.rows); // a altura real de uma linha na rolagem
+      scrollMemo.atBottom = vp.scrollTop + vp.clientHeight >= vp.scrollHeight - 2;
+      scrollMemo.line = vp.scrollTop / rowH; // fracionário: a posição volta ao pixel
+    };
+    const scrollSub = term.onScroll(remember);
+    const writeSub = term.onWriteParsed(remember);
+    const vpEl = viewport();
+    vpEl?.addEventListener("scroll", remember, { passive: true });
+    const restore = () => {
+      if (!isShown()) return;
+      settleUntil = Date.now() + 150;
+      fit.fit();
+      // O xterm acha que já está na linha certa (só a rolagem do DOM foi zerada) e não a reaplica:
+      // força a ida a outra linha e a volta, o que faz o viewport sincronizar com o buffer.
+      const target = scrollMemo.atBottom ? term.buffer.active.baseY : scrollMemo.line;
+      term.scrollToLine(Math.round(target) === 0 ? 1 : 0);
+      term.scrollToLine(Math.round(target));
+      const vp = viewport();
+      const rowH = vp ? vp.scrollHeight / (term.buffer.active.baseY + term.rows) : 0;
+      if (vp && scrollMemo.atBottom) vp.scrollTop = vp.scrollHeight; // o fim exato (sobra de meia linha incluída)
+      else if (vp && rowH) vp.scrollTop = target * rowH;
+    };
+    let wasShown = isShown();
+    const shownRo = new ResizeObserver(() => {
+      const now = isShown();
+      if (now && !wasShown) { requestAnimationFrame(restore); setTimeout(restore, 80); }
+      wasShown = now;
+    });
+    shownRo.observe(el);
+    const active = panel.onDidActiveChange(() => { fit.fit(); requestAnimationFrame(restore); setTimeout(restore, 80); });
     // Mudar de janela (principal <-> janela separada) move o elemento do terminal para outro documento:
     // o xterm precisa recalcular o tamanho e repintar, senão fica em branco até a próxima escrita.
     const moved = panel.onDidLocationChange(() => {
@@ -223,7 +265,7 @@ export function TerminalPane({ params, api: panel }: IDockviewPanelProps<Termina
       selSub.dispose();
       stopReceiving();
       broadcast.forget(panel.id);
-      ro.disconnect(); data.dispose(); resize.dispose(); active.dispose(); moved.dispose(); searchSub.dispose();
+      ro.disconnect(); shownRo.disconnect(); vpEl?.removeEventListener("scroll", remember); scrollSub.dispose(); writeSub.dispose(); data.dispose(); resize.dispose(); active.dispose(); moved.dispose(); searchSub.dispose();
       c.dispose();
       controller.current = null;
       termRef.current = null;
