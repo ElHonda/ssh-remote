@@ -25,7 +25,7 @@ export function AssistList({ view }: { view: AssistView }) {
           {view.details?.[start + i] && <small>{view.details[start + i]}</small>}
         </div>
       ))}
-      <div className="assist-hint">{view.index + 1} de {view.matches.length} · ↑↓ escolhe · Enter/Tab completa · Esc fecha</div>
+      <div className="assist-hint">{view.index + 1} de {view.matches.length} · ↑↓ escolhe · Enter/Tab completa · Del esquece · Esc fecha</div>
     </div>
   );
 }
