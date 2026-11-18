@@ -3132,6 +3132,29 @@ try {
     await expect.poll(async () => Math.abs((await top()).st - before), { message: "parte 2 (posição do usuário)" }).toBeLessThan(16); // o xterm rola de linha em linha
   });
 
+  // ---- script de inicialização a partir de um arquivo .sh ----
+  const setOpen = (page: Page, p: string) => page.evaluate((x) => (window as unknown as { __mock: { setOpenPath(p: string): void } }).__mock.setOpenPath(x), p);
+
+  await scenario("script de inicialização: carregar de um arquivo .sh preenche o campo (sem a linha #!) e vale ao salvar", async (page) => {
+    await setOpen(page, "/home/usuario/inicio.sh");
+    const dlg = await editConn(page, "web-01", "Terminal");
+    await dlg.locator(".fld", { hasText: "Script de inicialização" }).getByLabel("Herdar da pasta").uncheck().catch(() => undefined);
+    await dlg.getByRole("button", { name: "Carregar de um arquivo .sh…" }).click();
+    await expect(scriptField(dlg)).toHaveValue("cd /var/log\nexport AMBIENTE=teste");
+    await dlg.getByRole("button", { name: "Salvar" }).click();
+    await expect.poll(() => savedScript(page, "web-01")).toBe("cd /var/log\nexport AMBIENTE=teste");
+  });
+
+  await scenario("script de inicialização: arquivo ilegível mostra o erro e não mexe no campo", async (page) => {
+    await setOpen(page, "/home/usuario/falta.sh");
+    const dlg = await editConn(page, "web-01", "Terminal");
+    await dlg.locator(".fld", { hasText: "Script de inicialização" }).getByLabel("Herdar da pasta").uncheck().catch(() => undefined);
+    await scriptField(dlg).fill("echo antes");
+    await dlg.getByRole("button", { name: "Carregar de um arquivo .sh…" }).click();
+    await expect(dlg.getByRole("alert")).toContainText("No such file");
+    await expect(scriptField(dlg)).toHaveValue("echo antes");
+  });
+
 } finally {
   await browser.close();
   await server.close();
