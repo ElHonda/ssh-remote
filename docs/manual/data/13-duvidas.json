@@ -111,7 +111,7 @@
     },
     {
       "title": "O aplicativo lembra o que eu digito? E as senhas?",
-      "text": "Lembra **os comandos** (para sugerir e repetir), só **neste computador**, e nunca grava **senhas**: o que se digita depois de um pedido de senha, comandos com tokens ou senhas e linhas que começam com espaço ficam de fora. Dá para desligar, guardar só na memória ou apagar tudo em **Preferências > Assistente de comandos**. Veja o capítulo *Lembrar e sugerir comandos*.",
+      "text": "Lembra **os comandos que deram certo** (para sugerir e repetir; os que mostram erro, como *command not found*, ficam de fora), só **neste computador**, e nunca grava **senhas**: o que se digita depois de um pedido de senha, comandos com tokens ou senhas e linhas que começam com espaço ficam de fora. Dá para desligar, guardar só na memória ou apagar tudo em **Preferências > Assistente de comandos**. Veja o capítulo *Lembrar e sugerir comandos*.",
       "legend": []
     },
     {

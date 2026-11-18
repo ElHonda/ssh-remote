@@ -902,7 +902,7 @@ Em **Preferências > Sincronização**, escolha uma **pasta compartilhada** (Dro
 
 ### 13.22 O aplicativo lembra o que eu digito? E as senhas?
 
-Lembra **os comandos** (para sugerir e repetir), só **neste computador**, e nunca grava **senhas**: o que se digita depois de um pedido de senha, comandos com tokens ou senhas e linhas que começam com espaço ficam de fora. Dá para desligar, guardar só na memória ou apagar tudo em **Preferências > Assistente de comandos**. Veja o capítulo *Lembrar e sugerir comandos*.
+Lembra **os comandos que deram certo** (para sugerir e repetir; os que mostram erro, como *command not found*, ficam de fora), só **neste computador**, e nunca grava **senhas**: o que se digita depois de um pedido de senha, comandos com tokens ou senhas e linhas que começam com espaço ficam de fora. Dá para desligar, guardar só na memória ou apagar tudo em **Preferências > Assistente de comandos**. Veja o capítulo *Lembrar e sugerir comandos*.
 
 ### 13.23 Atalhos e gestos úteis
 
@@ -1298,7 +1298,7 @@ Comece a digitar um comando que você já usou: o **complemento** aparece em **c
 
 ### 21.2 Autocompletar com Ctrl+Espaço
 
-Aperte **Ctrl+Espaço** (como nos editores de código) para abrir o **autocompletar**: uma lista dos comandos lembrados que continuam o que você digitou, **de todas as conexões**. O mesmo comando usado em várias conexões aparece **uma vez**, com as conexões de onde vem e o **total de usos** (por exemplo, *web-01, web-02 · 4×*). **↑ ↓** escolhem, **Enter**, **Tab** ou **→ completam** a linha **sem executar** (você confere e aperta Enter) e **Esc** fecha. A lista se **refina enquanto você digita** (e amplia com Backspace). Também funciona com a linha vazia.
+Aperte **Ctrl+Espaço** (como nos editores de código) para abrir o **autocompletar**: uma lista dos comandos lembrados que continuam o que você digitou, **de todas as conexões**. O mesmo comando usado em várias conexões aparece **uma vez**, com as conexões de onde vem e o **total de usos** (por exemplo, *web-01, web-02 · 4×*). **↑ ↓** escolhem, **Enter**, **Tab** ou **→ completam** a linha **sem executar** (você confere e aperta Enter), **Del** **esquece** o comando escolhido (em todas as conexões) e **Esc** fecha. A lista se **refina enquanto você digita** (e amplia com Backspace). Também funciona com a linha vazia.
 
 ![Autocompletar com Ctrl+Espaço](img/21-autocompletar.png)
 
@@ -1323,6 +1323,8 @@ Em **Preferências > Assistente de comandos** você escolhe **lembrar neste comp
 2. Apaga tudo o que foi lembrado (pede confirmação).
 
 > **Atenção:** **Senhas não são lembradas**: o que você digita depois de um pedido de senha (sudo, ssh…) é ignorado, assim como comandos com **tokens, chaves ou senhas** (por exemplo, \`export API_TOKEN=…\`, \`curl -u usuario:senha\`, \`mysql -pSenha\`) e linhas que **começam com espaço**. Mesmo assim, o histórico fica em um arquivo **sem criptografia** neste computador: se preferir não guardar, use **Só enquanto o aplicativo está aberto**.
+
+> **Atenção:** Só ficam na lista os comandos que **não deram erro**: depois de cada comando, o aplicativo olha a saída e **descarta** o que mostrou mensagens como *command not found*, *No such file or directory*, *Permission denied* ou erros do shell. Ele **não vê o código de saída** (isso exigiria configurar o servidor), então é uma **leitura da mensagem**: um comando que falha **sem escrever nada** ainda é lembrado. Para tirar esse tipo de comando, use **Del** na lista ou a tela *Gerenciar comandos…*.
 
 > **Dica:** O **↑** e o **↓** são **sempre do terminal** (o histórico do servidor): o assistente só usa o **→** (texto cinza) e o **Ctrl+Espaço** (lista).
 
