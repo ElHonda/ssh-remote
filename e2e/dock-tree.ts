@@ -2579,11 +2579,11 @@ try {
 
   await scenario("assistente: um Esc sozinho não pausa a linha (apagar e digitar de novo continua funcionando)", async (page) => {
     await openSession(page, "web-01");
-    await run(page, "git status");
-    await typeOnly(page, "git s");
+    await run(page, "echo status");
+    await typeOnly(page, "echo s");
     await page.keyboard.press("Escape"); // um Esc sozinho (o que o usuário apertou ao apagar e recomeçar)
-    for (let k = 0; k < 5; k++) await page.keyboard.press("Backspace");
-    await page.keyboard.type("git s", { delay: 15 });
+    for (let k = 0; k < 6; k++) await page.keyboard.press("Backspace");
+    await page.keyboard.type("echo s", { delay: 15 });
     await expect(ghost(page)).toHaveAttribute("data-ghost", "tatus"); // a referência da linha não se perdeu
     await page.keyboard.press("Control+Space");
     await expect(page.getByRole("listbox", { name: "Autocompletar comandos" })).toBeVisible();
@@ -2592,8 +2592,8 @@ try {
 
   await scenario("assistente: depois de Tab (ou setas) o app relê a linha pela tela e volta a sugerir sozinho", async (page) => {
     await openSession(page, "web-01");
-    await run(page, "git status");
-    await typeOnly(page, "git s");
+    await run(page, "echo status");
+    await typeOnly(page, "echo s");
     await expect(ghost(page)).toHaveAttribute("data-ghost", "tatus");
     await page.keyboard.press("Tab"); // o app não vê o que o shell fez com o Tab...
     await expect(ghost(page)).toHaveAttribute("data-ghost", "tatus"); // ...mas relê a linha na tela e segue sugerindo
@@ -3185,6 +3185,45 @@ try {
     await expect(d).toContainText("não é uma exportação de comandos");
     await expect(d).toContainText("6 comandos");
   }, withHistory);
+
+  // ---- só o que deu certo fica na lista ----
+  const savedCmds = async (page: Page) => Object.values(await diskHistory(page)).flat().map((e) => e.c);
+
+  await scenario("histórico: comando que deu erro (não encontrado) não é lembrado; o que funcionou é", async (page) => {
+    await openSession(page, "web-01");
+    await run(page, "comando-que-nao-existe --x");
+    await expect(termText(page)).toContainText("not found");
+    await run(page, "echo funcionou");
+    await expect(termText(page)).toContainText("funcionou");
+    await page.waitForTimeout(1800); // o assistente decide quando a saída termina
+    await expect.poll(() => savedCmds(page)).toContain("echo funcionou");
+    expect(await savedCmds(page)).not.toContain("comando-que-nao-existe --x");
+    // e não sugere o inválido
+    await typeOnly(page, "comando");
+    await expect(ghost(page)).toHaveCount(0);
+  });
+
+  await scenario("autocompletar: Del esquece o comando escolhido em todas as conexões e mantém a lista aberta", async (page) => {
+    await openSession(page, "web-01");
+    await termInput(page, "git s");
+    await page.keyboard.press("Control+Space");
+    expect(await completeItems(page)).toEqual(["git show", "git stash", "git status"]);
+    await page.keyboard.press("ArrowDown"); // git stash
+    await page.keyboard.press("Delete");
+    await expect.poll(() => completeItems(page)).toEqual(["git show", "git status"]);
+    await expect(complete(page)).toBeVisible();
+    await expect(note(page)).toContainText("Removido: git stash");
+    await expect(complete(page)).toContainText("Del esquece");
+    await expect.poll(async () => (await diskHistory(page))["db-01"] ?? []).toEqual([]); // saiu da conexão onde existia
+    // a linha digitada continua intacta
+    await page.keyboard.press("Escape");
+    await expect.poll(() => lastPrompt(page)).toMatch(/git s$/);
+    // apagar o último da lista fecha a lista
+    await page.keyboard.press("Control+Space");
+    await page.keyboard.press("Delete");
+    await page.keyboard.press("Delete");
+    await expect(complete(page)).toHaveCount(0);
+  }, withGit);
 
 } finally {
   await browser.close();
