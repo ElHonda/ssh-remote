@@ -30,7 +30,7 @@ const chapter: Chapter = {
     await expect(completar).toBeVisible();
     await m.step(page, {
       title: "Autocompletar com Ctrl+Espaço",
-      text: `Aperte **Ctrl+Espaço** (como nos editores de código) para abrir o **autocompletar**: uma lista dos comandos lembrados que continuam o que você digitou, **de todas as conexões**. O mesmo comando usado em várias conexões aparece **uma vez**, com as conexões de onde vem e o **total de usos** (por exemplo, *web-01, web-02 · 4×*). **↑ ↓** escolhem, **Enter**, **Tab** ou **→ completam** a linha **sem executar** (você confere e aperta Enter) e **Esc** fecha. A lista se **refina enquanto você digita** (e amplia com Backspace). Também funciona com a linha vazia.`,
+      text: `Aperte **Ctrl+Espaço** (como nos editores de código) para abrir o **autocompletar**: uma lista dos comandos lembrados que continuam o que você digitou, **de todas as conexões**. O mesmo comando usado em várias conexões aparece **uma vez**, com as conexões de onde vem e o **total de usos** (por exemplo, *web-01, web-02 · 4×*). **↑ ↓** escolhem, **Enter**, **Tab** ou **→ completam** a linha **sem executar** (você confere e aperta Enter), **Del** **esquece** o comando escolhido (em todas as conexões) e **Esc** fecha. A lista se **refina enquanto você digita** (e amplia com Backspace). Também funciona com a linha vazia.`,
       shot: "autocompletar",
       crop: page.locator(".pane"),
       callouts: [
@@ -60,6 +60,7 @@ const chapter: Chapter = {
       ],
       notes: [
         { kind: "atencao", text: "**Senhas não são lembradas**: o que você digita depois de um pedido de senha (sudo, ssh…) é ignorado, assim como comandos com **tokens, chaves ou senhas** (por exemplo, \\`export API_TOKEN=…\\`, \\`curl -u usuario:senha\\`, \\`mysql -pSenha\\`) e linhas que **começam com espaço**. Mesmo assim, o histórico fica em um arquivo **sem criptografia** neste computador: se preferir não guardar, use **Só enquanto o aplicativo está aberto**." },
+        { kind: "atencao", text: "Só ficam na lista os comandos que **não deram erro**: depois de cada comando, o aplicativo olha a saída e **descarta** o que mostrou mensagens como *command not found*, *No such file or directory*, *Permission denied* ou erros do shell. Ele **não vê o código de saída** (isso exigiria configurar o servidor), então é uma **leitura da mensagem**: um comando que falha **sem escrever nada** ainda é lembrado. Para tirar esse tipo de comando, use **Del** na lista ou a tela *Gerenciar comandos…*." },
         { kind: "dica", text: "O **↑** e o **↓** são **sempre do terminal** (o histórico do servidor): o assistente só usa o **→** (texto cinza) e o **Ctrl+Espaço** (lista)." },
         { kind: "dica", text: "O assistente só age quando tem **certeza** do que está na linha. Se você edita com as **setas**, **Home/End** ou **Tab**, ele deixa aquela linha de lado (não sugere e não grava), porque não vê o cursor do servidor (o aviso diz qual tecla causou isso). O app ignora as respostas automáticas do terminal (cores, posição do cursor), que não são teclas. Também fica **desligado** em programas de tela cheia (vim, less, htop) e em prompts que não são de shell (python, mysql…)." },
       ],
