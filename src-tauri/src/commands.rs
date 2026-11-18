@@ -323,6 +323,59 @@ fn read_xml(path: &str) -> Result<String, CmdError> {
     std::fs::read_to_string(path).map_err(msg)
 }
 
+/// Lê um arquivo de texto (.sh) escolhido pelo usuário para preencher o script de inicialização.
+/// Só devolve o texto (que aparece no formulário para revisão): nada é executado nem salvo aqui.
+#[tauri::command]
+pub fn read_script_file(path: String) -> Result<String, CmdError> {
+    const MAX_BYTES: u64 = 64 * 1024;
+    let meta = std::fs::metadata(&path).map_err(msg)?;
+    if !meta.is_file() {
+        return Err(msg("Escolha um arquivo"));
+    }
+    if meta.len() > MAX_BYTES {
+        return Err(msg(
+            "O arquivo é grande demais para ser um script de inicialização (máximo 64 KB)",
+        ));
+    }
+    let text =
+        std::fs::read_to_string(&path).map_err(|_| msg("O arquivo não é um texto UTF-8 válido"))?;
+    Ok(script_from_file(&text))
+}
+
+/// Normaliza o conteúdo de um .sh: fim de linha do Windows e a linha `#!` (que só serve ao sistema).
+pub fn script_from_file(text: &str) -> String {
+    let text = text
+        .strip_prefix('\u{feff}')
+        .unwrap_or(text)
+        .replace("\r\n", "\n");
+    let mut lines = text.lines();
+    let first = lines.next();
+    let rest: Vec<&str> = match first {
+        Some(l) if l.starts_with("#!") => lines.collect(),
+        Some(l) => std::iter::once(l).chain(lines).collect(),
+        None => vec![],
+    };
+    rest.join("\n").trim_end().to_string()
+}
+
+#[cfg(test)]
+mod script_file_tests {
+    use super::script_from_file;
+
+    #[test]
+    fn drops_shebang_bom_and_windows_line_endings() {
+        assert_eq!(
+            script_from_file("\u{feff}#!/bin/bash\r\ncd /srv\r\nls\r\n\r\n"),
+            "cd /srv\nls"
+        );
+        assert_eq!(script_from_file("echo a\necho b\n"), "echo a\necho b");
+        assert_eq!(script_from_file("#!/bin/sh\n"), "");
+        assert_eq!(script_from_file(""), "");
+        // Comentário comum que não é shebang fica.
+        assert_eq!(script_from_file("# nota\nls"), "# nota\nls");
+    }
+}
+
 /// Prévia: o que a importação faria, sem gravar nada.
 #[tauri::command]
 pub fn import_preview(

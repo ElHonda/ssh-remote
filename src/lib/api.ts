@@ -119,6 +119,8 @@ export const api = {
   syncDisable: () => invoke<void>("sync_disable"),
   syncNow: () => invoke<SyncReport>("sync_now"),
   /** Fecha de verdade uma janela separada (o `window.close()` da página não basta em todos os sistemas). */
+  /** Lê um arquivo .sh para o campo do script de inicialização (só devolve o texto; nada é executado). */
+  readScriptFile: (path: string) => invoke<string>("read_script_file", { path }),
   closePopout: (id: string) => invoke<void>("close_popout", { id }),
   /** Logs das sessões: onde ficam e quanto ocupam; abrir a pasta; apagar (de uma conexão ou de todas). */
   logsInfo: () => invoke<{ dir: string; files: number; bytes: number }>("logs_info"),

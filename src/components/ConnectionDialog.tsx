@@ -4,7 +4,8 @@ import { MOUSE_MODES, isMouseMode } from "../lib/terminal-mouse";
 import { open as openFile } from "@tauri-apps/plugin-dialog";
 import { NO_INHERIT, type AuthMethod, type Connection, type Folder, type Forward, type FolderView, type Inherit } from "../types";
 import type { FolderOption } from "../lib/tree";
-import { api } from "../lib/api";
+import { api, asCmdError } from "../lib/api";
+import { validateScript } from "../lib/startup-script";
 import {
   completedHost, defaultsFromForm, folderPasswordAction, formFromDefaults, inheritedTitle,
   validateConnection, validateDefaultsForm, viewField, type DefaultsForm,
@@ -68,6 +69,26 @@ export function newFolder(): Folder {
   return { kind: "folder", id: crypto.randomUUID(), name: "", children: [], defaults: {} };
 }
 
+/** Escolher um arquivo .sh e entregar o texto ao campo (para o usuário revisar antes de salvar). */
+function useScriptLoader() {
+  const [scriptError, setScriptError] = useState<string | null>(null);
+  const loadScript = async (apply: (text: string) => void) => {
+    setScriptError(null);
+    try {
+      const p = await openFile({ multiple: false, directory: false, title: "Arquivo de script (.sh)", filters: [{ name: "Scripts", extensions: ["sh", "bash", "txt"] }] });
+      if (typeof p !== "string") return;
+      const text = await api.readScriptFile(p);
+      const err = validateScript(text);
+      if (err) { setScriptError(err); return; }
+      apply(text);
+    } catch (raw) {
+      const e = asCmdError(raw);
+      setScriptError(e.kind === "message" ? e.message : "Não foi possível ler o arquivo");
+    }
+  };
+  return { scriptError, loadScript };
+}
+
 function FolderSelect({ value, folders, onChange }: { value: string | null; folders: FolderOption[]; onChange: (v: string | null) => void }) {
   return (
     <label>Pasta
@@ -109,6 +130,7 @@ function FolderForm({ target, onSave, onCancel, connections }: Props & { target:
   const [f, setF] = useState<DefaultsForm>(() => formFromDefaults(target.value.defaults));
   const [color, setColor] = useState<string | null>(target.value.color ?? null);
   const [error, setError] = useState<string | null>(null);
+  const { scriptError, loadScript } = useScriptLoader();
   const help = useHelp();
   const set = <K extends keyof DefaultsForm>(k: K, v: DefaultsForm[K]) => setF((p) => ({ ...p, [k]: v }));
 
@@ -209,6 +231,8 @@ function FolderForm({ target, onSave, onCancel, connections }: Props & { target:
               aria-label="Script de inicialização padrão" rows={4} spellCheck={false} disabled={!f.scriptOn} value={f.script}
               onChange={(e) => set("script", e.target.value)} placeholder={"cd /var/www\nsource venv/bin/activate"}
             />
+            <button type="button" disabled={!f.scriptOn} onClick={() => void loadScript((t) => set("script", t))}>Carregar de um arquivo .sh…</button>
+            {scriptError && <p className="error" role="alert">{scriptError}</p>}
           </div>
         </div>
 
@@ -235,6 +259,7 @@ function ConnectionForm({ target, onSave, onCancel, connections }: Props & { tar
   const [password, setPassword] = useState("");
   const [clearPassword, setClearPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { scriptError, loadScript } = useScriptLoader();
   const [tab, setTab] = useState<ConnTab>("general");
   /** O usuário mexeu em «completar o host pela pasta»: deixa de valer o padrão automático. */
   const hostTouched = useRef(false);
@@ -442,6 +467,10 @@ function ConnectionForm({ target, onSave, onCancel, connections }: Props & { tar
                 title={inh.startup_script ? inheritedTitle(viewField(view, "startup_script")) : undefined}
                 placeholder={"cd /var/www\nsource venv/bin/activate"}
               />
+              <div className="log-actions">
+                <button type="button" disabled={inh.startup_script} onClick={() => void loadScript((t) => set("startup_script", t))}>Carregar de um arquivo .sh…</button>
+              </div>
+              {scriptError && <p className="error" role="alert">{scriptError}</p>}
               <p className="hint">Cada linha é digitada na sessão quando o terminal inicia e a cada reconexão. Não coloque senhas aqui.</p>
             </div>
               </div>

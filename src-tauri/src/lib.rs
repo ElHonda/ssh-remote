@@ -51,6 +51,7 @@ pub fn run() {
             commands::list_snippets,
             commands::save_snippets,
             commands::export_connections,
+            commands::read_script_file,
             commands::import_native_preview,
             commands::import_native,
             commands::default_ssh_config_path,
