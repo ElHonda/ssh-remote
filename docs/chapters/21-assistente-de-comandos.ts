@@ -81,6 +81,7 @@ const chapter: Chapter = {
       ],
       notes: [
         { kind: "dica", text: "O que você **adiciona** passa pelo mesmo filtro de segurança: comandos com **senhas, tokens ou chaves**, que começam com espaço ou têm várias linhas **não são guardados** (para várias linhas, use um snippet)." },
+        { kind: "dica", text: "**Exportar…** grava os comandos do filtro atual (uma conexão ou todas) num arquivo JSON, e **Importar…** soma os de um arquivo ao que já existe. Na importação, cada grupo vai para a conexão de **mesmo id** ou, se não houver, de **mesmo nome**; o resto é ignorado e avisado. Os comandos passam pelo **mesmo filtro de segurança** (nada com senha ou token entra). O arquivo exportado **não é criptografado**." },
         { kind: "dica", text: "A tela também funciona com o assistente **desligado**: o que já foi lembrado continua aí para você revisar ou apagar." },
       ],
     });

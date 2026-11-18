@@ -1342,6 +1342,8 @@ Em **Preferências > Assistente de comandos** você escolhe **lembrar neste comp
 
 > **Dica:** O que você **adiciona** passa pelo mesmo filtro de segurança: comandos com **senhas, tokens ou chaves**, que começam com espaço ou têm várias linhas **não são guardados** (para várias linhas, use um snippet).
 
+> **Dica:** **Exportar…** grava os comandos do filtro atual (uma conexão ou todas) num arquivo JSON, e **Importar…** soma os de um arquivo ao que já existe. Na importação, cada grupo vai para a conexão de **mesmo id** ou, se não houver, de **mesmo nome**; o resto é ignorado e avisado. Os comandos passam pelo **mesmo filtro de segurança** (nada com senha ou token entra). O arquivo exportado **não é criptografado**.
+
 > **Dica:** A tela também funciona com o assistente **desligado**: o que já foi lembrado continua aí para você revisar ou apagar.
 
 ## 22. Arquivos (SFTP): enviar e baixar
@@ -1485,6 +1487,8 @@ No formulário da conexão, o campo **Script de inicialização** aceita **uma l
 1. Uma linha por comando, na ordem em que devem rodar.
 
 > **Atenção:** **Não coloque senhas** no script: ele fica salvo em texto no arquivo de conexões. Para senhas, use o cofre.
+
+> **Dica:** Já tem o script pronto num arquivo? Use **Carregar de um arquivo .sh…** (na conexão ou na pasta): o texto entra no campo para você **revisar** antes de salvar. A linha `#!/bin/bash` do começo é descartada, e o arquivo vira uma **cópia**: editar o arquivo depois não muda a conexão. O aplicativo só lê o arquivo, nunca o executa aqui.
 
 ### 25.2 O que acontece ao conectar
 
