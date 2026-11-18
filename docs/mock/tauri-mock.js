@@ -386,6 +386,8 @@
     folder_view: ({ parent }) => folderView(parent),
     import_preview: previewImport,
     export_connections: ({ path, nodeId }) => { const roots = exportNodes(nodeId); mem.exports[path] = JSON.stringify({ format: "ssh-remote-connections", version: 1, roots }); return countNodes(roots); },
+    // O «arquivo» do script vem de `__MOCK_SEED__.scriptFile` (texto) para os cenários.
+    read_script_file: ({ path }) => { if (/falta|inexistente/.test(path)) throw typed("message", { message: "No such file or directory (os error 2)" }); return (seed.scriptFile ?? "#!/bin/bash\ncd /var/log\nexport AMBIENTE=teste").replace(/\r\n/g, "\n").replace(/^#!.*\n/, ""); },
     import_native_preview: previewNative,
     import_native: (a) => { const prev = previewNative(a); addToRoots(readExport(a.path)); save(); return prev; },
     default_ssh_config_path: () => (seed.noSshConfig ? null : "/home/usuario/.ssh/config"),
