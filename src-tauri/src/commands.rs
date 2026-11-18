@@ -323,6 +323,22 @@ fn read_xml(path: &str) -> Result<String, CmdError> {
     std::fs::read_to_string(path).map_err(msg)
 }
 
+/// Grava um texto escolhido pelo usuário (exportação de comandos). Só ações explícitas chegam aqui.
+#[tauri::command]
+pub fn save_text_file(path: String, text: String) -> Result<(), CmdError> {
+    std::fs::write(path, text).map_err(msg)
+}
+
+/// Lê um texto (até 5 MB) escolhido pelo usuário (importação de comandos).
+#[tauri::command]
+pub fn load_text_file(path: String) -> Result<String, CmdError> {
+    let meta = std::fs::metadata(&path).map_err(msg)?;
+    if !meta.is_file() || meta.len() > 5 * 1024 * 1024 {
+        return Err(msg("Arquivo inválido ou grande demais (máximo 5 MB)"));
+    }
+    std::fs::read_to_string(&path).map_err(|_| msg("O arquivo não é um texto UTF-8 válido"))
+}
+
 /// Lê um arquivo de texto (.sh) escolhido pelo usuário para preencher o script de inicialização.
 /// Só devolve o texto (que aparece no formulário para revisão): nada é executado nem salvo aqui.
 #[tauri::command]
