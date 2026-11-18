@@ -64,6 +64,10 @@
         },
         {
           "kind": "dica",
+          "text": "**Exportar…** grava os comandos do filtro atual (uma conexão ou todas) num arquivo JSON, e **Importar…** soma os de um arquivo ao que já existe. Na importação, cada grupo vai para a conexão de **mesmo id** ou, se não houver, de **mesmo nome**; o resto é ignorado e avisado. Os comandos passam pelo **mesmo filtro de segurança** (nada com senha ou token entra). O arquivo exportado **não é criptografado**."
+        },
+        {
+          "kind": "dica",
           "text": "A tela também funciona com o assistente **desligado**: o que já foi lembrado continua aí para você revisar ou apagar."
         }
       ],

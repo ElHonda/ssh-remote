@@ -24,7 +24,7 @@ const chapter: Chapter = {
       shot: "campo",
       crop: dlg,
       callouts: [{ target: script, at: "tl", label: "Uma linha por comando, na ordem em que devem rodar." }],
-      notes: [{ kind: "atencao", text: "**Não coloque senhas** no script: ele fica salvo em texto no arquivo de conexões. Para senhas, use o cofre." }],
+      notes: [{ kind: "atencao", text: "**Não coloque senhas** no script: ele fica salvo em texto no arquivo de conexões. Para senhas, use o cofre." }, { kind: "dica", text: "Já tem o script pronto num arquivo? Use **Carregar de um arquivo .sh…** (na conexão ou na pasta): o texto entra no campo para você **revisar** antes de salvar. A linha `#!/bin/bash` do começo é descartada, e o arquivo vira uma **cópia**: editar o arquivo depois não muda a conexão. O aplicativo só lê o arquivo, nunca o executa aqui." }],
     });
     await dlg.getByRole("button", { name: "Salvar" }).click();
 
