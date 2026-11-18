@@ -7,6 +7,9 @@ import type { CommandAssistMode, Connection } from "../types";
 import { ContextMenu, type MenuItem } from "./ContextMenu";
 import { Icon } from "./Icon";
 import { NameDialog } from "./NameDialog";
+import { open as openFile, save as saveFile } from "@tauri-apps/plugin-dialog";
+import { api, asCmdError } from "../lib/api";
+import { buildCommandsExport, parseCommandsExport, remapScopes } from "../lib/commands-io";
 
 interface Props {
   history: CommandHistory;
@@ -139,6 +142,41 @@ export function CommandsDialog({ history, connections, mode, onCreateSnippet, on
     : mode === "session" ? "O assistente só lembra enquanto o aplicativo está aberto: nada disto é guardado em disco."
     : null;
 
+  /** Exporta os comandos do filtro atual (uma conexão ou todas) num JSON. Só vão conexões que ainda existem. */
+  const exportCommands = async () => {
+    setNote(null);
+    const text = buildCommandsExport(history.toData(), connections, scope);
+    try {
+      const path = await saveFile({ defaultPath: "comandos-lembrados.json", filters: [{ name: "SSH Remote (JSON)", extensions: ["json"] }], title: "Exportar comandos lembrados" });
+      if (typeof path !== "string") return;
+      await api.saveTextFile(path, text);
+      const n = Object.values(JSON.parse(text).history as Record<string, unknown[]>).reduce((t, l) => t + l.length, 0);
+      setNote(`${n} ${n === 1 ? "comando exportado" : "comandos exportados"}. O arquivo é um texto sem criptografia: guarde-o com cuidado.`);
+    } catch (raw) {
+      const e = asCmdError(raw);
+      setNote(`Falha ao exportar: ${e.kind === "message" ? e.message : e.kind}`);
+    }
+  };
+
+  /** Importa de um JSON exportado: soma ao que existe, passa pelo mesmo filtro de segredos e casa conexões por id ou nome. */
+  const importCommands = async () => {
+    setNote(null);
+    try {
+      const path = await openFile({ multiple: false, directory: false, title: "Importar comandos lembrados", filters: [{ name: "SSH Remote (JSON)", extensions: ["json"] }] });
+      if (typeof path !== "string") return;
+      const parsed = parseCommandsExport(await api.loadTextFile(path));
+      if (typeof parsed === "string") { setNote(parsed); return; }
+      const { history: mapped, skipped } = remapScopes(parsed, connections);
+      const before = history.size();
+      history.merge(mapped);
+      const added = history.size() - before;
+      setNote(`${added} ${added === 1 ? "comando novo" : "comandos novos"} importados${skipped.length ? `; sem conexão correspondente (ignorados): ${skipped.join(", ")}` : ""}.`);
+    } catch (raw) {
+      const e = asCmdError(raw);
+      setNote(`Falha ao importar: ${e.kind === "message" ? e.message : e.kind}`);
+    }
+  };
+
   return (
     <div className="modal-backdrop">
       <div className="modal wide commands" role="dialog" aria-labelledby="cmds-title">
@@ -178,6 +216,8 @@ export function CommandsDialog({ history, connections, mode, onCreateSnippet, on
             <Icon name="bolt" size={13} /> Criar snippet
           </button>
           <button type="button" className="danger" disabled={selectedRows.length === 0} onClick={() => void remove(selectedRows)}><Icon name="trash" size={13} /> Remover</button>
+          <button type="button" onClick={() => void exportCommands()}>Exportar…</button>
+          <button type="button" onClick={() => void importCommands()}>Importar…</button>
           {scope !== null && <button type="button" className="danger" onClick={() => void clearScope()}>Apagar todos desta conexão…</button>}
         </div>
 
