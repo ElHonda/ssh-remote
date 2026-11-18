@@ -1,6 +1,7 @@
 import type { IDecoration, IDisposable, IMarker, Terminal } from "@xterm/xterm";
 import type { CommandAssistMode } from "../types";
 import { CommandHistory, type CommandSort, type GroupedCommand } from "./command-history";
+import { looksFailed } from "./command-result";
 import { decideComplete, decideKey, ghostSuffix, isCtrlSpace } from "./assist";
 import { LineTracker } from "./line-tracker";
 import { endsWithSecretPrompt, looksLikeShellPrompt } from "./secrets";
@@ -42,6 +43,9 @@ export interface AssistOptions {
 
 /** Quantas linhas de saída lemos do fim para reconhecer um pedido de senha. */
 const TAIL_CHARS = 240;
+/** Quanto da saída de um comando guardar para procurar erro, e quanto silêncio indica que ele terminou. */
+const PENDING_OUT_CHARS = 4000;
+const PENDING_IDLE_MS = 1200;
 
 /**
  * Lê a linha de comando que está na tela: do começo da linha (incluindo as linhas quebradas acima) até o
@@ -86,12 +90,17 @@ export class TerminalAssist implements IDisposable {
   private noteTimer: ReturnType<typeof setTimeout> | undefined;
   /** O que havia antes do cursor quando a linha começou (o prompt): serve para reler a linha pela tela. */
   private promptSeen = "";
+  /** Comandos enviados cuja saída ainda está chegando: só são lembrados se não mostrarem um erro. */
+  private pending: { cmd: string; out: string; scope: string }[] = [];
+  private pendingTimer: ReturnType<typeof setTimeout> | undefined;
   private readonly subs: IDisposable[] = [];
   private readonly decoder = new TextDecoder();
 
   constructor(private readonly term: Terminal, private readonly opts: AssistOptions) {
     // A sugestão acompanha o cursor depois que o eco do servidor chega.
     this.subs.push(this.term.onWriteParsed(() => this.schedule()), this.term.onCursorMove(() => this.schedule()));
+    // O histórico muda também por fora (outro terminal terminou um comando, tela de gestão): a sugestão acompanha.
+    this.subs.push({ dispose: this.opts.history.onChange(() => { this.recompute(); this.schedule(); }) });
   }
 
   private get enabled(): boolean {
@@ -148,7 +157,13 @@ export class TerminalAssist implements IDisposable {
       // eslint-disable-next-line no-control-regex
       if (/[^\r\n\x00-\x1f\x7f]/.test(data)) this.tracker.markForeign(!looksLikeShellPrompt(this.promptSeen));
     }
-    for (const cmd of this.tracker.feed(data)) this.opts.history.add(this.opts.scope(), cmd);
+    // O comando anterior termina (o usuário já está digitando outra coisa): decide se vale lembrá-lo.
+    if (/[^\x00-\x1f\x7f]/.test(data)) this.settlePending();
+    for (const cmd of this.tracker.feed(data)) {
+      this.settlePending();
+      this.pending.push({ cmd, out: "", scope: this.opts.scope() });
+      this.armPendingTimer();
+    }
     if (this.complete && !fromAssist) {
       // Digitar (ou Backspace) refina a lista; Enter, setas e outras sequências de controle a fecham.
       // eslint-disable-next-line no-control-regex
@@ -158,10 +173,28 @@ export class TerminalAssist implements IDisposable {
     this.schedule();
   }
 
+  private armPendingTimer() {
+    clearTimeout(this.pendingTimer);
+    this.pendingTimer = setTimeout(() => this.settlePending(), PENDING_IDLE_MS);
+  }
+
+  /** Lembra os comandos pendentes que não mostraram erro na saída; descarta os que falharam. */
+  private settlePending() {
+    clearTimeout(this.pendingTimer);
+    const list = this.pending;
+    this.pending = [];
+    for (const p of list) if (!looksFailed(p.out)) this.opts.history.add(p.scope, p.cmd);
+  }
+
   /** Saída do servidor: reconhece um pedido de senha (o que se digita depois não tem eco). */
   onOutput(data: string | Uint8Array): void {
     const text = typeof data === "string" ? data : this.decoder.decode(data);
     this.tail = (this.tail + text).slice(-TAIL_CHARS);
+    const cur = this.pending[this.pending.length - 1];
+    if (cur) {
+      cur.out = (cur.out + text).slice(-PENDING_OUT_CHARS);
+      this.armPendingTimer();
+    }
     if (this.enabled && endsWithSecretPrompt(this.tail)) this.tracker.markSecretPrompt();
     this.schedule();
   }
@@ -172,6 +205,7 @@ export class TerminalAssist implements IDisposable {
     if (isCtrlSpace(e)) { e.preventDefault(); this.onCtrlSpace(); this.schedule(); return false; }
     if (this.complete) {
       const c = decideComplete(e, { items: this.complete.items.map((i) => i.c), index: this.complete.index, text: this.tracker.text });
+      if (c.remove) { this.removeChosen(); return false; }
       if (c.close) this.closeComplete(); else this.complete.index = c.index;
       this.emitView();
       this.schedule();
@@ -231,6 +265,20 @@ export class TerminalAssist implements IDisposable {
 
   private closeComplete() {
     this.complete = null;
+  }
+
+  /** Del na lista: esquece o comando escolhido em todas as conexões (sem confirmar: é só uma sugestão). */
+  private removeChosen() {
+    const c = this.complete;
+    const item = c?.items[c.index];
+    if (!c || !item) return;
+    this.opts.history.removeMany(item.scopes.map((scope) => ({ scope, c: item.c })));
+    const keep = c.index;
+    this.refreshComplete();
+    if (this.complete) this.complete.index = Math.min(keep, this.complete.items.length - 1);
+    this.emitView();
+    this.note(`Removido: ${this.clip(item.c)}`);
+    this.schedule();
   }
 
   private refreshComplete() {
@@ -347,6 +395,7 @@ export class TerminalAssist implements IDisposable {
   }
 
   dispose(): void {
+    this.settlePending();
     this.complete = null;
     clearTimeout(this.noteTimer);
     if (this.raf) cancelAnimationFrame(this.raf);

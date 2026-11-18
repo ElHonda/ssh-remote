@@ -76,12 +76,14 @@ export interface CompleteDecision {
   index: number;
   /** Ctrl+Espaço com a lista aberta: alternar entre «mais recentes» e «mais usados». */
   toggleSort?: boolean;
+  /** Del: esquecer o comando escolhido. */
+  remove?: boolean;
 }
 
 /**
  * O que fazer com uma tecla com a lista do autocompletar aberta. Enter, Tab e → **completam** (inserem o que
  * falta, sem executar); ↑ ↓ escolhem; Esc fecha; letras e Backspace seguem para o shell e a lista se refina.
- * Qualquer outra tecla de edição (setas laterais, Home, End, Delete, atalhos com Ctrl/Alt) fecha a lista.
+ * **Delete** esquece o comando escolhido. Qualquer outra tecla de edição (setas laterais, Home, End, atalhos com Ctrl/Alt) fecha a lista.
  */
 export function decideComplete(k: KeyLike, st: CompleteState): CompleteDecision {
   const keep = { consume: false, close: false, index: st.index } as const;
@@ -103,6 +105,7 @@ export function decideComplete(k: KeyLike, st: CompleteState): CompleteDecision 
     }
     case "Escape": return { consume: true, close: true, index: 0 };
     case "Backspace": return keep;
+    case "Delete": return { consume: true, close: false, index: st.index, remove: true };
     default:
       // Caractere digitável: vai para o shell e a lista se refina. O resto (←, Home, End, Delete…) fecha.
       return k.key.length === 1 ? keep : { consume: false, close: true, index: 0 };

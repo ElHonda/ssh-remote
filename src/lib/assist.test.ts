@@ -93,8 +93,12 @@ describe("Ctrl+Espaço (autocompletar)", () => {
     expect(dec("Backspace")).toMatchObject({ consume: false, close: false });
   });
 
+  it("Delete esquece o comando escolhido e mantém a lista aberta", () => {
+    expect(dec("Delete")).toMatchObject({ consume: true, close: false, remove: true });
+  });
+
   it("teclas de edição e atalhos fecham a lista e passam", () => {
-    for (const k of ["ArrowLeft", "Home", "End", "Delete"]) expect(dec(k), k).toMatchObject({ consume: false, close: true });
+    for (const k of ["ArrowLeft", "Home", "End"]) expect(dec(k), k).toMatchObject({ consume: false, close: true });
     expect(dec("c", {}, { ctrlKey: true })).toMatchObject({ consume: false, close: true });
     expect(dec("f", {}, { altKey: true })).toMatchObject({ consume: false, close: true });
   });
