@@ -3155,6 +3155,37 @@ try {
     await expect(scriptField(dlg)).toHaveValue("echo antes");
   });
 
+  // ---- exportar/importar os comandos lembrados ----
+  await scenario("comandos lembrados: exportar leva só conexões que existem; importar soma, casa por nome e ignora o resto", async (page) => {
+    const d = await openManager(page);
+    await page.evaluate(() => (window as unknown as { __mock: { setSavePath(p: string): void } }).__mock.setSavePath("/home/usuario/comandos.json"));
+    await d.getByRole("button", { name: "Exportar…" }).click();
+    await expect(d).toContainText("5 comandos exportados"); // o da conexão removida não vai
+    const file = JSON.parse((await page.evaluate(() => (window as unknown as { __mock: { exported(p: string): string } }).__mock.exported("/home/usuario/comandos.json"))));
+    expect(file.format).toBe("ssh-remote-commands");
+    expect(Object.keys(file.history).sort()).toEqual(["web-01", "web-02"]);
+    // Outra máquina: o mesmo nome com outro id, um comando novo e um segredo que o filtro deve recusar.
+    const other = { format: "ssh-remote-commands", version: 1, names: { "id-de-la": "web-01", "id-sem-par": "banco-fantasma" },
+      history: { "id-de-la": [{ c: "journalctl -xe", n: 2, t: NOWMS }, { c: "export API_TOKEN=abc123", n: 1, t: NOWMS }], "id-sem-par": [{ c: "ls /fantasma", n: 1, t: NOWMS }] } };
+    await page.evaluate((t) => (window as unknown as { __mock: { setExport(p: string, t: string): void; setOpenPath(p: string): void } }).__mock.setExport("/home/usuario/de-fora.json", t), JSON.stringify(other));
+    await page.evaluate(() => (window as unknown as { __mock: { setOpenPath(p: string): void } }).__mock.setOpenPath("/home/usuario/de-fora.json"));
+    await d.getByRole("button", { name: "Importar…" }).click();
+    await expect(d).toContainText("1 comando novo importados");
+    await expect(d).toContainText("banco-fantasma");
+    expect(await cmdRows(page)).toContain("journalctl -xe");
+    expect(await cmdRows(page)).not.toContain("export API_TOKEN=abc123");
+    expect(await cmdRows(page)).not.toContain("ls /fantasma");
+  }, withHistory);
+
+  await scenario("comandos lembrados: importar um arquivo que não é do app explica e não muda nada", async (page) => {
+    const d = await openManager(page);
+    await page.evaluate(() => (window as unknown as { __mock: { setExport(p: string, t: string): void; setOpenPath(p: string): void } }).__mock.setExport("/home/usuario/lixo.json", "{\"format\":\"outra-coisa\"}"));
+    await page.evaluate(() => (window as unknown as { __mock: { setOpenPath(p: string): void } }).__mock.setOpenPath("/home/usuario/lixo.json"));
+    await d.getByRole("button", { name: "Importar…" }).click();
+    await expect(d).toContainText("não é uma exportação de comandos");
+    await expect(d).toContainText("6 comandos");
+  }, withHistory);
+
 } finally {
   await browser.close();
   await server.close();
