@@ -19,6 +19,8 @@ type N = { id: string; name: string; kind: string; children?: N[]; secret_ref?: 
 const disk = (page: Page) =>
   page.evaluate(() => JSON.parse(sessionStorage.getItem("__mock_state__") ?? "{}") as {
     roots: N[]; secrets: Record<string, string>;
+    /** Sincronização por pasta compartilhada (null/ausente = desligada). */
+    sync?: { dir?: string; last_sync?: string | null } | null;
     settings?: { confirm_close_session: boolean; theme?: string; terminal_scheme?: string; terminal_font_size?: number; terminal_mouse?: string; session_log?: boolean; log_format?: string; log_dir?: string };
   });
 const find = (ns: N[], f: (n: N) => boolean): N | undefined => {
@@ -3043,7 +3045,7 @@ try {
 
   // ---- sincronização por pasta compartilhada ----
   const syncTab = async (page: Page) => { await openPrefs(page); await prefs(page).getByRole("tab", { name: "Sincronização" }).click(); };
-  const syncOnDisk = async (page: Page) => (await disk(page)).sync as { dir?: string; last_sync?: string | null } | null | undefined;
+  const syncOnDisk = async (page: Page) => (await disk(page)).sync;
 
   await scenario("sincronização: ligar exige pasta e senha, guarda a configuração e mostra a pasta", async (page) => {
     await syncTab(page);
