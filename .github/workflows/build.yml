@@ -134,14 +134,35 @@ jobs:
           pattern: ssh-remote-${{ needs.plan.outputs.version }}-*
           merge-multiple: true
           path: out
-      - name: Criar o rascunho de Release
+      - name: Criar ou atualizar Release
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.plan.outputs.version }}
         run: |
-          gh release create "v$VERSION" out/* \
-            --repo "$GITHUB_REPOSITORY" \
-            --target "$GITHUB_SHA" \
-            --draft \
-            --title "SSH Remote v$VERSION" \
-            --generate-notes
+          TAG="v$VERSION"
+          
+          # Verifica se o release já existe
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $TAG já existe. Fazendo upload dos instaladores..."
+            
+            # Remove assets existentes com o mesmo nome para evitar conflitos
+            for file in out/*; do
+              filename=$(basename "$file")
+              gh release delete-asset "$TAG" "$filename" --repo "$GITHUB_REPOSITORY" --yes 2>/dev/null || true
+            done
+            
+            # Faz upload dos novos instaladores
+            gh release upload "$TAG" out/* --repo "$GITHUB_REPOSITORY" --clobber
+            
+            echo "✓ Instaladores adicionados ao release $TAG existente"
+          else
+            echo "Criando novo release $TAG..."
+            gh release create "$TAG" out/* \
+              --repo "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" \
+              --draft \
+              --title "SSH Remote v$VERSION" \
+              --generate-notes
+            
+            echo "✓ Release $TAG criado com instaladores"
+          fi
