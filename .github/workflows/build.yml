@@ -22,7 +22,7 @@ on:
           - linux
         default: all
       publish:
-        description: "Criar um RASCUNHO de Release (tag v<versão>) com os instaladores"
+        description: "Publicar instaladores no release (cria se não existir, adiciona se já existir)"
         required: false
         type: boolean
         default: false
