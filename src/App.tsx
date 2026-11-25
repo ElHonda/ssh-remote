@@ -5,6 +5,7 @@ import {
 } from "dockview";
 import "dockview/dist/styles/dockview.css";
 import { open as openFile, save as saveFile } from "@tauri-apps/plugin-dialog";
+import { emit, listen } from "@tauri-apps/api/event";
 import { useConfirm } from "./lib/confirm-context";
 import { useAskPrompt } from "./lib/prompt-context";
 import { api, asCmdError } from "./lib/api";
@@ -19,7 +20,7 @@ import { GroupActions } from "./components/GroupActions";
 import { SessionTab } from "./components/SessionTab";
 import { ContextMenu, type MenuItem } from "./components/ContextMenu";
 import { RenameTabDialog } from "./components/RenameTabDialog";
-import { normalizeCustomTitle, shouldConfirmClose, tabTitle } from "./lib/tabs";
+import { normalizeCustomTitle, shouldConfirmClose, shouldConfirmCloseWindow, tabTitle } from "./lib/tabs";
 import { sessionPhase } from "./lib/session-registry";
 import { displayColors } from "./lib/colors";
 import { cycle, shortcutFor, shortcutKeys, type ShortcutId } from "./lib/shortcuts";
@@ -910,6 +911,44 @@ export default function App() {
     // definitivo (o autosave ficaria morto e nenhum layout seria gravado). `flush()` é seguro.
     return () => { window.removeEventListener("beforeunload", flush); void a.flush(); };
   }, []);
+
+  // Fechar a janela: confirma se há sessões conectadas; a aprovação destrói a janela no Rust
+  // (`close()` reentraria em CloseRequested, que sempre chama prevent_close).
+  useEffect(() => {
+    let unlisten: (() => void) | null = null;
+    let busy = false;
+    void listen<void>("check-close-window", async () => {
+      if (busy) return;
+      busy = true;
+      try {
+        void autosave.current.flush();
+        const dockApi = dock.current;
+        const connected = dockApi
+          ? dockApi.panels.filter((p) => sessionPhase(p.id) === "connected").length
+          : 0;
+        if (shouldConfirmCloseWindow(connected, settingsRef.current)) {
+          const { ok, checked } = await confirm({
+            tone: "danger",
+            title: "Fechar o SSH Remote?",
+            message: `${plural(connected, "sessão conectada", "sessões conectadas")}. Você quer fechar mesmo assim?`,
+            confirmLabel: "Fechar",
+            cancelLabel: "Continuar",
+            checkbox: "Não perguntar novamente",
+          });
+          if (checked) {
+            updateSettings({ confirm_close_session: false });
+            // Garante que a preferência chega ao disco antes de destruir a janela.
+            await api.saveSettings({ ...settingsRef.current, confirm_close_session: false }).catch(() => {});
+          }
+          if (!ok) return;
+        }
+        await emit("close-window-approved");
+      } finally {
+        busy = false;
+      }
+    }).then((off) => { unlisten = off; });
+    return () => { unlisten?.(); };
+  }, [confirm, updateSettings]);
 
   const submitUnlock = async (pw: string, remember: boolean, m: Extract<Modal, { kind: "unlock" }>) => {
     try {
