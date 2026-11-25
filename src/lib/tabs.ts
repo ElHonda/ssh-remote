@@ -6,6 +6,14 @@ export function shouldConfirmClose(phase: SessionState["phase"] | undefined, set
   return settings.confirm_close_session && phase === "connected";
 }
 
+/** Fechar a janela do app: pergunta se o aviso está ligado e há ao menos uma sessão conectada. */
+export function shouldConfirmCloseWindow(
+  connectedCount: number,
+  settings: Pick<Settings, "confirm_close_session">,
+): boolean {
+  return settings.confirm_close_session && connectedCount > 0;
+}
+
 /** Título da aba: o nome dado pelo usuário (se houver) ou o da conexão. */
 export function tabTitle(connectionName: string, customTitle?: string | null): string {
   const custom = customTitle?.trim();

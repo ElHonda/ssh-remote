@@ -10,7 +10,7 @@ use std::collections::HashMap;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use tauri::webview::NewWindowResponse;
-use tauri::{AppHandle, Manager, State, Url, WebviewUrl, WebviewWindowBuilder};
+use tauri::{AppHandle, Emitter, Listener, Manager, State, Url, WebviewUrl, WebviewWindowBuilder};
 
 pub const POPOUT_PATH: &str = "/popout.html";
 
@@ -85,14 +85,22 @@ pub fn sane_size(s: Option<(f64, f64)>) -> Option<(f64, f64)> {
 }
 
 /// Cria a janela principal a partir do `tauri.conf.json` (que a declara com `create: false`) já com o
-/// tratamento de `window.open`.
+/// tratamento de `window.open` e de fechar a janela com sessões ativas.
 pub fn create_main_window(app: &AppHandle) -> tauri::Result<()> {
     let Some(config) = app.config().app.windows.first().cloned() else {
         return Ok(());
     };
     let handle = app.clone();
+    let handle_close = app.clone();
+    let handle_approve = app.clone();
+    // O frontend decide (com ou sem diálogo) e emite isto; chamar `close()` de novo reentraria em CloseRequested.
+    app.listen("close-window-approved", move |_| {
+        if let Some(w) = handle_approve.get_webview_window("main") {
+            let _ = w.destroy();
+        }
+    });
     let counter = Arc::new(AtomicUsize::new(0));
-    WebviewWindowBuilder::from_config(app, &config)?
+    let window = WebviewWindowBuilder::from_config(app, &config)?
         .on_new_window(move |url, features| {
             let Some(main) = handle.get_webview_window("main").and_then(|w| w.url().ok()) else {
                 return NewWindowResponse::Deny;
@@ -136,6 +144,14 @@ pub fn create_main_window(app: &AppHandle) -> tauri::Result<()> {
             }
         })
         .build()?;
+    window.on_window_event(move |event| {
+        use tauri::WindowEvent;
+        if let WindowEvent::CloseRequested { api, .. } = event {
+            // Interrompe o fechamento e pede ao frontend para confirmar se houver sessão ativa.
+            api.prevent_close();
+            let _ = handle_close.emit("check-close-window", ());
+        }
+    });
     Ok(())
 }
 

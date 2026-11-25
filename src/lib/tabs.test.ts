@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normalizeCustomTitle, shouldConfirmClose, tabTitle } from "./tabs";
+import { normalizeCustomTitle, shouldConfirmClose, shouldConfirmCloseWindow, tabTitle } from "./tabs";
 import { registerSession, sessionPhase } from "./session-registry";
 
 const ask = { confirm_close_session: true };
@@ -15,6 +15,15 @@ describe("shouldConfirmClose", () => {
   });
   it("não pergunta sem sessão registrada", () => {
     expect(shouldConfirmClose(undefined, ask)).toBe(false);
+  });
+});
+
+describe("shouldConfirmCloseWindow", () => {
+  it("pergunta só com aviso ligado e ao menos uma sessão conectada", () => {
+    expect(shouldConfirmCloseWindow(1, ask)).toBe(true);
+    expect(shouldConfirmCloseWindow(3, ask)).toBe(true);
+    expect(shouldConfirmCloseWindow(0, ask)).toBe(false);
+    expect(shouldConfirmCloseWindow(2, quiet)).toBe(false);
   });
 });
 
