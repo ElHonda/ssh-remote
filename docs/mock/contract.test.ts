@@ -66,4 +66,10 @@ describe("simulador do backend x backend real", () => {
     expect(mock).toContain("plugin:dialog|message");
     expect(mock).toContain("plugin:dialog|open");
   });
+
+  it("simula o plugin de eventos usado pelo app (listen/emit)", () => {
+    expect(mock).toContain("plugin:event|listen");
+    expect(mock).toContain("plugin:event|emit");
+    expect(mock).toContain("plugin:event|unlisten");
+  });
 });
