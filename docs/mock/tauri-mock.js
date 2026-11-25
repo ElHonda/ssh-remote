@@ -81,6 +81,7 @@
   const callbacks = new Map();
   let nextCb = 1;
   const counters = new Map(); // id do canal -> próximo índice
+  const eventListeners = new Map(); // nome do evento -> ids de callback (plugin:event)
   const transformCallback = (cb) => { const id = nextCb++; callbacks.set(id, cb); return id; };
   const unregisterCallback = (id) => { callbacks.delete(id); counters.delete(id); };
   const emit = (channel, message) => {
@@ -642,6 +643,30 @@
     // Área de transferência (plugin do Tauri): guardada em memória para os cenários lerem.
     "plugin:clipboard-manager|write_text": ({ text }) => { mem.clipboard = text; },
     "plugin:clipboard-manager|read_text": () => mem.clipboard ?? "",
+    // Eventos (`@tauri-apps/api/event`): listen/emit usados p.ex. ao fechar a janela.
+    "plugin:event|listen": ({ event, handler }) => {
+      if (!eventListeners.has(event)) eventListeners.set(event, []);
+      eventListeners.get(event).push(handler);
+      return handler;
+    },
+    "plugin:event|unlisten": ({ event, eventId }) => {
+      const list = eventListeners.get(event);
+      if (!list) return;
+      const i = list.indexOf(eventId);
+      if (i !== -1) list.splice(i, 1);
+    },
+    "plugin:event|emit": ({ event, payload }) => {
+      for (const id of eventListeners.get(event) || []) {
+        const cb = callbacks.get(id);
+        if (cb) cb({ event, id, payload });
+      }
+    },
+    "plugin:event|emit_to": ({ event, payload }) => {
+      for (const id of eventListeners.get(event) || []) {
+        const cb = callbacks.get(id);
+        if (cb) cb({ event, id, payload });
+      }
+    },
   };
 
   window.__TAURI_INTERNALS__ = {
@@ -653,6 +678,17 @@
       const h = handlers[cmd];
       if (!h) throw typed("message", { message: `comando simulado ausente: ${cmd}` });
       return h(args);
+    },
+  };
+
+  // `listen().then(off => off())` chama isto antes do invoke unlisten.
+  window.__TAURI_EVENT_PLUGIN_INTERNALS__ = {
+    unregisterListener: (event, eventId) => {
+      unregisterCallback(eventId);
+      const list = eventListeners.get(event);
+      if (!list) return;
+      const i = list.indexOf(eventId);
+      if (i !== -1) list.splice(i, 1);
     },
   };
 
