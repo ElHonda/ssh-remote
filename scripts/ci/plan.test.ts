@@ -6,19 +6,21 @@ import { describe, expect, it } from "vitest";
 import { planBuild } from "./plan";
 
 describe("planBuild: plataformas", () => {
-  it("all compila Windows e Linux, nessa ordem", () => {
+  it("all compila Windows, Linux e macOS, nessa ordem", () => {
     const p = planBuild({ version: "1.2.3", platform: "all" });
-    expect(p.matrix.include.map((t) => t.name)).toEqual(["windows", "linux"]);
+    expect(p.matrix.include.map((t) => t.name)).toEqual(["windows", "linux", "macos"]);
   });
-  it("windows e linux compilam só a escolhida", () => {
+  it("windows, linux e macos compilam só a escolhida", () => {
     expect(planBuild({ version: "1.0.0", platform: "windows" }).matrix.include).toEqual([{ name: "windows", os: "windows-latest" }]);
     expect(planBuild({ version: "1.0.0", platform: "linux" }).matrix.include).toEqual([{ name: "linux", os: "ubuntu-22.04" }]);
+    expect(planBuild({ version: "1.0.0", platform: "macos" }).matrix.include).toEqual([{ name: "macos", os: "macos-latest" }]);
   });
   it("ignora maiúsculas e espaços", () => {
-    expect(planBuild({ version: "1.0.0", platform: " ALL " }).matrix.include).toHaveLength(2);
+    expect(planBuild({ version: "1.0.0", platform: " ALL " }).matrix.include).toHaveLength(3);
     expect(planBuild({ version: "1.0.0", platform: "Windows" }).matrix.include[0].name).toBe("windows");
+    expect(planBuild({ version: "1.0.0", platform: " macOS " }).matrix.include[0].name).toBe("macos");
   });
-  it.each(["", "macos", "mac", "windows,linux", "linux windows", "al", "*"])("recusa a plataforma %j", (platform) => {
+  it.each(["", "mac", "osx", "windows,linux", "linux windows", "al", "*"])("recusa a plataforma %j", (platform) => {
     expect(() => planBuild({ version: "1.0.0", platform })).toThrow(/plataforma inválida/);
   });
   it("cada alvo tem um runner distinto e nome único", () => {
@@ -37,7 +39,7 @@ describe("planBuild: versão", () => {
     expect(() => planBuild({ version, platform: "all" })).toThrow(/versão inválida.*X\.Y\.Z/);
   });
   it("a versão é validada antes da plataforma", () => {
-    expect(() => planBuild({ version: "x", platform: "macos" })).toThrow(/versão inválida/);
+    expect(() => planBuild({ version: "x", platform: "osx" })).toThrow(/versão inválida/);
   });
 });
 

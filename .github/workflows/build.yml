@@ -1,7 +1,8 @@
-# Compilação manual dos instaladores (Windows e Linux).
+# Compilação manual dos instaladores (Windows, Linux e macOS).
 #
 # Só roda quando acionado à mão: Actions > "Compilar instaladores" > Run workflow, informando a versão
 # e a plataforma. Não roda em push, pull request nem agendado.
+# macOS: gera .dmg/.app sem assinatura Apple (teste e distribuição com aviso do Gatekeeper).
 name: Compilar instaladores
 
 on:
@@ -20,6 +21,7 @@ on:
           - all
           - windows
           - linux
+          - macos
         default: all
       publish:
         description: "Publicar instaladores no release (cria se não existir, adiciona se já existir)"
