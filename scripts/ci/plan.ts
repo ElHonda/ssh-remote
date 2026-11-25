@@ -7,7 +7,7 @@ import { appendFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { isValidVersion, normalizeVersion } from "../lib/version";
 
-export type PlatformName = "windows" | "linux";
+export type PlatformName = "windows" | "linux" | "macos";
 
 export interface BuildTarget {
   name: PlatformName;
@@ -18,6 +18,8 @@ export interface BuildTarget {
 const TARGETS: Record<PlatformName, BuildTarget> = {
   windows: { name: "windows", os: "windows-latest" },
   linux: { name: "linux", os: "ubuntu-22.04" },
+  // macos-latest = Apple Silicon; o .dmg/.app saem sem assinatura (Gatekeeper avisa na 1ª abertura).
+  macos: { name: "macos", os: "macos-latest" },
 };
 
 export interface Plan {
@@ -33,9 +35,9 @@ export function planBuild(input: { version: string; platform: string; publish?: 
   }
   const platform = (input.platform ?? "").trim().toLowerCase();
   let include: BuildTarget[];
-  if (platform === "all") include = [TARGETS.windows, TARGETS.linux];
-  else if (platform === "windows" || platform === "linux") include = [TARGETS[platform]];
-  else throw new Error(`plataforma inválida: "${input.platform}". Use all, windows ou linux.`);
+  if (platform === "all") include = [TARGETS.windows, TARGETS.linux, TARGETS.macos];
+  else if (platform === "windows" || platform === "linux" || platform === "macos") include = [TARGETS[platform]];
+  else throw new Error(`plataforma inválida: "${input.platform}". Use all, windows, linux ou macos.`);
   return { version, matrix: { include }, publish: (input.publish ?? "").trim().toLowerCase() === "true" };
 }
 

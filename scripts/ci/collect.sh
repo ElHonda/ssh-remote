@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Reúne os instaladores gerados pelo `tauri build` numa pasta `out/` e calcula os SHA-256.
-#   scripts/ci/collect.sh <windows|linux> <versão>
+#   scripts/ci/collect.sh <windows|linux|macos> <versão>
 set -euo pipefail
-platform=${1:?uso: collect.sh <windows|linux> <versão>}
-version=${2:?uso: collect.sh <windows|linux> <versão>}
+platform=${1:?uso: collect.sh <windows|linux|macos> <versão>}
+version=${2:?uso: collect.sh <windows|linux|macos> <versão>}
 release=src-tauri/target/release
 bundle=$release/bundle
 
@@ -19,6 +19,22 @@ case "$platform" in
     cp "$bundle"/rpm/*.rpm out/
     cp "$bundle"/appimage/*.AppImage out/
     ;;
+  macos)
+    # Tauri gera .dmg (instalador) e .app (pacote). Sem assinatura: Gatekeeper avisa na 1ª abertura.
+    shopt -s nullglob
+    dmgs=("$bundle"/dmg/*.dmg)
+    if [ ${#dmgs[@]} -eq 0 ]; then
+      echo "nenhum .dmg em $bundle/dmg" >&2
+      exit 1
+    fi
+    cp "${dmgs[@]}" out/
+    apps=("$bundle"/macos/*.app)
+    for app in "${apps[@]}"; do
+      base=$(basename "$app" .app)
+      # zip -y: preserva links simbólicos típicos de um .app
+      (cd "$(dirname "$app")" && zip -yqr "$OLDPWD/out/${base// /-}_${version}_macos.app.zip" "$(basename "$app")")
+    done
+    ;;
   *) echo "plataforma desconhecida: $platform" >&2; exit 2 ;;
 esac
 
@@ -29,7 +45,15 @@ for f in out/*; do
 done
 
 # Os hashes vão para um arquivo temporário para não entrarem na própria lista.
-(cd out && sha256sum -- * > "../SHA256SUMS-$platform.txt")
+# sha256sum (Linux) ou shasum -a 256 (macOS).
+(
+  cd out
+  if command -v sha256sum >/dev/null 2>&1; then
+    sha256sum -- * > "../SHA256SUMS-$platform.txt"
+  else
+    shasum -a 256 -- * > "../SHA256SUMS-$platform.txt"
+  fi
+)
 mv "SHA256SUMS-$platform.txt" out/
 
 echo "Arquivos de $platform ($version):"

@@ -40,7 +40,7 @@ describe("entradas", () => {
   });
   it("a plataforma é uma escolha com todas as opções que o plano aceita (e só elas)", () => {
     expect(inputs.platform.type).toBe("choice");
-    expect(inputs.platform.options).toEqual(["all", "windows", "linux"]);
+    expect(inputs.platform.options).toEqual(["all", "windows", "linux", "macos"]);
     expect(inputs.platform.default).toBe("all");
     for (const platform of inputs.platform.options!) expect(() => planBuild({ version: "1.0.0", platform }), platform).not.toThrow();
   });

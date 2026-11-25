@@ -35,6 +35,18 @@ const LINUX = [
   "bundle/rpm/SSH Remote-1.2.3-1.x86_64.rpm",
   "bundle/appimage/SSH Remote_1.2.3_amd64.AppImage",
 ];
+const MACOS = [
+  "bundle/dmg/SSH Remote_1.2.3_aarch64.dmg",
+];
+
+/** Cria um .app mínimo (pasta) para o collect zipar no macOS. */
+function sandboxMacosWithApp(): string {
+  const root = sandbox(MACOS);
+  const app = join(root, "src-tauri", "target", "release", "bundle", "macos", "SSH Remote.app");
+  mkdirSync(join(app, "Contents"), { recursive: true });
+  writeFileSync(join(app, "Contents", "Info.plist"), "<plist></plist>");
+  return root;
+}
 
 describe.skipIf(process.platform === "win32")("collect.sh", () => {
   it("Windows: reúne o instalador NSIS, o MSI e o executável solto, sem espaços nos nomes", () => {
@@ -59,6 +71,23 @@ describe.skipIf(process.platform === "win32")("collect.sh", () => {
       "SSH-Remote_1.2.3_amd64.AppImage",
       "SSH-Remote_1.2.3_amd64.deb",
     ]);
+  });
+
+  it("macOS: reúne o .dmg e o .app zipado, sem espaços nos nomes", () => {
+    const root = sandboxMacosWithApp();
+    const r = run(root, "macos", "1.2.3");
+    expect(r.status, r.stderr + r.stdout).toBe(0);
+    expect(readdirSync(join(root, "out")).sort()).toEqual([
+      "SHA256SUMS-macos.txt",
+      "SSH-Remote_1.2.3_aarch64.dmg",
+      "SSH-Remote_1.2.3_macos.app.zip",
+    ]);
+  });
+
+  it("macOS sem .dmg falha em vez de publicar pela metade", () => {
+    const root = sandbox([]);
+    mkdirSync(join(root, "src-tauri", "target", "release", "bundle", "dmg"), { recursive: true });
+    expect(run(root, "macos", "1.2.3").status).not.toBe(0);
   });
 
   it("os hashes conferem com os arquivos finais e a lista não inclui a si mesma", () => {
@@ -86,7 +115,7 @@ describe.skipIf(process.platform === "win32")("collect.sh", () => {
 
   it("plataforma desconhecida ou argumentos ausentes são recusados", () => {
     const root = sandbox(LINUX);
-    expect(run(root, "macos", "1.2.3").status).toBe(2);
+    expect(run(root, "osx", "1.2.3").status).toBe(2);
     expect(run(root, "linux").status).not.toBe(0);
     expect(run(root).status).not.toBe(0);
   });
