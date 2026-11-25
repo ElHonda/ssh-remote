@@ -1,7 +1,10 @@
 # SSH Remote
 
-Gerenciador de conexões SSH (SSH-2) no estilo mRemoteNG: árvore de pastas, abas e painéis
-divididos, cofre de senhas e importação do `confCons.xml`. Tauri 2 + React + xterm.js.
+Gerenciador de conexões SSH (SSH-2): árvore de pastas, abas e painéis divididos, cofre de
+senhas e importação de `confCons.xml`. Tauri 2 + React + xterm.js.
+
+**Projeto independente.** A interface e a organização lembram o mRemoteNG, e o aplicativo
+importa o export XML dele por compatibilidade — não é fork nem produto oficial do mRemoteNG.
 
 ## Desenvolvimento (mise)
 
@@ -74,17 +77,17 @@ Os arquivos saem em `src-tauri\target\release\`:
 
 ## Compilar pelo GitHub Actions
 
-O workflow **Compilar instaladores** (`.github/workflows/build.yml`) gera os instaladores de Windows e Linux nos
-servidores do GitHub, sem precisar de uma máquina Windows. Ele roda **somente por acionamento manual**: não dispara em
-push, pull request nem por agenda.
+O workflow **Compilar instaladores** (`.github/workflows/build.yml`) gera os instaladores de
+Windows, Linux e macOS nos servidores do GitHub. Ele roda **somente por acionamento manual**:
+não dispara em push, pull request nem por agenda.
 
 No GitHub: **Actions → Compilar instaladores → Run workflow** e preencha:
 
 | Campo | O que é |
 |---|---|
 | `version` | versão no formato `X.Y.Z` (ex.: `1.2.3`). Vai para o nome do instalador e para a tela Sobre. Um `v` inicial é aceito e removido. |
-| `platform` | `all` (Windows e Linux), `windows` ou `linux` |
-| `publish` | marcado, cria um **rascunho de Release** `v<versão>` com os instaladores (só se todas as plataformas compilarem) |
+| `platform` | `all` (Windows, Linux e macOS), `windows`, `linux` ou `macos` |
+| `publish` | marcado, cria um **rascunho de Release** `v<versão>` com os instaladores (só se todas as plataformas pedidas compilarem), ou adiciona aos assets se o release já existir |
 
 Saídas (aba do run, em *Artifacts*, guardadas por 14 dias; o resumo do run lista tamanhos):
 
@@ -92,16 +95,18 @@ Saídas (aba do run, em *Artifacts*, guardadas por 14 dias; o resumo do run list
 |---|---|
 | Windows | instalador `.exe` (NSIS), `.msi` e o executável solto `…_portable.exe` |
 | Linux | `.deb`, `.rpm` e `.AppImage` |
-| Ambas | `SHA256SUMS-<plataforma>.txt` |
+| macOS | `.dmg` e `.app.zip` (sem assinatura Apple) |
+| Cada uma | `SHA256SUMS-<plataforma>.txt` |
 
 Como funciona: um job barato em Linux valida a versão e a plataforma, confere que o manual está em dia e roda os testes do
-frontend **antes** de gastar minutos de Windows; depois cada plataforma estampa a versão (`npm run version:set -- 1.2.3`,
+frontend **antes** de gastar minutos nas outras plataformas; depois cada plataforma estampa a versão (`npm run version:set -- 1.2.3`,
 que altera `package.json`, `tauri.conf.json` e `Cargo.toml` só no ambiente do workflow), compila e empacota. As entradas
 chegam aos scripts por variáveis de ambiente, e as permissões são só de leitura (escrita apenas no job da Release).
 
 - Repositório **público**: os runners padrão são gratuitos. **Privado** na conta Free: US$ 12 de computação por mês (o Windows
   custa mais por minuto que o Linux; veja a página de cobrança do GitHub).
-- Os instaladores **não são assinados**: o Windows mostra o aviso do SmartScreen. O workflow não compila para macOS.
+- Os instaladores **não são assinados**: o Windows mostra o aviso do SmartScreen; no macOS o Gatekeeper avisa porque o
+  build sai **sem assinatura Apple** (adequado para teste e distribuição informal).
 - A Release é criada como **rascunho**; revise e publique no GitHub.
 
 ## Manual do usuário
@@ -118,11 +123,18 @@ O manual com capturas de tela fica em [`docs/manual/`](docs/manual/MANUAL.md) (t
 
 ## Importar do mRemoteNG
 
+Compatibilidade de arquivo com o export do mRemoteNG (projeto independente; veja o início deste README).
 Escolha o arquivo e veja a **prévia** antes de gravar. Os `Id` do mRemoteNG são estáveis, então reimportar o mesmo arquivo reconhece o que já existe:
 
 - **Só adicionar o novo** (padrão): o que já existe aqui não é tocado.
 - **Adicionar e atualizar**: itens existentes recebem nome, endereço, porta, usuário e herança do arquivo; chave, agente, jump host e reconexão automática daqui são mantidos, assim como a posição na árvore.
 - Os `Inherit*` do mRemoteNG (usuário, porta, senha) viram herança de pasta. Valores de pasta que nenhuma conexão herda (o mRemoteNG grava a porta 3389 em toda pasta) são descartados.
+
+## Licença
+
+Este projeto é software livre sob a **GNU GPL versão 3 apenas** (`GPL-3.0-only`). O texto completo está em [`LICENSE`](LICENSE).
+
+Pull requests e outras contribuições são aceitas sob os mesmos termos da GPL-3.0-only.
 
 ## Dados
 
