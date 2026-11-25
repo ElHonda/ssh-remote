@@ -132,6 +132,8 @@ Escolha o arquivo e veja a **prévia** antes de gravar. Os `Id` do mRemoteNG sã
 
 ## Licença
 
+Copyright (C) 2026 Ernane Helder Rodrigues.
+
 Este projeto é software livre sob a **GNU GPL versão 3 apenas** (`GPL-3.0-only`). O texto completo está em [`LICENSE`](LICENSE).
 
 Pull requests e outras contribuições são aceitas sob os mesmos termos da GPL-3.0-only.
