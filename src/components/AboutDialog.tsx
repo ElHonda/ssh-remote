@@ -18,7 +18,8 @@ export function AboutDialog({ appVersion, manual, onClose }: Props) {
             <p className="hint">Versão {appVersion}</p>
           </div>
         </div>
-        <p>Gerenciador de conexões SSH com pastas, abas e painéis, cofre de senhas e importação do mRemoteNG.</p>
+        <p>Gerenciador de conexões SSH com pastas, abas e painéis e cofre de senhas. Projeto independente; a importação é compatível com o export do mRemoteNG.</p>
+        <p className="hint">Licença: GNU GPL versão 3 (GPL-3.0-only).</p>
         <p className="hint">
           {manual.chapters.length
             ? `Manual embutido: ${manual.chapters.length} capítulos${manual.manifest ? `, gerado para a versão ${manual.manifest.appVersion}` : ""}.`
