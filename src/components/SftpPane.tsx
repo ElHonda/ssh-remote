@@ -7,6 +7,7 @@ import { useAskPrompt } from "../lib/prompt-context";
 import { useConnectionLookup } from "../lib/connections-context";
 import { FilesViewSwitch } from "./FilesViewSwitch";
 import type { FilesMode } from "../lib/files-view";
+import { pathOps } from "../lib/file-paths";
 import { baseName, crumbs, formatMode, formatSize, formatTime, isExistsError, nameProblem, parentPath, type SftpEntry } from "../lib/sftp";
 import type { CmdError } from "../types";
 import { Icon } from "./Icon";
@@ -217,13 +218,19 @@ export function SftpPane({ params, mode, onMode }: IDockviewPanelProps<SftpParam
 
   const download = async (targets: SftpEntry[]) => {
     const id = sftpId.current;
-    const files = targets.filter((t) => t.kind === "file");
-    if (!id || files.length === 0) return;
+    const items = targets.filter((t) => t.kind === "file" || t.kind === "dir");
+    if (!id || items.length === 0) return;
     const dir = await openDialog({ directory: true, multiple: false, title: "Salvar em…" });
     if (typeof dir !== "string") return;
     const from = cwdRef.current;
-    for (const f of files) {
-      await runTransfer("down", f.name, (tid, ow, prog) => api.sftpDownload(id, tid, from, f.name, dir, ow, prog));
+    for (const f of items) {
+      if (f.kind === "dir") {
+        // Pasta inteira: a mesma cópia dos dois painéis (servidor → este computador), com tudo dentro.
+        await runTransfer("down", f.name, async (tid, ow, prog) =>
+          (await api.fsCopy(id, from, f.name, "local", dir, ow ? "overwrite" : "fail", tid, (p) => prog(p.done, p.total))).bytes);
+      } else {
+        await runTransfer("down", f.name, (tid, ow, prog) => api.sftpDownload(id, tid, from, f.name, dir, ow, prog));
+      }
     }
   };
 
@@ -237,6 +244,20 @@ export function SftpPane({ params, mode, onMode }: IDockviewPanelProps<SftpParam
     for (const p of paths) {
       await runTransfer("up", baseName(p), (tid, ow, prog) => api.sftpUpload(id, tid, p, to, ow, prog));
     }
+    if (cwdRef.current === to) refresh();
+  };
+
+  /** Envia uma pasta inteira deste computador para a pasta atual do servidor. */
+  const uploadFolder = async () => {
+    const id = sftpId.current;
+    if (!id) return;
+    const picked = await openDialog({ multiple: false, directory: true, title: "Enviar pasta" });
+    if (typeof picked !== "string") return;
+    const to = cwdRef.current;
+    const parent = pathOps("local").parent(picked);
+    const name = baseName(picked);
+    await runTransfer("up", name, async (tid, ow, prog) =>
+      (await api.fsCopy("local", parent, name, id, to, ow ? "overwrite" : "fail", tid, (p) => prog(p.done, p.total))).bytes);
     if (cwdRef.current === to) refresh();
   };
 
@@ -309,7 +330,7 @@ export function SftpPane({ params, mode, onMode }: IDockviewPanelProps<SftpParam
       x: e.clientX, y: e.clientY, doc: e.currentTarget.ownerDocument,
       items: [
         ...(one?.kind === "dir" ? [{ label: "Abrir", onSelect: () => open(one) }] : []),
-        { label: "Baixar…", disabled: !sel.some((t) => t.kind === "file"), onSelect: () => void download(sel) },
+        { label: "Baixar…", disabled: !sel.some((t) => t.kind === "file" || t.kind === "dir"), onSelect: () => void download(sel) },
         { label: "Renomear", disabled: !one, onSelect: () => one && setNameAsk({ kind: "rename", entry: one }) },
         { label: "Permissões…", onSelect: () => setPermAsk(sel) },
         { label: "Apagar…", danger: true, onSelect: () => void remove(sel) },
@@ -367,7 +388,8 @@ export function SftpPane({ params, mode, onMode }: IDockviewPanelProps<SftpParam
         </form>
         <button type="button" title="Nova pasta" aria-label="Nova pasta" onClick={() => setNameAsk({ kind: "mkdir" })}><Icon name="folderPlus" size={14} /> <span>Nova pasta</span></button>
         <button type="button" title="Enviar arquivos para esta pasta" aria-label="Enviar arquivos" onClick={() => void upload()}><Icon name="upload" size={14} /> <span>Enviar</span></button>
-        <button type="button" title="Baixar os arquivos selecionados" aria-label="Baixar" disabled={!selectedEntries.some((t) => t.kind === "file")} onClick={() => void download(selectedEntries)}><Icon name="download" size={14} /> <span>Baixar</span></button>
+        <button type="button" title="Enviar uma pasta inteira para esta pasta" aria-label="Enviar pasta" onClick={() => void uploadFolder()}><Icon name="folderPlus" size={14} /> <span>Enviar pasta</span></button>
+        <button type="button" title="Baixar o que está selecionado (arquivos e pastas)" aria-label="Baixar" disabled={!selectedEntries.some((t) => t.kind === "file" || t.kind === "dir")} onClick={() => void download(selectedEntries)}><Icon name="download" size={14} /> <span>Baixar</span></button>
         <button type="button" title="Apagar os itens selecionados (Delete)" aria-label="Apagar" className="danger" disabled={selectedEntries.length === 0} onClick={() => void remove(selectedEntries)}><Icon name="trash" size={14} /></button>
       </div>
       <nav className="sftp-crumbs" aria-label="Trilha">
