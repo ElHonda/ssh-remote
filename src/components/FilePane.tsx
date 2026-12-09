@@ -40,12 +40,14 @@ interface Props {
   /** Pediram para mover a seleção deste lado para o outro (menu ou F6). */
   onMove: (from: "left" | "right") => void;
   onDropFrom: (from: "left" | "right") => void;
+  /** Pasta remota em que abrir (da pasta atual do terminal), se este lado for um servidor. */
+  initialPath?: string;
 }
 
 type Phase = { kind: "connecting" } | { kind: "ready" } | { kind: "failed"; message: string };
 
 /** Um lado da visão em dois painéis: este computador ou uma conexão, com navegação e ações básicas. */
-export const FilePane = forwardRef<PaneHandle, Props>(function FilePane({ side, source, onSource, active, onActivate, onCopy, onMove, onDropFrom }, ref) {
+export const FilePane = forwardRef<PaneHandle, Props>(function FilePane({ side, source, onSource, active, onActivate, onCopy, onMove, onDropFrom, initialPath }, ref) {
   const confirm = useConfirm();
   const confirmRef = useRef(confirm);
   confirmRef.current = confirm;
@@ -105,6 +107,13 @@ export const FilePane = forwardRef<PaneHandle, Props>(function FilePane({ side, 
       setLoading(false);
     }
   }, []);
+  /** Abre `path` (a pasta atual do terminal) se existir; senão, a pasta inicial. */
+  const openAt = async (path: string | undefined, home: string, id: string) => {
+    if (path) {
+      try { await api.fsResolve(id, path); await go(path, id); return; } catch { /* cai na pasta inicial */ }
+    }
+    await go(home, id);
+  };
   const refresh = (keepError = false) => void go(cwdRef.current, epRef.current, keepError);
 
   useImperativeHandle(ref, () => ({
@@ -141,7 +150,7 @@ export const FilePane = forwardRef<PaneHandle, Props>(function FilePane({ side, 
         }
         epRef.current = id;
         setPhase({ kind: "ready" });
-        await go(home, id);
+        await openAt(source === "local" ? undefined : initialPath, home, id);
       } catch (e) {
         if (live) setPhase({ kind: "failed", message: e instanceof Error ? e.message : errorText(e) });
       }

@@ -238,6 +238,8 @@
       case "date": return "seg nov  9 14:32:07 -03 2026";
       case "uptime": return " 14:32:07 up 41 days,  3:12,  1 user,  load average: 0.08, 0.03, 0.01";
       case "echo": return arg.replace(/^["']|["']$/g, "");
+      case "osc7-on": s.osc7 = true; s.cwd = s.cwd ?? "/home/" + s.user; return "";
+      case "cd": s.cwd = arg.startsWith("/") ? arg : (s.cwd ?? "/home/" + s.user) + "/" + arg; return "";
       case "exit": case "logout": return null; // encerra
       default: return `sh: ${cmd}: not found`;
     }
@@ -274,7 +276,8 @@
       if (r.expect && JSON.stringify(answers) !== JSON.stringify(r.expect)) throw typed("auth_failed");
     }
   };
-  const promptOf = (s) => s.prompt ?? `${s.host}:~$ `;
+  // Com `osc7-on`, o shell simulado informa a pasta atual a cada prompt (OSC 7), como um bash com PROMPT_COMMAND configurado.
+  const promptOf = (s) => (s.osc7 ? `\x1b]7;file://${s.host}${s.cwd ?? "/home/" + s.user}\x07` : "") + (s.prompt ?? `${s.host}:~$ `);
   const banner = (s) => `Welcome to Alpine!\r\n\r\nThe Alpine Wiki contains a large amount of how-to guides and general\r\ninformation about administrating Alpine systems.\r\n\r\n${promptOf(s)}`;
 
   const openSession = async (a) => {

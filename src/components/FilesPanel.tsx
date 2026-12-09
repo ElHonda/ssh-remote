@@ -12,6 +12,8 @@ export interface FilesParams {
   /** Visão em dois painéis: a origem de cada lado ("local" ou o id de uma conexão). */
   left?: string;
   right?: string;
+  /** Pasta remota em que abrir (vem do terminal, por OSC 7); ausente = a pasta inicial do usuário. */
+  path?: string;
 }
 
 /** A aba de arquivos de uma conexão, na visão escolhida (lista simples ou dois painéis). */

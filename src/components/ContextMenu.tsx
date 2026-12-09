@@ -7,6 +7,8 @@ export interface MenuAction {
   onSelect: () => void;
   danger?: boolean;
   disabled?: boolean;
+  /** Dica ao passar o mouse (útil para explicar por que está desabilitado). */
+  title?: string;
 }
 
 /** Linha com a paleta de cores; escolher uma cor fecha o menu. */
@@ -101,7 +103,7 @@ export function ContextMenu({ x, y, items, onClose, doc = document }: Props) {
           </div>
         ) : (
           <button
-            key={it.label} role="menuitem" type="button" disabled={it.disabled}
+            key={it.label} role="menuitem" type="button" disabled={it.disabled} title={it.title}
             className={it.danger ? "danger" : ""}
             onClick={() => { onClose(); it.onSelect(); }}
           >

@@ -21,6 +21,8 @@ import { useRemoteEdits } from "../lib/use-remote-edits";
 import { PasswordModal } from "./PasswordModal";
 
 export interface SftpParams {
+  /** Pasta em que abrir (da pasta atual do terminal); se não abrir, cai na pasta inicial. */
+  path?: string;
   connId: string;
   host: string;
   port: number;
@@ -106,7 +108,7 @@ export function SftpPane({ params, mode, onMode }: IDockviewPanelProps<SftpParam
             if (!live) { void api.sftpClose(id); return; }
             sftpId.current = id;
             setPhase({ kind: "ready" });
-            await go(home, id);
+            await openAt(params.path, home, id);
             return;
           } catch (e) {
             const err = asCmdError(e);
@@ -163,6 +165,14 @@ export function SftpPane({ params, mode, onMode }: IDockviewPanelProps<SftpParam
       setLoading(false);
     }
   }, []);
+
+  /** Abre `path` (a pasta atual do terminal) se existir; senão, a pasta inicial do usuário. */
+  const openAt = async (path: string | undefined, home: string, id: string) => {
+    if (path) {
+      try { await api.fsResolve(id, path); await go(path, id); return; } catch { /* some ou sem acesso: cai na pasta inicial */ }
+    }
+    await go(home, id);
+  };
 
   /** Recarrega a pasta; `keepError` mantém o aviso de uma ação que acabou de falhar. */
   const refresh = (keepError = false) => void go(cwdRef.current || "/", sftpId.current, keepError);

@@ -16,6 +16,8 @@ export interface CommanderParams {
   /** "local" ou o id de uma conexão. */
   left?: string;
   right?: string;
+  /** Pasta remota em que abrir (da pasta atual do terminal). */
+  path?: string;
 }
 
 type Side = "left" | "right";
@@ -167,7 +169,7 @@ export function SftpCommander({ params, api: panel, mode, onMode }: IDockviewPan
           <FilePane
             key={side} ref={handles[side]} side={side} source={sources[side]} onSource={(s) => setSource(side, s)}
             active={active === side} onActivate={() => setActive(side)}
-            onCopy={(from) => void copy(from)} onMove={(from) => void move(from)} onDropFrom={(from) => void copy(from)}
+            onCopy={(from) => void copy(from)} onMove={(from) => void move(from)} initialPath={side === "right" ? params.path : undefined} onDropFrom={(from) => void copy(from)}
           />
         ))}
       </div>

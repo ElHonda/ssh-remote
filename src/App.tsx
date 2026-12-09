@@ -325,7 +325,7 @@ export default function App() {
   );
 
   /** Abre o painel de arquivos (SFTP) da conexão como nova aba. */
-  const openFiles = useCallback(async (c: Connection) => {
+  const openFiles = useCallback(async (c: Connection, path?: string) => {
     if (c.protocol === "ssh1") { setStatus(`${c.name}: SSH-1 não é suportado`, "error"); return; }
     if (needsVault(c) && !(await ensureVault())) {
       setStatus("Cofre bloqueado: conexões com senha não abrem", "error");
@@ -334,7 +334,7 @@ export default function App() {
     dock.current?.addPanel({
       id: `files-${c.id}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       component: "sftp", title: `Arquivos · ${c.name}`,
-      params: { connId: c.id, host: effectiveRef.current[c.id]?.host?.value ?? c.host, port: c.port, mode: lastFilesMode(), left: "local", right: c.id },
+      params: { connId: c.id, host: effectiveRef.current[c.id]?.host?.value ?? c.host, port: c.port, mode: lastFilesMode(), left: "local", right: c.id, ...(path ? { path } : {}) },
       ...(mainPosition() ? { position: mainPosition() } : {}),
     });
   }, [needsVault, ensureVault, mainPosition]);
@@ -482,6 +482,11 @@ export default function App() {
       { label: `Buscar no terminal (${shortcutKeys("search")})`, onSelect: () => term?.openSearch() },
       { label: "Duplicar sessão", disabled: !panel || !connId, onSelect: () => { if (panel && connId) dockActions.duplicateSession(connId, panel.group.id); } },
       { label: "Abrir arquivos desta conexão", disabled: !connId, onSelect: () => { const c = connId ? lookup(connId) : undefined; if (c) void openFiles(c); } },
+      {
+        label: "Abrir arquivos na pasta atual do terminal", disabled: !connId || !term?.cwd(),
+        title: term?.cwd() ?? "O servidor não informa a pasta atual (OSC 7). Veja o capítulo «Arquivos» do manual para ativar no seu shell.",
+        onSelect: () => { const c = connId ? lookup(connId) : undefined; const p = term?.cwd(); if (c && p) void openFiles(c, p); },
+      },
       {
         kind: "choices",
         label: "Mouse desta conexão",
