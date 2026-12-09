@@ -1008,6 +1008,24 @@ pub async fn fs_rename(
     Ok(e.rename(&e.join(&dir, &from), &e.join(&dir, &to)).await?)
 }
 
+/// Troca as permissões de `dir/name`. Ação explícita do usuário (diálogo «Permissões»).
+#[tauri::command]
+pub async fn fs_chmod(
+    state: State<'_, AppState>,
+    ep: String,
+    dir: String,
+    name: String,
+    mode: u32,
+    recursive: bool,
+) -> Result<(), CmdError> {
+    plain(&name)?;
+    if mode > 0o7777 {
+        return Err(msg("Permissões inválidas"));
+    }
+    let e = endpoint(&state, &ep)?;
+    Ok(e.chmod(&e.join(&dir, &name), mode, recursive).await?)
+}
+
 #[tauri::command]
 pub async fn fs_remove(
     state: State<'_, AppState>,

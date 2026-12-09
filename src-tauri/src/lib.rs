@@ -88,6 +88,7 @@ pub fn run() {
             commands::fs_list,
             commands::fs_mkdir,
             commands::fs_rename,
+            commands::fs_chmod,
             commands::fs_remove,
             commands::fs_copy,
             commands::session_answer,

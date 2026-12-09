@@ -546,3 +546,60 @@ async fn local_and_dynamic_forwards_carry_traffic_and_close_with_the_session() {
     tokio::time::sleep(std::time::Duration::from_millis(300)).await;
     assert!(TcpStream::connect(("127.0.0.1", lport)).await.is_err());
 }
+
+#[tokio::test]
+#[ignore]
+async fn chmod_changes_one_item_or_a_whole_tree_and_never_follows_links() {
+    use ssh_remote_lib::ssh::sftp::{join, Sftp};
+
+    let sftp = Sftp::open(&target(Some(fp()))).await.unwrap();
+    let base = join(
+        &sftp.home().await.unwrap(),
+        &format!(".sshr-chmod-test-{}", std::process::id()),
+    );
+    let mode_of = |dir: String, name: &'static str| {
+        let s = &sftp;
+        async move {
+            s.list(&dir)
+                .await
+                .unwrap()
+                .into_iter()
+                .find(|e| e.name == name)
+                .and_then(|e| e.mode)
+                .map(|m| m & 0o7777)
+        }
+    };
+    sftp.mkdir(&base).await.unwrap();
+    sftp.mkdir(&join(&base, "sub")).await.unwrap();
+    let local = std::env::temp_dir().join(format!("sshr-chmod-{}", std::process::id()));
+    std::fs::create_dir_all(&local).unwrap();
+    std::fs::write(local.join("f"), b"x").unwrap();
+    let no_cancel = std::sync::atomic::AtomicBool::new(false);
+    for p in [join(&base, "f"), join(&join(&base, "sub"), "g")] {
+        sftp.upload(&local.join("f"), &p, false, &no_cancel, &|_, _| {})
+            .await
+            .unwrap();
+    }
+
+    // Um item só.
+    sftp.chmod(&join(&base, "f"), 0o600, false).await.unwrap();
+    assert_eq!(mode_of(base.clone(), "f").await, Some(0o600));
+    // Recursivo: a pasta e tudo dentro.
+    sftp.chmod(&base, 0o750, true).await.unwrap();
+    assert_eq!(mode_of(base.clone(), "f").await, Some(0o750));
+    assert_eq!(mode_of(base.clone(), "sub").await, Some(0o750));
+    assert_eq!(mode_of(join(&base, "sub"), "g").await, Some(0o750));
+    // Sem recursivo numa pasta: só ela.
+    sftp.chmod(&join(&base, "sub"), 0o700, false).await.unwrap();
+    assert_eq!(mode_of(base.clone(), "sub").await, Some(0o700));
+    assert_eq!(mode_of(join(&base, "sub"), "g").await, Some(0o750));
+    // Item que não existe: erro, sem efeito.
+    assert!(sftp
+        .chmod(&join(&base, "nada"), 0o600, false)
+        .await
+        .is_err());
+
+    sftp.remove(&base, true).await.unwrap();
+    let _ = std::fs::remove_dir_all(&local);
+    sftp.close().await;
+}

@@ -155,6 +155,61 @@ impl Sftp {
         self.sftp.rename(from, to).await.map_err(err)
     }
 
+    /// Troca as permissões de um item (só os 12 bits `rwx`+especiais). Com `recursive` e sendo pasta, vale para
+    /// tudo o que há dentro (links simbólicos não são seguidos nem alterados).
+    pub async fn chmod(&self, path: &str, mode: u32, recursive: bool) -> Result<(), SshError> {
+        let m = self
+            .sftp
+            .symlink_metadata(path.to_string())
+            .await
+            .map_err(err)?;
+        match m.file_type() {
+            FileType::Symlink => return Ok(()),
+            FileType::Dir if recursive => return self.chmod_tree(path, mode & 0o7777, 0).await,
+            _ => {}
+        }
+        self.set_mode(path, mode & 0o7777).await
+    }
+
+    async fn set_mode(&self, path: &str, mode: u32) -> Result<(), SshError> {
+        let attrs = russh_sftp::protocol::FileAttributes {
+            permissions: Some(mode),
+            ..Default::default()
+        };
+        self.sftp
+            .set_metadata(path.to_string(), attrs)
+            .await
+            .map_err(err)
+    }
+
+    fn chmod_tree<'a>(
+        &'a self,
+        dir: &'a str,
+        mode: u32,
+        depth: usize,
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), SshError>> + Send + 'a>>
+    {
+        Box::pin(async move {
+            if depth > MAX_DEPTH {
+                return Err(SshError::Other("pasta muito profunda".into()));
+            }
+            self.set_mode(dir, mode).await?;
+            for e in self.sftp.read_dir(dir).await.map_err(err)? {
+                let name = e.file_name();
+                if !is_plain_name(&name) {
+                    continue;
+                }
+                let p = join(dir, &name);
+                match e.file_type() {
+                    FileType::Dir => self.chmod_tree(&p, mode, depth + 1).await?,
+                    FileType::Symlink => {}
+                    _ => self.set_mode(&p, mode).await?,
+                }
+            }
+            Ok(())
+        })
+    }
+
     /// Apaga um arquivo (ou link) ou uma pasta **com tudo dentro** (`recursive`). Sem `recursive`, só
     /// pasta vazia. Links simbólicos são apagados como links, nunca seguidos.
     pub async fn remove(&self, path: &str, recursive: bool) -> Result<(), SshError> {

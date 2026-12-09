@@ -133,6 +133,39 @@ fn base_name(ep: &Endpoint, path: &str) -> String {
     }
 }
 
+#[cfg(unix)]
+async fn chmod_local(path: &str, mode: u32, recursive: bool) -> Result<(), SshError> {
+    use std::os::unix::fs::PermissionsExt;
+    fn walk(p: &Path, mode: u32, recursive: bool, depth: usize) -> std::io::Result<()> {
+        let m = std::fs::symlink_metadata(p)?;
+        if m.file_type().is_symlink() {
+            return Ok(());
+        }
+        std::fs::set_permissions(p, std::fs::Permissions::from_mode(mode))?;
+        if recursive && m.is_dir() {
+            if depth > 64 {
+                return Err(std::io::Error::other("pasta muito profunda"));
+            }
+            for e in std::fs::read_dir(p)? {
+                walk(&e?.path(), mode, true, depth + 1)?;
+            }
+        }
+        Ok(())
+    }
+    let path = path.to_string();
+    tokio::task::spawn_blocking(move || walk(Path::new(&path), mode, recursive, 0))
+        .await
+        .map_err(err)?
+        .map_err(err)
+}
+
+#[cfg(not(unix))]
+async fn chmod_local(_: &str, _: u32, _: bool) -> Result<(), SshError> {
+    Err(err(
+        "este computador (Windows) não usa permissões rwx: só dá para alterar as de um servidor",
+    ))
+}
+
 impl Endpoint {
     pub fn join(&self, dir: &str, name: &str) -> String {
         match self {
@@ -235,6 +268,15 @@ impl Endpoint {
                 tokio::fs::rename(from, to).await.map_err(err)
             }
             Endpoint::Remote(s) => s.rename(from, to).await,
+        }
+    }
+
+    /// Troca as permissões (`mode` com os bits `rwx`, p. ex. 0o644). Só existe em sistemas Unix (no Windows
+    /// local não há permissões desse tipo).
+    pub async fn chmod(&self, path: &str, mode: u32, recursive: bool) -> Result<(), SshError> {
+        match self {
+            Endpoint::Remote(s) => s.chmod(path, mode, recursive).await,
+            Endpoint::Local => chmod_local(path, mode & 0o7777, recursive).await,
         }
     }
 
