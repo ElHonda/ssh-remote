@@ -5,6 +5,9 @@ import { useConnectionList } from "../lib/connections-context";
 import { errorText } from "../lib/sftp-open";
 import { isExistsError, formatSize } from "../lib/sftp";
 import { ConflictDialog } from "./ConflictDialog";
+import { SyncFoldersDialog } from "./SyncFoldersDialog";
+import { joinRel, planSync, type SyncPlan } from "../lib/folder-sync";
+import { pathOps } from "../lib/file-paths";
 import { useConfirm } from "../lib/confirm-context";
 import { FilePane, type PaneHandle } from "./FilePane";
 import { Icon } from "./Icon";
@@ -29,6 +32,8 @@ interface Transfer {
   progress: CopyProgress | null;
   status: "running" | "done" | "error" | "cancelled";
   message?: string;
+  /** Cancelar próprio (sincronização de pastas, que faz várias cópias); sem ele cancela a cópia `id`. */
+  cancel?: () => void;
 }
 
 /**
@@ -44,6 +49,7 @@ export function SftpCommander({ params, api: panel, mode, onMode }: IDockviewPan
   const [transfers, setTransfers] = useState<Transfer[]>([]);
   const [conflict, setConflict] = useState<{ name: string; where: string; moving: boolean; resolve: (c: "overwrite" | "skip" | null) => void } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [sync, setSync] = useState<{ from: Side; plan: SyncPlan | null; error: string | null; fromDir: string; toDir: string } | null>(null);
   const left = useRef<PaneHandle>(null);
   const right = useRef<PaneHandle>(null);
   const handles: Record<Side, React.RefObject<PaneHandle>> = { left, right };
@@ -145,6 +151,76 @@ export function SftpCommander({ params, api: panel, mode, onMode }: IDockviewPan
     if (moving) src.refresh();
   };
 
+  const sideOps = (side: Side) => pathOps(sources[side] === "local" ? "local" : "remote");
+
+  /** Compara a pasta aberta de `from` com a do outro lado e mostra o que seria copiado (nada é copiado ainda). */
+  const startSync = async (from: Side) => {
+    const to: Side = from === "left" ? "right" : "left";
+    const src = handles[from].current, dst = handles[to].current;
+    setNotice(null);
+    if (!src?.epId() || !dst?.epId()) { setNotice("Os dois lados precisam estar conectados."); return; }
+    const [srcDir, dstDir] = [src.cwd(), dst.cwd()];
+    if (srcDir === "" || dstDir === "") { setNotice("Abra uma pasta nos dois lados (não a lista de unidades)."); return; }
+    setSync({ from, plan: null, error: null, fromDir: srcDir, toDir: dstDir });
+    try {
+      const mk = (side: Side, ep: string, root: string) => ({ root, join: sideOps(side).join, list: (dir: string) => api.fsList(ep, dir) });
+      const plan = await planSync(mk(from, src.epId()!, srcDir), mk(to, dst.epId()!, dstDir));
+      setSync((s) => (s ? { ...s, plan } : s));
+    } catch (e) {
+      setSync((s) => (s ? { ...s, error: errorText(e) } : s));
+    }
+  };
+
+  /** Copia o que a prévia mostrou: cria as pastas que faltam e copia cada arquivo (substituindo o desatualizado). */
+  const runSync = async () => {
+    const cur = sync;
+    if (!cur?.plan) return;
+    const from = cur.from, to: Side = from === "left" ? "right" : "left";
+    const src = handles[from].current, dst = handles[to].current;
+    setSync(null);
+    if (!src?.epId() || !dst?.epId()) { setNotice("Os dois lados precisam estar conectados."); return; }
+    const [srcEp, dstEp] = [src.epId()!, dst.epId()!];
+    const [so, dop] = [sideOps(from), sideOps(to)];
+    const plan = cur.plan;
+    const id = `s-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const route = `${label(sources[from])} → ${label(sources[to])}`;
+    let cancelled = false;
+    let currentId = "";
+    setTransfers((t) => [...t, {
+      id, name: "Sincronização de pastas", route, progress: { done: 0, total: plan.bytes, files_done: 0, files_total: plan.items.length, current: "" }, status: "running",
+      cancel: () => { cancelled = true; if (currentId) void api.sftpCancel(currentId); },
+    }]);
+    let doneBytes = 0, doneFiles = 0, failed = 0;
+    try {
+      for (const rel of plan.mkdirs) {
+        const parts = rel.split("/");
+        const name = parts.pop() as string;
+        try { await api.fsMkdir(dstEp, joinRel(dop.join, cur.toDir, parts.join("/")), name); } catch (e) { if (!isExistsError(errorText(e))) throw e; }
+      }
+      for (const item of plan.items) {
+        if (cancelled) break;
+        currentId = `${id}-${doneFiles + failed}`;
+        const shown = `${item.rel ? `${item.rel}/` : ""}${item.name}`;
+        patch(id, { progress: { done: doneBytes, total: plan.bytes, files_done: doneFiles, files_total: plan.items.length, current: shown } });
+        try {
+          await api.fsCopy(srcEp, joinRel(so.join, cur.fromDir, item.rel), item.name, dstEp, joinRel(dop.join, cur.toDir, item.rel), "overwrite", currentId, () => undefined);
+          doneFiles++; doneBytes += item.size;
+        } catch (e) {
+          if (errorText(e) === "cancelado") { cancelled = true; break; }
+          failed++;
+        }
+      }
+      patch(id, cancelled
+        ? { status: "cancelled", message: `Cancelado (${doneFiles} copiado(s))` }
+        : failed > 0
+          ? { status: "error", message: `${doneFiles} copiado(s); ${failed} falharam` }
+          : { status: "done", message: `${doneFiles} arquivo(s), ${formatSize(doneBytes)}` });
+    } catch (e) {
+      patch(id, { status: "error", message: errorText(e) });
+    }
+    dst.refresh();
+  };
+
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.target instanceof HTMLInputElement) return;
     if (e.key === "F5") { e.preventDefault(); void copy(active); }
@@ -159,6 +235,8 @@ export function SftpCommander({ params, api: panel, mode, onMode }: IDockviewPan
         <FilesViewSwitch mode={mode} onChange={onMode} />
         <button type="button" onClick={() => void copy("left")} title="Copiar a seleção do painel esquerdo para o direito"><Icon name="files" size={14} /> <span>Copiar para a direita</span> →</button>
         <button type="button" onClick={() => void copy("right")} title="Copiar a seleção do painel direito para o esquerdo">← <span>Copiar para a esquerda</span></button>
+        <button type="button" onClick={() => void startSync("left")} title="Comparar a pasta do painel esquerdo com a do direito e copiar o que falta ou está desatualizado (sem apagar nada)"><span>Sincronizar →</span></button>
+        <button type="button" onClick={() => void startSync("right")} title="Comparar a pasta do painel direito com a do esquerdo e copiar o que falta ou está desatualizado (sem apagar nada)">← <span>Sincronizar</span></button>
         <button type="button" onClick={() => void move("left")} title="Mover a seleção do painel esquerdo para o direito (F6)"><span>Mover para a direita</span> →</button>
         <button type="button" onClick={() => void move("right")} title="Mover a seleção do painel direito para o esquerdo (F6)">← <span>Mover para a esquerda</span></button>
         <span className="hint commander-hint">F5 copia e F6 move, do painel ativo · arraste de um lado para o outro · Delete apaga · F2 renomeia · F7 nova pasta</span>
@@ -191,11 +269,18 @@ export function SftpCommander({ params, api: panel, mode, onMode }: IDockviewPan
                     ? p ? `${formatSize(p.done)} / ${formatSize(p.total)}${p.files_total > 1 ? ` · ${p.files_done}/${p.files_total} arquivos` : ""}${p.current ? ` · ${p.current}` : ""}` : "Preparando…"
                     : t.status === "done" ? `Concluído (${t.message})` : t.message ?? ""}
                 </span>
-                {t.status === "running" && <button type="button" aria-label={`Cancelar ${t.name}`} title="Cancelar" onClick={() => void api.sftpCancel(t.id)}><Icon name="x" size={12} /></button>}
+                {t.status === "running" && <button type="button" aria-label={`Cancelar ${t.name}`} title="Cancelar" onClick={() => (t.cancel ? t.cancel() : void api.sftpCancel(t.id))}><Icon name="x" size={12} /></button>}
               </div>
             );
           })}
         </div>
+      )}
+      {sync && (
+        <SyncFoldersDialog
+          fromLabel={label(sources[sync.from])} toLabel={label(sources[sync.from === "left" ? "right" : "left"])}
+          fromDir={sync.fromDir} toDir={sync.toDir} plan={sync.plan} error={sync.error}
+          onConfirm={() => void runSync()} onCancel={() => setSync(null)}
+        />
       )}
       {conflict && <ConflictDialog name={conflict.name} where={conflict.where} moving={conflict.moving} onChoose={conflict.resolve} />}
     </div>

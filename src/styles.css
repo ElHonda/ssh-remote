@@ -622,3 +622,10 @@ button.primary.warn-solid { background: var(--warn); color: var(--on-warn); }
 .edit-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .edit-row .edit-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .edit-row.changed .edit-name { color: var(--accent); }
+
+/* ---- Sincronizar pastas ---- */
+.sync-list { max-height: 260px; overflow: auto; margin: 6px 0; padding: 0; list-style: none; border: 1px solid var(--line); border-radius: 8px; }
+.sync-list li { display: flex; justify-content: space-between; gap: 12px; padding: 4px 10px; border-bottom: 1px solid var(--line); }
+.sync-list li:last-child { border-bottom: 0; }
+.sync-list li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sync-list small { color: var(--muted); white-space: nowrap; }
