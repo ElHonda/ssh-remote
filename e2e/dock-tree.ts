@@ -997,7 +997,7 @@ try {
   await scenario("botão direito no terminal abre o menu do app (e não o do navegador)", async (page) => {
     await openSession(page, "web-01");
     await termMenu(page);
-    await expect(page.getByRole("menuitem")).toHaveText(["Copiar", "Colar", "Selecionar tudo", "Buscar no terminal (Ctrl+Shift+F)", "Duplicar sessão", "Abrir arquivos desta conexão", "Fechar aba"]);
+    await expect(page.getByRole("menuitem")).toHaveText(["Copiar", "Colar", "Selecionar tudo", "Buscar no terminal (Ctrl+Shift+F)", "Duplicar sessão", "Abrir arquivos desta conexão", "Abrir arquivos na pasta atual do terminal", "Fechar aba"]);
     await expect(page.getByRole("menuitem", { name: "Copiar" })).toBeDisabled(); // sem seleção
     await page.keyboard.press("Escape");
     await expect(page.getByRole("menu")).toBeHidden();
@@ -1401,7 +1401,7 @@ try {
       await setMouse(page, label);
       await rightClick(page, true);
       await expect(page.getByRole("menu")).toBeVisible();
-      await expect(page.getByRole("menuitem")).toHaveText(["Copiar", "Colar", "Selecionar tudo", "Buscar no terminal (Ctrl+Shift+F)", "Duplicar sessão", "Abrir arquivos desta conexão", "Fechar aba"]);
+      await expect(page.getByRole("menuitem")).toHaveText(["Copiar", "Colar", "Selecionar tudo", "Buscar no terminal (Ctrl+Shift+F)", "Duplicar sessão", "Abrir arquivos desta conexão", "Abrir arquivos na pasta atual do terminal", "Fechar aba"]);
       await page.keyboard.press("Escape");
     }
   });
