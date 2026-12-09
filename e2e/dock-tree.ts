@@ -3357,6 +3357,69 @@ try {
     await expect(prow(page, "right", "notas.txt")).toContainText("rw-rw-r--");
   });
 
+  // ---- mover (F6) ----
+  const moveLog = (page: Page) => mock<{ op: string; from?: string; to?: string; path?: string }[]>(page, "sftpLog").then((l) => l.filter((x) => x.op === "move" || x.op === "remove"));
+
+  await scenario("dois painéis: F6 na mesma conexão só muda o item de pasta (sem copiar) e sem confirmação", async (page) => {
+    await openCommander(page);
+    await sourceOf(page, "left").selectOption("web-01");
+    await expect(pane(page, "left").getByLabel("Caminho")).toHaveValue("/home/deploy");
+    await prow(page, "left", "logs").dblclick();
+    await expect(pane(page, "left").getByLabel("Caminho")).toHaveValue("/home/deploy/logs");
+    await prow(page, "right", "notas.txt").click();
+    await page.keyboard.press("F6");
+    await expect(ptransfer(page, "notas.txt")).toHaveAttribute("data-status", "done");
+    await expect(ptransfer(page, "notas.txt")).toContainText("movido");
+    expect(await moveLog(page)).toEqual([{ op: "move", ep: "web-01", from: "/home/deploy/notas.txt", to: "/home/deploy/logs/notas.txt" }]);
+    await expect(prow(page, "right", "notas.txt")).toHaveCount(0); // saiu da origem
+    await expect(prow(page, "left", "notas.txt")).toBeVisible(); // e chegou ao destino
+  });
+
+  await scenario("dois painéis: F6 entre origens diferentes pede confirmação, copia e só então apaga o original", async (page) => {
+    await mock(page, "setTransferDelay", 5);
+    await openCommander(page);
+    await prow(page, "right", "notas.txt").click();
+    await page.keyboard.press("F6");
+    await expect(dialog(page)).toContainText("será copiado de");
+    await dialog(page).getByRole("button", { name: "Cancelar" }).click(); // cancelar: nada acontece
+    expect(await moveLog(page)).toEqual([]);
+    await expect(prow(page, "right", "notas.txt")).toBeVisible();
+    await page.getByRole("button", { name: /Mover para a esquerda/ }).click(); // o foco voltou à página: o botão faz o mesmo que F6
+    await dialog(page).getByRole("button", { name: "Mover" }).click();
+    await expect(ptransfer(page, "notas.txt")).toHaveAttribute("data-status", "done");
+    await expect(ptransfer(page, "notas.txt")).toContainText("movido");
+    await expect(prow(page, "left", "notas.txt")).toBeVisible(); // chegou ao computador
+    await expect(prow(page, "right", "notas.txt")).toHaveCount(0); // e saiu do servidor
+    expect((await moveLog(page)).map((l) => `${l.op}:${l.path ?? ""}`)).toEqual(["remove:/home/deploy/notas.txt"]);
+  });
+
+  await scenario("dois painéis: F6 com o destino já tendo o item pergunta; cancelar mantém os dois, substituir troca", async (page) => {
+    await openCommander(page);
+    await sourceOf(page, "left").selectOption("web-01");
+    await expect(pane(page, "left").getByLabel("Caminho")).toHaveValue("/home/deploy");
+    await prow(page, "left", "logs").dblclick(); // esquerda: /home/deploy/logs (access.log, error.log)
+    await expect(prow(page, "left", "access.log")).toBeVisible();
+    await prow(page, "right", "app").dblclick(); // direita: /home/deploy/app (index.js)
+    await prow(page, "right", "index.js").click();
+    await page.keyboard.press("F2");
+    await page.getByLabel("Novo nome para index.js").fill("access.log"); // mesmo nome de um item da pasta da esquerda
+    await page.getByRole("button", { name: "Renomear" }).click();
+    await expect(prow(page, "right", "access.log")).toBeVisible();
+    await prow(page, "right", "access.log").click();
+    await page.getByRole("button", { name: /Mover para a esquerda/ }).click();
+    const d = page.getByRole("dialog", { name: "Já existe" });
+    await expect(d).toContainText("apaga o que está lá");
+    await expect(d.getByRole("button", { name: /Pular/ })).toHaveCount(0); // mover não tem «pular»
+    await d.getByRole("button", { name: "Cancelar" }).click();
+    expect((await moveLog(page)).filter((l) => l.op === "move")).toEqual([]);
+    await expect(prow(page, "right", "access.log")).toBeVisible(); // nada mudou
+    await prow(page, "right", "access.log").click(); // a lista foi atualizada: seleciona de novo
+    await page.getByRole("button", { name: /Mover para a esquerda/ }).click();
+    await page.getByRole("dialog", { name: "Já existe" }).getByRole("button", { name: "Substituir" }).click();
+    await expect.poll(async () => (await moveLog(page)).filter((l) => l.op === "move").length).toBe(1);
+    await expect(prow(page, "right", "access.log")).toHaveCount(0);
+  });
+
 } finally {
   await browser.close();
   await server.close();
