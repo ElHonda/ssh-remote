@@ -672,7 +672,7 @@
       if (!Array.isArray(snippets) || snippets.some((s) => !String(s.name).trim() || !String(s.command).trim())) throw typed("message", { message: "snippet inválido" });
       disk.snippets = clone(snippets); save();
     },
-    get_settings: () => ({ confirm_close_session: true, theme: "dark", terminal_scheme: "auto", terminal_font_size: 13, terminal_mouse: "menu", command_assist: "saved", command_scope: "connection", command_sort: "recent", session_log: true, log_format: "text", log_dir: "", ...(clone(disk.settings) ?? {}) }),
+    get_settings: () => ({ confirm_close_session: true, theme: "dark", terminal_scheme: "auto", terminal_font_size: 13, terminal_font_family: "JetBrains Mono", terminal_mouse: "menu", command_assist: "saved", command_scope: "connection", command_sort: "recent", session_log: true, log_format: "text", log_dir: "", ...(clone(disk.settings) ?? {}) }),
     save_settings: ({ settings }) => { disk.settings = clone(settings); save(); },
     save_workspace: ({ layout }) => { disk.workspace = clone(layout); save(); },
     load_workspace: () => clone(disk.workspace) ?? null,

@@ -107,3 +107,10 @@ run = [
 description = "Gera os instaladores (npm run tauri build). Falha se o manual embutido estiver desatualizado"
 depends = ["doctor", "install", "docs:status"]
 run = "npm run tauri build"
+
+[tasks.clean]
+description = "Remove artefatos de compilação (target Rust, dist do Vite e gen do Tauri)"
+run = [
+  "cargo clean --manifest-path src-tauri/Cargo.toml",
+  "node --input-type=module -e \"import { rmSync } from 'node:fs'; for (const p of ['dist', 'src-tauri/gen']) rmSync(p, { recursive: true, force: true });\"",
+]
