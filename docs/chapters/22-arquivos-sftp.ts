@@ -54,6 +54,39 @@ const chapter: Chapter = {
       notes: [{ kind: "atencao", text: "O servidor precisa ter o **SFTP** habilitado (é o padrão do OpenSSH). Se não tiver, o painel avisa e você pode **tentar de novo** depois." }],
     });
     await page.keyboard.press("Escape");
+
+    await grid.locator('[data-name="notas.txt"]').click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Permissões…" }).click();
+    const perms = page.getByRole("dialog", { name: "Permissões" });
+    await perms.getByLabel("Dono: executar").check();
+    await m.step(page, {
+      title: "Permissões (chmod)",
+      text: `**Permissões…** (no botão direito) abre as **caixas de leitura, escrita e execução** do **dono**, do **grupo** e dos **outros**, junto com o **valor octal** (por exemplo, **644** ou **755**): mexer em um atualiza o outro. Em **pastas** há a opção de **aplicar também a tudo o que há dentro**. Com vários itens selecionados, todos recebem o mesmo valor.`,
+      shot: "permissoes",
+      crop: perms,
+      callouts: [{ target: perms.getByLabel("Valor octal"), at: "tr", label: "Digite o valor ou use as caixas." }],
+      notes: [{ kind: "atencao", text: "Ao aplicar numa pasta **com tudo dentro**, os **arquivos** recebem as **mesmas** permissões da pasta (inclusive o «executar»). Links simbólicos não são seguidos nem alterados. No **Windows**, este computador não usa permissões desse tipo: só as de um servidor podem ser alteradas." }],
+    });
+    await perms.getByRole("button", { name: "Cancelar" }).click();
+
+    await grid.locator('[data-name="notas.txt"]').click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Editar" }).click();
+    await page.evaluate(() => (window as unknown as { __mock: { touchEdit(n: string): void } }).__mock.touchEdit("notas.txt"));
+    const editing = page.getByRole("region", { name: "Arquivos em edição" });
+    await expect(editing).toContainText("alterado");
+    await m.step(page, {
+      title: "Editar um arquivo do servidor",
+      text: `**Editar** (botão direito) baixa o arquivo para uma **pasta temporária só sua** e o abre no **editor padrão** do sistema. Edite e salve por lá: a faixa **Editando** avisa que o arquivo ficou **alterado**. **Nada volta ao servidor sozinho**: só quando você clicar em **Enviar alterações**. **Fechar** (ou **Descartar**, se há alterações não enviadas) apaga a cópia temporária.`,
+      shot: "editar",
+      crop: page.locator(".sftp"),
+      callouts: [{ target: editing.getByRole("button", { name: "Enviar alterações" }), at: "tl", label: "Só aqui o servidor é alterado." }],
+      notes: [
+        { kind: "atencao", text: "Se **outra pessoa mudou o arquivo no servidor** depois que você o abriu, o aplicativo **pergunta** antes de enviar (enviar mesmo assim **substitui** a mudança dela). A comparação usa a data de modificação, em segundos." },
+        { kind: "dica", text: "Por segurança, **arquivos executáveis** (.exe, .bat, .ps1, .js, .desktop…) **não são abertos** pelo aplicativo, e o limite é **5 MB** (para arquivos maiores, baixe)." },
+        { kind: "dica", text: "**Ordenar e achar rápido:** clique no título de uma coluna (**Nome**, **Tamanho**, **Modificado**, **Permissões**) para ordenar; clique de novo para **inverter**. As **pastas ficam sempre primeiro**, e a escolha é **lembrada**. Em pastas grandes, **digite o começo do nome** para ir direto ao item. **Baixar** e **Enviar pasta** também levam **pastas inteiras**." },
+        { kind: "dica", text: "No **terminal**, o menu **Abrir arquivos na pasta atual do terminal** leva o painel direto à pasta em que o shell está. Isso só funciona se o **seu shell informar a pasta** (OSC 7); no bash, por exemplo, você pode acrescentar ao `~/.bashrc` do servidor: `PROMPT_COMMAND='printf \"\\e]7;file://%s%s\\a\" \"$HOSTNAME\" \"$PWD\"'`. O aplicativo **nunca configura isso por você**; sem a informação, o item fica desabilitado." },
+      ],
+    });
   },
 };
 export default chapter;

@@ -1394,6 +1394,36 @@ O **botão direito** num item oferece **Baixar**, **Renomear** (ou **F2**) e **A
 
 > **Atenção:** O servidor precisa ter o **SFTP** habilitado (é o padrão do OpenSSH). Se não tiver, o painel avisa e você pode **tentar de novo** depois.
 
+### 22.4 Permissões (chmod)
+
+**Permissões…** (no botão direito) abre as **caixas de leitura, escrita e execução** do **dono**, do **grupo** e dos **outros**, junto com o **valor octal** (por exemplo, **644** ou **755**): mexer em um atualiza o outro. Em **pastas** há a opção de **aplicar também a tudo o que há dentro**. Com vários itens selecionados, todos recebem o mesmo valor.
+
+![Permissões (chmod)](img/22-permissoes.png)
+
+**Na imagem:**
+
+1. Digite o valor ou use as caixas.
+
+> **Atenção:** Ao aplicar numa pasta **com tudo dentro**, os **arquivos** recebem as **mesmas** permissões da pasta (inclusive o «executar»). Links simbólicos não são seguidos nem alterados. No **Windows**, este computador não usa permissões desse tipo: só as de um servidor podem ser alteradas.
+
+### 22.5 Editar um arquivo do servidor
+
+**Editar** (botão direito) baixa o arquivo para uma **pasta temporária só sua** e o abre no **editor padrão** do sistema. Edite e salve por lá: a faixa **Editando** avisa que o arquivo ficou **alterado**. **Nada volta ao servidor sozinho**: só quando você clicar em **Enviar alterações**. **Fechar** (ou **Descartar**, se há alterações não enviadas) apaga a cópia temporária.
+
+![Editar um arquivo do servidor](img/22-editar.png)
+
+**Na imagem:**
+
+1. Só aqui o servidor é alterado.
+
+> **Atenção:** Se **outra pessoa mudou o arquivo no servidor** depois que você o abriu, o aplicativo **pergunta** antes de enviar (enviar mesmo assim **substitui** a mudança dela). A comparação usa a data de modificação, em segundos.
+
+> **Dica:** Por segurança, **arquivos executáveis** (.exe, .bat, .ps1, .js, .desktop…) **não são abertos** pelo aplicativo, e o limite é **5 MB** (para arquivos maiores, baixe).
+
+> **Dica:** **Ordenar e achar rápido:** clique no título de uma coluna (**Nome**, **Tamanho**, **Modificado**, **Permissões**) para ordenar; clique de novo para **inverter**. As **pastas ficam sempre primeiro**, e a escolha é **lembrada**. Em pastas grandes, **digite o começo do nome** para ir direto ao item. **Baixar** e **Enviar pasta** também levam **pastas inteiras**.
+
+> **Dica:** No **terminal**, o menu **Abrir arquivos na pasta atual do terminal** leva o painel direto à pasta em que o shell está. Isso só funciona se o **seu shell informar a pasta** (OSC 7); no bash, por exemplo, você pode acrescentar ao `~/.bashrc` do servidor: `PROMPT_COMMAND='printf "\e]7;file://%s%s\a" "$HOSTNAME" "$PWD"'`. O aplicativo **nunca configura isso por você**; sem a informação, o item fica desabilitado.
+
 ## 23. Arquivos em dois painéis (estilo WinSCP)
 
 Além da lista simples, há uma **visão em dois painéis**, como a do WinSCP: **este computador de um lado e um servidor do outro**, ou **dois servidores lado a lado**. Você **copia** arquivos e **pastas inteiras** de um lado para o outro, inclusive **de um servidor para outro**, sem baixar nada à mão.
@@ -1437,6 +1467,30 @@ Se algo **já existe** no destino, o aplicativo **pergunta** antes de mexer: **S
 1. Copia só o que **falta**.
 
 > **Dica:** Os painéis também **renomeiam** (**F2**), criam pasta (**F7**) e **apagam** (**Delete**, sempre com confirmação e dizendo se é neste computador ou no servidor). Uma cópia cancelada ou com erro **não deixa arquivo pela metade**.
+
+### 23.4 Sincronizar pastas
+
+**Sincronizar →** (ou **← Sincronizar**) compara a **pasta aberta de um lado** com a do outro e mostra uma **prévia**: quantos arquivos são **novos**, **alterados** (tamanho diferente) ou **mais novos** (data posterior), o tamanho total e a lista. Só ao clicar em **Copiar** o aplicativo copia o que falta, criando as pastas necessárias. Depois disso, sincronizar de novo diz **Nada a copiar**.
+
+![Sincronizar pastas](img/23-sincronizar.png)
+
+**Na imagem:**
+
+1. Só aqui algo é copiado.
+
+> **Atenção:** A sincronização **nunca apaga** nada no destino: o que só existe lá fica como está, e um arquivo **mais novo no destino não é sobrescrito**. É de **uma via** (da pasta de origem para a de destino); para o outro sentido, use o outro botão.
+
+### 23.5 Mover (F6)
+
+**Mover para a direita/esquerda** (ou **F6**, no painel ativo) leva a seleção para o outro lado. **Na mesma conexão** (ou no mesmo computador) é só mudar o item de pasta, **sem copiar nada**. **Entre origens diferentes**, o aplicativo **pede confirmação**, copia e **só apaga o original depois de copiar por inteiro**; se algo ficar de fora (por exemplo, ao pular um que já existia), o original **é mantido**.
+
+![Mover (F6)](img/23-mover.png)
+
+**Na imagem:**
+
+1. Mover (F6): na mesma origem só renomeia de pasta.
+
+> **Dica:** Se o destino já tem um item com o mesmo nome, mover **pergunta** antes de **substituir** (substituir apaga o que estava lá). Mover uma pasta para dentro dela mesma é recusado.
 
 ## 24. Logs das sessões
 
