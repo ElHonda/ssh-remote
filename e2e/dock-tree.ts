@@ -1651,11 +1651,9 @@ try {
     expect((await sftpLog(page)).map((l) => l.op)).toEqual(["upload", "upload"]);
   });
 
-  await scenario("arquivos: baixar escolhe a pasta de destino; existente pede para substituir; pasta não baixa", async (page) => {
+  await scenario("arquivos: baixar escolhe a pasta de destino; existente pede para substituir", async (page) => {
     await mock(page, "setOpenDir", "/home/usuario/Downloads");
     await openFiles(page);
-    await fileRow(page, "logs").click();
-    await expect(page.getByRole("button", { name: "Baixar" })).toBeDisabled(); // só arquivos
     await fileRow(page, "notas.txt").click();
     await fileRow(page, "backup.tar.gz").click({ modifiers: ["Control"] });
     await page.getByRole("button", { name: "Baixar" }).click();
@@ -1671,6 +1669,30 @@ try {
       ["download", "/home/usuario/Downloads/notas.txt", false],
       ["download", "/home/usuario/Downloads/notas.txt", true],
     ]);
+  });
+
+  await scenario("arquivos: baixar uma pasta inteira (e arquivos juntos) e enviar uma pasta, com a mesma pergunta de substituir", async (page) => {
+    await mock(page, "setTransferDelay", 5);
+    await mock(page, "setOpenDir", "/home/usuario/Downloads");
+    await openFiles(page);
+    await fileRow(page, "logs").click();
+    await expect(page.getByRole("button", { name: "Baixar" })).toBeEnabled(); // pasta também baixa
+    await page.getByRole("button", { name: "Baixar" }).click();
+    await expect(transfer(page, "logs")).toHaveAttribute("data-status", "done");
+    await expect(transfer(page, "logs")).toContainText("Concluído");
+    expect((await sftpLog(page)).map((l) => l)).toEqual([{ op: "copy", from: "web-01:/home/deploy/logs", to: "local:/home/usuario/Downloads/logs", existing: "fail" }]);
+    // de novo: a pasta já existe no destino → pergunta
+    await fileRow(page, "logs").click();
+    await page.getByRole("button", { name: "Baixar" }).click();
+    await expect(dialog(page)).toContainText("Já existe");
+    await dialog(page).getByRole("button", { name: "Cancelar" }).click();
+    // enviar uma pasta deste computador
+    await mock(page, "setOpenDir", "/home/usuario/Documentos");
+    await page.getByRole("button", { name: "Enviar pasta" }).click();
+    await expect(transfer(page, "Documentos")).toHaveAttribute("data-status", "done");
+    await expect(fileRow(page, "Documentos")).toBeVisible();
+    const copies = (await sftpLog(page)) as { op: string; from?: string; to?: string }[];
+    expect(copies.at(-1)).toMatchObject({ op: "copy", from: "local:/home/usuario/Documentos", to: "web-01:/home/deploy/Documentos" });
   });
 
   await scenario("arquivos: cancelar uma transferência em andamento", async (page) => {
