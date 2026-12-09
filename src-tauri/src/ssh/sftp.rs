@@ -363,6 +363,18 @@ impl Sftp {
         Ok(Some((kind_of(m.file_type()), m.len())))
     }
 
+    /// Última modificação (segundos desde 1970) e tamanho de um item, seguindo links; `None` se não existe.
+    pub async fn modified_and_size(
+        &self,
+        path: &str,
+    ) -> Result<Option<(Option<u64>, u64)>, SshError> {
+        if !self.sftp.try_exists(path.to_string()).await.map_err(err)? {
+            return Ok(None);
+        }
+        let m = self.sftp.metadata(path.to_string()).await.map_err(err)?;
+        Ok(Some((modified(&m), m.len())))
+    }
+
     /// Abre um arquivo remoto para leitura (para copiar entre origens).
     pub async fn open_read(&self, path: &str) -> Result<russh_sftp::client::fs::File, SshError> {
         self.sftp.open(path).await.map_err(err)

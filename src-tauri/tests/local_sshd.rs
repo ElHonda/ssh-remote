@@ -703,3 +703,101 @@ async fn move_renames_into_another_folder_and_guards_existing_and_self() {
     sftp.remove(&base, true).await.unwrap();
     let _ = std::fs::remove_dir_all(&local);
 }
+
+#[tokio::test]
+#[ignore]
+async fn editing_a_remote_file_downloads_privately_and_uploads_only_on_request() {
+    use ssh_remote_lib::edit;
+    use ssh_remote_lib::ssh::sftp::{join, Sftp};
+
+    let sftp = Sftp::open(&target(Some(fp()))).await.unwrap();
+    let base = join(
+        &sftp.home().await.unwrap(),
+        &format!(".sshr-edit-test-{}", std::process::id()),
+    );
+    sftp.mkdir(&base).await.unwrap();
+    let local = std::env::temp_dir().join(format!("sshr-edit-{}", std::process::id()));
+    std::fs::create_dir_all(&local).unwrap();
+    let no_cancel = std::sync::atomic::AtomicBool::new(false);
+    std::fs::write(local.join("notas.txt"), b"original").unwrap();
+    sftp.upload(
+        &local.join("notas.txt"),
+        &join(&base, "notas.txt"),
+        false,
+        &no_cancel,
+        &|_, _| {},
+    )
+    .await
+    .unwrap();
+    std::fs::write(local.join("run.exe"), b"MZ").unwrap();
+    sftp.upload(
+        &local.join("run.exe"),
+        &join(&base, "run.exe"),
+        false,
+        &no_cancel,
+        &|_, _| {},
+    )
+    .await
+    .unwrap();
+    sftp.mkdir(&join(&base, "pasta")).await.unwrap();
+
+    // Recusas: executável, pasta e inexistente. Nada é baixado.
+    for nome in ["run.exe", "pasta", "nao-existe.txt"] {
+        assert!(
+            edit::prepare(&sftp, "s", &base, nome).await.is_err(),
+            "{nome}"
+        );
+    }
+
+    let mut s = edit::prepare(&sftp, "s", &base, "notas.txt").await.unwrap();
+    assert_eq!(std::fs::read(&s.local_path).unwrap(), b"original");
+    assert!(s.local_path.starts_with(edit::temp_root()));
+    assert!(!edit::local_changed(&s));
+
+    // Editar localmente não muda o servidor até pedir.
+    tokio::time::sleep(std::time::Duration::from_millis(1100)).await;
+    std::fs::write(&s.local_path, b"editado").unwrap();
+    assert!(edit::local_changed(&s));
+    let remote = join(&base, "notas.txt");
+    let read_remote = || async {
+        let p = local.join("volta.txt");
+        let _ = std::fs::remove_file(&p);
+        sftp.download(&remote, &p, true, &no_cancel, &|_, _| {})
+            .await
+            .unwrap();
+        std::fs::read(&p).unwrap()
+    };
+    assert_eq!(read_remote().await, b"original");
+
+    // Enviar: o servidor passa a ter o texto novo e a edição volta a «sem alterações».
+    edit::save(&sftp, &mut s, false).await.unwrap();
+    assert_eq!(read_remote().await, b"editado");
+    assert!(!edit::local_changed(&s));
+
+    // O servidor muda por outra via: enviar sem forçar é recusado e nada é sobrescrito.
+    tokio::time::sleep(std::time::Duration::from_millis(1100)).await;
+    std::fs::write(local.join("outro.txt"), b"de outra pessoa").unwrap();
+    sftp.upload(
+        &local.join("outro.txt"),
+        &remote,
+        true,
+        &no_cancel,
+        &|_, _| {},
+    )
+    .await
+    .unwrap();
+    std::fs::write(&s.local_path, b"minha segunda edicao").unwrap();
+    let e = edit::save(&sftp, &mut s, false).await.unwrap_err();
+    assert!(e.to_string().contains(edit::REMOTE_CHANGED), "{e}");
+    assert_eq!(read_remote().await, b"de outra pessoa");
+    // Forçando, o arquivo local vence.
+    edit::save(&sftp, &mut s, true).await.unwrap();
+    assert_eq!(read_remote().await, b"minha segunda edicao");
+
+    let dir = s.dir.clone();
+    edit::discard(&s);
+    assert!(!dir.exists());
+    sftp.remove(&base, true).await.unwrap();
+    let _ = std::fs::remove_dir_all(&local);
+    sftp.close().await;
+}
