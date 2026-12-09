@@ -151,6 +151,9 @@ pub struct Settings {
     pub terminal_scheme: String,
     /// Tamanho da fonte do terminal, em pontos (limitado a 8–32 ao ler).
     pub terminal_font_size: u8,
+    /// Família tipográfica do terminal (id conhecido pelo frontend). Valores desconhecidos
+    /// são tratados pelo frontend.
+    pub terminal_font_family: String,
     /// Mouse no terminal: "menu" (botão direito abre o menu), "putty" (selecionar copia, botão
     /// direito cola) ou "windows" (botão direito copia com seleção, senão cola). Valores
     /// desconhecidos são tratados pelo frontend.
@@ -173,6 +176,10 @@ pub struct Settings {
 pub const MIN_FONT_SIZE: u8 = 8;
 pub const MAX_FONT_SIZE: u8 = 32;
 
+fn default_font_family() -> String {
+    "JetBrains Mono".into()
+}
+
 impl Default for Settings {
     fn default() -> Self {
         Self {
@@ -180,6 +187,7 @@ impl Default for Settings {
             theme: "dark".into(),
             terminal_scheme: "auto".into(),
             terminal_font_size: 13,
+            terminal_font_family: default_font_family(),
             terminal_mouse: "menu".into(),
             command_assist: "saved".into(),
             command_scope: "connection".into(),
@@ -245,9 +253,10 @@ mod settings_tests {
             (
                 d.theme.as_str(),
                 d.terminal_scheme.as_str(),
-                d.terminal_font_size
+                d.terminal_font_size,
+                d.terminal_font_family.as_str()
             ),
-            ("dark", "auto", 13)
+            ("dark", "auto", 13, "JetBrains Mono")
         );
     }
 
@@ -255,7 +264,14 @@ mod settings_tests {
     fn old_files_get_the_new_fields_from_defaults() {
         let s = parse_settings(br#"{"confirm_close_session":false}"#);
         assert!(!s.confirm_close_session);
-        assert_eq!((s.theme.as_str(), s.terminal_font_size), ("dark", 13));
+        assert_eq!(
+            (
+                s.theme.as_str(),
+                s.terminal_font_size,
+                s.terminal_font_family.as_str()
+            ),
+            ("dark", 13, "JetBrains Mono")
+        );
     }
 
     #[test]
