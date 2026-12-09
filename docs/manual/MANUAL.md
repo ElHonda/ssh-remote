@@ -309,7 +309,7 @@ Clique com o **botão direito** numa conexão ou pasta para ver as ações mais 
 
 ### 5.6 Colorindo para achar mais rápido
 
-Escolha uma **cor** no menu de contexto (ou no campo **Cor** do diálogo de edição). Uma faixa colorida aparece na árvore e uma **bolinha** na aba da sessão. A cor de uma **pasta** vale para as conexões de dentro que não têm cor própria (a faixa fica mais fina); uma cor **própria** sempre vence. **Nenhuma** remove a cor.
+Escolha uma **cor** no menu de contexto (ou no campo **Cor** do diálogo de edição). Uma faixa colorida aparece na árvore, uma **bolinha** na aba e uma **faixa** no painel do terminal. A cor de uma **pasta** vale para as conexões de dentro em **Herdar** (faixa mais fina); uma cor **própria** sempre vence. **Nenhuma** deixa o item sem cor, mesmo dentro de pasta colorida; **Herdar** volta a usar a da pasta.
 
 ![Colorindo para achar mais rápido](img/05-cores.png)
 
@@ -1016,11 +1016,11 @@ A tela **Sobre** mostra a **versão** do aplicativo e a versão para a qual este
 
 ## 15. Tema, cores do terminal e preferências
 
-Deixe o aplicativo com a sua cara: **tema claro ou escuro**, **esquema de cores do terminal**, **tamanho da fonte** e o aviso ao fechar sessões. As mudanças valem **na hora**, inclusive para as sessões abertas, e ficam guardadas para a próxima vez.
+Deixe o aplicativo com a sua cara: **tema da interface** (claro ou escuro), **esquema e fonte do terminal** (independentes do tema) e o aviso ao fechar sessões. As mudanças valem **na hora**, inclusive para as sessões abertas, e ficam guardadas para a próxima vez.
 
 ### 15.1 Alternando entre tema claro e escuro
 
-O botão **Alternar tema** (o sol ou a lua, na barra de ferramentas) troca entre o tema **escuro** e o **claro** com um clique. O terminal acompanha o tema, a menos que você escolha um esquema de cores próprio (veja adiante).
+O botão **Alternar tema** (o sol ou a lua, na barra de ferramentas) troca o **tema da interface** entre **escuro** e **claro** com um clique. O terminal só acompanha se o esquema estiver em **Automático**; um esquema fixo (Nord, Dracula…) continua independente.
 
 ![Alternando entre tema claro e escuro](img/15-tema-claro.png)
 
@@ -1037,23 +1037,24 @@ Clique em **Preferências** (a engrenagem) para ajustar o aplicativo. As opçõe
 
 **Na imagem:**
 
-1. **Tema**: Escuro, Claro ou **Sistema** (acompanha o tema do computador, inclusive quando ele muda).
-2. **Esquema de cores** do terminal.
-3. **Tamanho da fonte** do terminal (de 8 a 32).
+1. **Tema da interface**: Escuro, Claro ou **Sistema** (acompanha o computador).
+2. **Esquema de cores** do terminal (independente do tema).
+3. **Família** e tamanho da fonte do terminal.
 4. As **abas** das Preferências: Terminal (mouse e aviso ao fechar), Assistente, Logs e **Segurança** (senha mestra).
 
 > **Dica:** Escolheu **Não perguntar novamente** ao fechar uma aba e mudou de ideia? O aviso volta na aba **Terminal** (opção *Perguntar antes de fechar uma sessão ativa*).
 
 ### 15.3 Esquemas de cores do terminal
 
-Há **dez esquemas** prontos: SSH Remote (escuro e claro), Dracula, Nord, Gruvbox, One Dark, Monokai, Solarized (escuro e claro) e GitHub (claro). A **amostra** mostra como ficam o texto, as cores do `ls` e a seleção. O padrão, **Automático**, usa o esquema do tema atual; se você escolher um esquema, ele vale em qualquer tema.
+Há **dez esquemas** prontos: SSH Remote (escuro e claro), Dracula, Nord, Gruvbox, One Dark, Monokai, Solarized (escuro e claro) e GitHub (claro). A **amostra** mostra texto, cores do `ls` e seleção. **Automático** segue o tema da interface; um esquema fixo vale em qualquer tema. A **família da fonte** (JetBrains Mono, Fira Code, Cascadia Code…) também é configurável.
 
 ![Esquemas de cores do terminal](img/15-esquemas.png)
 
 **Na imagem:**
 
 1. Esquema escolhido: **Dracula**.
-2. **Amostra** do esquema, com o tamanho da fonte.
+2. **Família da fonte** do terminal.
+3. **Amostra** do esquema e da fonte.
 
 ### 15.4 Valendo na sessão aberta
 
@@ -1066,7 +1067,7 @@ Ao fechar as Preferências, o terminal que já estava aberto aparece com o esque
 1. O terminal **já está** com o esquema e a fonte novos.
 2. As conexões e suas cores continuam como estavam.
 
-> **Dica:** Quer que a interface acompanhe o computador? Em **Tema**, escolha **Sistema**: ao mudar do claro para o escuro no sistema, o aplicativo muda junto.
+> **Dica:** Quer que a interface acompanhe o computador? Em **Tema da interface**, escolha **Sistema**. O esquema do terminal só acompanha se estiver em **Automático**.
 
 ### 15.5 Mouse no terminal: menu, mRemoteNG ou Windows Terminal
 
