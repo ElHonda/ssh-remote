@@ -3442,6 +3442,80 @@ try {
     await expect(prow(page, "right", "access.log")).toHaveCount(0);
   });
 
+  // ---- editar arquivo remoto ----
+  const editRow = (page: Page, name: string) => page.getByRole("region", { name: "Arquivos em edição" }).locator(`[data-edit="${name}"]`);
+  const editLog = (page: Page) => mock<{ op: string; path?: string; force?: boolean }[]>(page, "sftpLog").then((l) => l.filter((x) => x.op.startsWith("edit")));
+
+  await scenario("arquivos: Editar baixa e abre no editor; enviar só vale depois de alterar e só quando você pede", async (page) => {
+    await openFiles(page);
+    await fileRow(page, "notas.txt").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Editar" }).click();
+    await expect(editRow(page, "notas.txt")).toContainText("Editando notas.txt");
+    await expect(editRow(page, "notas.txt").getByRole("button", { name: "Enviar alterações" })).toBeDisabled(); // nada alterado ainda
+    expect(await editLog(page)).toEqual([{ op: "edit-open", ep: "web-01", path: "/home/deploy/notas.txt" }]);
+    await mock(page, "touchEdit", "notas.txt"); // o usuário salvou no editor
+    await expect(editRow(page, "notas.txt")).toContainText("alterado");
+    await expect(editRow(page, "notas.txt").getByRole("button", { name: "Enviar alterações" })).toBeEnabled();
+    expect((await editLog(page)).some((l) => l.op === "edit-save")).toBe(false); // nada foi enviado sozinho
+    await editRow(page, "notas.txt").getByRole("button", { name: "Enviar alterações" }).click();
+    await expect(editRow(page, "notas.txt")).toContainText("Enviado ao servidor");
+    await expect(editRow(page, "notas.txt")).not.toContainText("— alterado");
+    expect((await editLog(page)).filter((l) => l.op === "edit-save")).toEqual([{ op: "edit-save", ep: "web-01", path: "/home/deploy/notas.txt", force: false }]);
+    await editRow(page, "notas.txt").getByRole("button", { name: "Fechar" }).click();
+    await expect(editRow(page, "notas.txt")).toHaveCount(0);
+    expect((await editLog(page)).at(-1)?.op).toBe("edit-close");
+  });
+
+  await scenario("arquivos: se o servidor mudou o arquivo, pergunta antes de substituir (cancelar mantém o servidor)", async (page) => {
+    await openFiles(page);
+    await fileRow(page, "notas.txt").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Editar" }).click();
+    await mock(page, "touchEdit", "notas.txt");
+    await mock(page, "remoteChange", "notas.txt"); // outra pessoa mexeu no servidor
+    await expect(editRow(page, "notas.txt")).toContainText("alterado");
+    await editRow(page, "notas.txt").getByRole("button", { name: "Enviar alterações" }).click();
+    await expect(dialog(page)).toContainText("mudou no servidor");
+    await dialog(page).getByRole("button", { name: "Cancelar" }).click();
+    await expect(editRow(page, "notas.txt")).toContainText("Não enviado");
+    expect((await editLog(page)).some((l) => l.op === "edit-save")).toBe(false);
+    await editRow(page, "notas.txt").getByRole("button", { name: "Enviar alterações" }).click();
+    await dialog(page).getByRole("button", { name: "Enviar mesmo assim" }).click();
+    await expect(editRow(page, "notas.txt")).toContainText("Enviado ao servidor");
+    expect((await editLog(page)).filter((l) => l.op === "edit-save")).toEqual([{ op: "edit-save", ep: "web-01", path: "/home/deploy/notas.txt", force: true }]);
+  });
+
+  await scenario("arquivos: descartar com alterações pede confirmação; executável e arquivo grande são recusados", async (page) => {
+    await openFiles(page);
+    await fileRow(page, "notas.txt").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Editar" }).click();
+    await mock(page, "touchEdit", "notas.txt");
+    await expect(editRow(page, "notas.txt")).toContainText("alterado");
+    await editRow(page, "notas.txt").getByRole("button", { name: "Descartar" }).click();
+    await expect(dialog(page)).toContainText("serão perdidas");
+    await dialog(page).getByRole("button", { name: "Cancelar" }).click();
+    await expect(editRow(page, "notas.txt")).toBeVisible();
+    await editRow(page, "notas.txt").getByRole("button", { name: "Descartar" }).click();
+    await dialog(page).getByRole("button", { name: "Descartar" }).click();
+    await expect(editRow(page, "notas.txt")).toHaveCount(0);
+    // arquivo grande (backup.tar.gz, 48 MB): recusado, nada abre
+    await fileRow(page, "backup.tar.gz").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Editar" }).click();
+    await expect(page.getByRole("alert")).toContainText("limite para editar é 5 MB");
+    // pasta não tem «Editar» habilitado
+    await fileRow(page, "logs").click({ button: "right" });
+    await expect(page.getByRole("menuitem", { name: "Editar" })).toBeDisabled();
+  });
+
+  await scenario("dois painéis: Editar no menu do lado do servidor (e não no lado deste computador)", async (page) => {
+    await openCommander(page);
+    await prow(page, "left", "notas-local.txt").click({ button: "right" });
+    await expect(page.getByRole("menuitem", { name: "Editar" })).toHaveCount(0); // arquivo local: use o seu editor
+    await page.keyboard.press("Escape");
+    await prow(page, "right", "notas.txt").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Editar" }).click();
+    await expect(editRow(page, "notas.txt")).toContainText("Editando notas.txt");
+  });
+
 } finally {
   await browser.close();
   await server.close();
