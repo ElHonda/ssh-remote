@@ -102,6 +102,7 @@ export const api = {
   fsResolve: (ep: string, path: string) => invoke<string>("fs_resolve", { ep, path }),
   fsList: (ep: string, path: string) => invoke<SftpEntry[]>("fs_list", { ep, path }),
   fsMkdir: (ep: string, dir: string, name: string) => invoke<void>("fs_mkdir", { ep, dir, name }),
+  fsChmod: (ep: string, dir: string, name: string, mode: number, recursive: boolean) => invoke<void>("fs_chmod", { ep, dir, name, mode, recursive }),
   fsRename: (ep: string, dir: string, from: string, to: string) => invoke<void>("fs_rename", { ep, dir, from, to }),
   fsRemove: (ep: string, dir: string, name: string, recursive: boolean) => invoke<void>("fs_remove", { ep, dir, name, recursive }),
   /** Copia `srcDir/name` (arquivo ou pasta) para dentro de `dstDir`, entre quaisquer duas origens. */

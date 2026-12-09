@@ -530,6 +530,14 @@
       if (fs.has(b)) throw typed("message", { message: `já existe: ${b}` });
       for (const [p, n] of [...fs.entries()]) if (p === a || p.startsWith(a + "/")) { fs.delete(p); fs.set(b + p.slice(a.length), n); }
     },
+    fs_chmod: ({ ep, dir, name, mode, recursive }) => {
+      const fs = epFs(ep); const p = (dir === "/" ? "" : dir) + "/" + name;
+      if (ep === "local" && mem.localWindows) throw typed("message", { message: "este computador (Windows) não usa permissões rwx: só dá para alterar as de um servidor" });
+      const node = fs.get(p);
+      if (!node) throw typed("message", { message: `não existe: ${p}` });
+      for (const [k, n] of fs.entries()) if (k === p || (recursive && node.kind === "dir" && k.startsWith(p + "/"))) n.mode = mode & 0o7777;
+      mem.sftpLog.push({ op: "chmod", ep: epName(ep), path: p, mode: mode & 0o7777, recursive: !!recursive });
+    },
     fs_remove: ({ ep, dir, name, recursive }) => {
       const fs = epFs(ep); const p = (dir === "/" ? "" : dir) + "/" + name;
       const kids = [...fs.keys()].filter((k) => k.startsWith(p + "/"));

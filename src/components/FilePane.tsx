@@ -12,6 +12,7 @@ import { SortHeader } from "./SortHeader";
 import { useSortedEntries, useTypeAhead } from "../lib/use-file-list";
 import { ContextMenu, type MenuItem } from "./ContextMenu";
 import { NameDialog } from "./NameDialog";
+import { PermissionsDialog } from "./PermissionsDialog";
 import { PasswordModal } from "./PasswordModal";
 
 /** O que o painel de dois lados precisa saber de cada lado para copiar. */
@@ -70,6 +71,7 @@ export const FilePane = forwardRef<PaneHandle, Props>(function FilePane({ side, 
   const [nameAsk, setNameAsk] = useState<{ kind: "mkdir" } | { kind: "rename"; entry: SftpEntry } | null>(null);
   const [menu, setMenu] = useState<{ x: number; y: number; doc: Document; items: MenuItem[] } | null>(null);
   const [dropOver, setDropOver] = useState(false);
+  const [permAsk, setPermAsk] = useState<SftpEntry[] | null>(null);
   const cwdRef = useRef("");
   cwdRef.current = cwd;
 
@@ -189,6 +191,21 @@ export const FilePane = forwardRef<PaneHandle, Props>(function FilePane({ side, 
     refresh(failed);
   };
 
+  const submitPermissions = async (mode: number, recursive: boolean) => {
+    const ep = epRef.current;
+    const targets = permAsk;
+    setPermAsk(null);
+    if (!ep || !targets) return;
+    let failed = false;
+    try {
+      for (const t of targets) await api.fsChmod(ep, cwdRef.current, t.name, mode, recursive);
+    } catch (e) {
+      failed = true;
+      setListError(errorText(e));
+    }
+    refresh(failed);
+  };
+
   const submitName = async (value: string) => {
     const ep = epRef.current;
     const ask = nameAsk;
@@ -221,6 +238,7 @@ export const FilePane = forwardRef<PaneHandle, Props>(function FilePane({ side, 
         ...(one?.kind === "dir" ? [{ label: "Abrir", onSelect: () => open(one) }] : []),
         { label: `Copiar para o outro lado (F5)`, onSelect: () => onCopy(side) },
         { label: "Renomear", disabled: !one, onSelect: () => one && setNameAsk({ kind: "rename", entry: one }) },
+        { label: "Permissões…", onSelect: () => setPermAsk(sel) },
         { label: "Apagar…", danger: true, onSelect: () => void remove(sel) },
       ],
     });
@@ -346,6 +364,12 @@ export const FilePane = forwardRef<PaneHandle, Props>(function FilePane({ side, 
           validate={nameProblem}
           onSubmit={(v) => void submitName(v)}
           onCancel={() => setNameAsk(null)}
+        />
+      )}
+      {permAsk && (
+        <PermissionsDialog
+          names={permAsk.map((t) => t.name)} initial={permAsk[0].mode} hasDir={permAsk.some((t) => t.kind === "dir")}
+          onSubmit={(m, r) => void submitPermissions(m, r)} onCancel={() => setPermAsk(null)}
         />
       )}
       {menu && <ContextMenu x={menu.x} y={menu.y} items={menu.items} doc={menu.doc} onClose={() => setMenu(null)} />}

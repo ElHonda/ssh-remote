@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { baseName, crumbs, formatMode, formatSize, formatTime, isExistsError, joinPath, nameProblem, parentPath } from "./sftp";
+import { baseName, crumbs, formatMode, formatSize, formatTime, isExistsError, joinPath, nameProblem, parentPath, formatOctal, parseOctal, toggleBit } from "./sftp";
 
 describe("caminhos remotos", () => {
   it("pasta pai", () => {
@@ -54,5 +54,24 @@ describe("nomes", () => {
   it("só 'já existe' oferece substituir", () => {
     expect(isExistsError("já existe: /a")).toBe(true);
     expect(isExistsError("permissão negada")).toBe(false);
+  });
+});
+
+describe("permissões em octal", () => {
+  it("lê 3 ou 4 dígitos octais e recusa o resto", () => {
+    expect(parseOctal("644")).toBe(0o644);
+    expect(parseOctal(" 0755 ")).toBe(0o755);
+    expect(parseOctal("2755")).toBe(0o2755);
+    for (const bad of ["", "64", "888", "12345", "rwx", "6 44", "-644"]) expect(parseOctal(bad), bad).toBeNull();
+  });
+  it("escreve com 3 casas (4 só com bits especiais)", () => {
+    expect(formatOctal(0o644)).toBe("644");
+    expect(formatOctal(0o7)).toBe("007");
+    expect(formatOctal(0o4755)).toBe("4755");
+    expect(formatOctal(0o100644)).toBe("644"); // tipo de arquivo não entra
+  });
+  it("liga e desliga um bit sem mexer nos outros", () => {
+    expect(toggleBit(0o644, 0o100)).toBe(0o744);
+    expect(toggleBit(0o744, 0o100)).toBe(0o644);
   });
 });

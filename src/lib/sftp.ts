@@ -82,3 +82,19 @@ export function baseName(path: string): string {
   const p = path.replace(/[\\/]+$/, "");
   return p.slice(Math.max(p.lastIndexOf("/"), p.lastIndexOf("\\")) + 1);
 }
+
+/** «644», «0755» ou «2755» → número (só dígitos octais de 3 a 4 casas); null se não serve. */
+export function parseOctal(text: string): number | null {
+  const t = text.trim();
+  if (!/^[0-7]{3,4}$/.test(t)) return null;
+  return parseInt(t, 8);
+}
+
+/** 0o644 → «644» (com a quarta casa só quando há bits especiais). */
+export function formatOctal(mode: number): string {
+  const m = mode & 0o7777;
+  return (m > 0o777 ? m.toString(8).padStart(4, "0") : m.toString(8).padStart(3, "0"));
+}
+
+/** Liga/desliga um bit (ex.: `0o100` = executar do dono). */
+export const toggleBit = (mode: number, bit: number): number => mode ^ bit;

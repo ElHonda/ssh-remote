@@ -14,6 +14,7 @@ import { SortHeader } from "./SortHeader";
 import { useSortedEntries, useTypeAhead } from "../lib/use-file-list";
 import { ContextMenu, type MenuItem } from "./ContextMenu";
 import { NameDialog } from "./NameDialog";
+import { PermissionsDialog } from "./PermissionsDialog";
 import { PasswordModal } from "./PasswordModal";
 
 export interface SftpParams {
@@ -80,6 +81,7 @@ export function SftpPane({ params, mode, onMode }: IDockviewPanelProps<SftpParam
   const [transfers, setTransfers] = useState<Transfer[]>([]);
   const [nameAsk, setNameAsk] = useState<{ kind: "mkdir" } | { kind: "rename"; entry: SftpEntry } | null>(null);
   const [menu, setMenu] = useState<{ x: number; y: number; doc: Document; items: MenuItem[] } | null>(null);
+  const [permAsk, setPermAsk] = useState<SftpEntry[] | null>(null);
   const cwdRef = useRef("");
   cwdRef.current = cwd;
 
@@ -262,6 +264,21 @@ export function SftpPane({ params, mode, onMode }: IDockviewPanelProps<SftpParam
     refresh(failed);
   };
 
+  const submitPermissions = async (mode: number, recursive: boolean) => {
+    const id = sftpId.current;
+    const targets = permAsk;
+    setPermAsk(null);
+    if (!id || !targets) return;
+    let failed = false;
+    try {
+      for (const t of targets) await api.fsChmod(id, cwdRef.current, t.name, mode, recursive);
+    } catch (e) {
+      failed = true;
+      setListError(errText(e));
+    }
+    refresh(failed);
+  };
+
   const submitName = async (value: string) => {
     const id = sftpId.current;
     const ask = nameAsk;
@@ -294,6 +311,7 @@ export function SftpPane({ params, mode, onMode }: IDockviewPanelProps<SftpParam
         ...(one?.kind === "dir" ? [{ label: "Abrir", onSelect: () => open(one) }] : []),
         { label: "Baixar…", disabled: !sel.some((t) => t.kind === "file"), onSelect: () => void download(sel) },
         { label: "Renomear", disabled: !one, onSelect: () => one && setNameAsk({ kind: "rename", entry: one }) },
+        { label: "Permissões…", onSelect: () => setPermAsk(sel) },
         { label: "Apagar…", danger: true, onSelect: () => void remove(sel) },
       ],
     });
@@ -406,6 +424,12 @@ export function SftpPane({ params, mode, onMode }: IDockviewPanelProps<SftpParam
           validate={nameProblem}
           onSubmit={(v) => void submitName(v)}
           onCancel={() => setNameAsk(null)}
+        />
+      )}
+      {permAsk && (
+        <PermissionsDialog
+          names={permAsk.map((t) => t.name)} initial={permAsk[0].mode} hasDir={permAsk.some((t) => t.kind === "dir")}
+          onSubmit={(m, r) => void submitPermissions(m, r)} onCancel={() => setPermAsk(null)}
         />
       )}
       {menu && <ContextMenu x={menu.x} y={menu.y} items={menu.items} doc={menu.doc} onClose={() => setMenu(null)} />}
