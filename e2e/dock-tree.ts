@@ -3291,6 +3291,72 @@ try {
     await expect(pane(page, "left").getByRole("columnheader", { name: "Nome" })).toHaveAttribute("aria-sort", "descending");
   });
 
+  // ---- permissões (chmod) ----
+  const permDlg = (page: Page) => page.getByRole("dialog", { name: "Permissões" });
+  const chmodLog = (page: Page) => mock<{ op: string; path: string; mode?: number; recursive?: boolean }[]>(page, "sftpLog").then((l) => l.filter((x) => x.op === "chmod"));
+
+  await scenario("arquivos: Permissões… muda um arquivo pelas caixas e pelo valor octal (e a lista mostra a mudança)", async (page) => {
+    await openFiles(page);
+    await fileRow(page, "notas.txt").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Permissões…" }).click();
+    const d = permDlg(page);
+    await expect(d.getByLabel("Valor octal")).toHaveValue("644");
+    await d.getByLabel("Dono: executar").check();
+    await expect(d.getByLabel("Valor octal")).toHaveValue("744");
+    await d.getByLabel("Outros: ler").uncheck();
+    await expect(d.getByLabel("Valor octal")).toHaveValue("740");
+    await d.getByLabel("Valor octal").fill("600");
+    await expect(d.getByLabel("Dono: executar")).not.toBeChecked();
+    await expect(d.getByLabel("Grupo: ler")).not.toBeChecked();
+    await expect(d.locator(".hint.mono")).toHaveText("rw-------");
+    await expect(d.getByLabel("Aplicar também a tudo o que há dentro das pastas")).toHaveCount(0); // só arquivo
+    await d.getByRole("button", { name: "Aplicar" }).click();
+    await expect(fileRow(page, "notas.txt")).toContainText("rw-------");
+    expect(await chmodLog(page)).toEqual([{ op: "chmod", ep: "web-01", path: "/home/deploy/notas.txt", mode: 0o600, recursive: false }]);
+  });
+
+  await scenario("arquivos: Permissões… numa pasta oferece aplicar a tudo dentro; valor inválido é recusado", async (page) => {
+    await openFiles(page);
+    await fileRow(page, "logs").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Permissões…" }).click();
+    const d = permDlg(page);
+    await d.getByLabel("Valor octal").fill("999");
+    await d.getByRole("button", { name: "Aplicar" }).click();
+    await expect(d.locator(".error")).toContainText("3 ou 4 dígitos");
+    await d.getByLabel("Valor octal").fill("750");
+    await d.getByLabel("Aplicar também a tudo o que há dentro das pastas").check();
+    await expect(d).toContainText("mesmas");
+    await d.getByRole("button", { name: "Aplicar" }).click();
+    expect(await chmodLog(page)).toEqual([{ op: "chmod", ep: "web-01", path: "/home/deploy/logs", mode: 0o750, recursive: true }]);
+    await fileRow(page, "logs").dblclick();
+    await expect(fileRow(page, "access.log")).toContainText("rwxr-x---");
+  });
+
+  await scenario("arquivos: Cancelar não altera nada; vários itens recebem o mesmo valor", async (page) => {
+    await openFiles(page);
+    await fileRow(page, "notas.txt").click();
+    await fileRow(page, "backup.tar.gz").click({ modifiers: ["Control"] });
+    await fileRow(page, "notas.txt").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Permissões…" }).click();
+    await expect(permDlg(page).getByRole("heading")).toHaveText("Permissões de 2 itens");
+    await permDlg(page).getByRole("button", { name: "Cancelar" }).click();
+    expect(await chmodLog(page)).toEqual([]);
+    await fileRow(page, "notas.txt").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Permissões…" }).click();
+    await permDlg(page).getByLabel("Valor octal").fill("640");
+    await permDlg(page).getByRole("button", { name: "Aplicar" }).click();
+    expect((await chmodLog(page)).map((l) => l.path).sort()).toEqual(["/home/deploy/backup.tar.gz", "/home/deploy/notas.txt"]);
+  });
+
+  await scenario("dois painéis: Permissões… também no menu de cada lado", async (page) => {
+    await openCommander(page);
+    await prow(page, "right", "notas.txt").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Permissões…" }).click();
+    await permDlg(page).getByLabel("Valor octal").fill("664");
+    await permDlg(page).getByRole("button", { name: "Aplicar" }).click();
+    await expect(prow(page, "right", "notas.txt")).toContainText("rw-rw-r--");
+  });
+
 } finally {
   await browser.close();
   await server.close();
