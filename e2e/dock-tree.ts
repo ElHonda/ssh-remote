@@ -21,7 +21,7 @@ const disk = (page: Page) =>
     roots: N[]; secrets: Record<string, string>;
     /** Sincronização por pasta compartilhada (null/ausente = desligada). */
     sync?: { dir?: string; last_sync?: string | null } | null;
-    settings?: { confirm_close_session: boolean; theme?: string; terminal_scheme?: string; terminal_font_size?: number; terminal_mouse?: string; session_log?: boolean; log_format?: string; log_dir?: string };
+    settings?: { confirm_close_session: boolean; theme?: string; terminal_scheme?: string; terminal_font_size?: number; terminal_font_family?: string; terminal_mouse?: string; session_log?: boolean; log_format?: string; log_dir?: string };
   });
 const find = (ns: N[], f: (n: N) => boolean): N | undefined => {
   for (const n of ns) { if (f(n)) return n; const r = n.children && find(n.children, f); if (r) return r; }
@@ -292,7 +292,7 @@ try {
   await scenario("botão direito numa conexão: menu com as ações e a paleta (U7)", async (page) => {
     await rowMenu(page, "web-01");
     await expect(page.getByRole("menuitem")).toHaveText(["Conectar", "Abrir arquivos (SFTP)", "Testar (só autentica)", "Duplicar", "Editar", "Exportar…", "Excluir"]);
-    await expect(page.getByRole("menu").getByRole("radio")).toHaveCount(11); // Nenhuma + 10 cores
+    await expect(page.getByRole("menu").getByRole("radio")).toHaveCount(12); // Herdar + Nenhuma + 10 cores
     await page.getByRole("menuitem", { name: "Conectar" }).click();
     await expect(tabs(page, "web-01")).toHaveCount(1);
     await page.keyboard.press("Escape");
@@ -324,7 +324,7 @@ try {
     await expect(page.locator(".dv-tab")).toHaveCount(3);
   });
 
-  await scenario("colorir pelo menu: a conexão ganha a cor, a aba mostra a bolinha, e Nenhuma tira (U8)", async (page) => {
+  await scenario("colorir pelo menu: a conexão ganha a cor, a aba e o painel mostram a faixa, e Herdar tira (U8)", async (page) => {
     await rowMenu(page, "web-01");
     await pickColor(page, "Verde");
     await expect(page.getByRole("menu")).toBeHidden();
@@ -335,13 +335,15 @@ try {
     await expect(tabs(page, "web-01").first().locator(".tab-dot")).toHaveCount(1);
     const dot = await tabs(page, "web-01").first().locator(".tab-dot").evaluate((e) => getComputedStyle(e).backgroundColor);
     expect(dot).toBe("rgb(74, 222, 128)"); // #4ade80
+    await expect(page.locator(".pane.colored").first()).toBeVisible();
     await rowMenu(page, "web-01");
-    await pickColor(page, "Nenhuma");
+    await pickColor(page, "Herdar");
     await expect(colored(page, "web-01")).not.toHaveClass(/colored/);
     await expect(tabs(page, "web-01").first().locator(".tab-dot")).toHaveCount(0);
+    await expect(page.locator(".pane.colored")).toHaveCount(0);
   });
 
-  await scenario("a cor da pasta vale para as conexões de dentro; a própria cor vence (U8)", async (page) => {
+  await scenario("a cor da pasta vale para as conexões em Herdar; Nenhuma bloqueia a herança (U8)", async (page) => {
     await rowMenu(page, "Produção");
     await pickColor(page, "Vermelho");
     await expect(colored(page, "web-02")).toHaveClass(/inherited/);
@@ -356,6 +358,14 @@ try {
     await openSession(page, "web-02");
     const dot = await tabs(page, "web-02").first().locator(".tab-dot").evaluate((e) => getComputedStyle(e).backgroundColor);
     expect(dot).toBe("rgb(248, 113, 113)"); // #f87171
+    await expect(page.locator(".pane.colored").first()).toBeVisible();
+    // Nenhuma: sem cor mesmo dentro da pasta vermelha.
+    await rowMenu(page, "web-02");
+    await pickColor(page, "Nenhuma");
+    await expect(colored(page, "web-02")).not.toHaveClass(/colored/);
+    await expect.poll(async () => find((await disk(page)).roots, (n) => n.id === "web-02")?.color).toBe("none");
+    await expect(tabs(page, "web-02").first().locator(".tab-dot")).toHaveCount(0);
+    await expect(page.locator(".pane.colored")).toHaveCount(0);
   });
 
   await scenario("colorir pelo diálogo de edição e a cor sobrevive a reiniciar (U8)", async (page) => {
@@ -587,6 +597,16 @@ try {
     // A sessão nova já nasce com o tamanho escolhido.
     await openSession(page, "web-02");
     await expect.poll(size).toBe("18px");
+  });
+
+  await scenario("família da fonte do terminal: vale ao vivo e persiste", async (page) => {
+    await openSession(page, "web-01");
+    const family = () => page.locator(".xterm-rows").last().evaluate((e) => getComputedStyle(e).fontFamily);
+    await openPrefs(page);
+    await prefs(page).getByLabel("Família da fonte").selectOption("Consolas");
+    await expect.poll(async () => (await family()).toLowerCase()).toContain("consolas");
+    await expect.poll(async () => (await disk(page)).settings?.terminal_font_family).toBe("Consolas");
+    await page.keyboard.press("Escape");
   });
 
   await scenario("Preferências reativa o aviso de fechar sessão (U9)", async (page) => {
