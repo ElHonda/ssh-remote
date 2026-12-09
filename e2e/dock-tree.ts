@@ -3545,6 +3545,51 @@ try {
     await expect(page.getByLabel("Caminho").last()).toHaveValue("/home/deploy");
   });
 
+  // ---- sincronizar pastas ----
+  const syncDlg = (page: Page) => page.getByRole("dialog", { name: "Sincronizar pastas" });
+
+  await scenario("dois painéis: Sincronizar mostra a prévia (sem copiar), copia o que falta e depois diz que não há nada a copiar", async (page) => {
+    await mock(page, "setTransferDelay", 5);
+    await openCommander(page);
+    await prow(page, "left", "Documentos").dblclick(); // este computador: relatorio.pdf + contratos/{a,b}.pdf
+    await prow(page, "right", "app").dblclick(); // servidor: só index.js
+    await expect(prow(page, "left", "relatorio.pdf")).toBeVisible();
+    await page.getByRole("button", { name: /Sincronizar →/ }).click();
+    const d = syncDlg(page);
+    await expect(d.getByRole("status").first()).toContainText("3 novos");
+    await expect(d).toContainText("1 pasta nova");
+    await expect(d.getByRole("list", { name: "O que será copiado" })).toContainText("contratos/a.pdf");
+    await expect(d).toContainText("Nada é apagado");
+    // cancelar: nada foi copiado
+    await d.getByRole("button", { name: "Cancelar" }).click();
+    expect((await mock<{ op: string }[]>(page, "sftpLog")).filter((l) => l.op === "copy")).toEqual([]);
+    await expect(prow(page, "right", "relatorio.pdf")).toHaveCount(0);
+    // confirmar: copia
+    await page.getByRole("button", { name: /Sincronizar →/ }).click();
+    await syncDlg(page).getByRole("button", { name: "Copiar 3 arquivos" }).click();
+    await expect(ptransfer(page, "Sincronização de pastas")).toHaveAttribute("data-status", "done");
+    await expect(ptransfer(page, "Sincronização de pastas")).toContainText("3 arquivo(s)");
+    await expect(prow(page, "right", "relatorio.pdf")).toBeVisible();
+    await expect(prow(page, "right", "contratos")).toBeVisible();
+    await expect(prow(page, "right", "index.js")).toBeVisible(); // o que só existe no destino ficou
+    // de novo: igual
+    await page.getByRole("button", { name: /Sincronizar →/ }).click();
+    await expect(syncDlg(page).getByRole("status").first()).toContainText("nada a copiar");
+    await expect(syncDlg(page).getByRole("button", { name: "Nada a copiar" })).toBeDisabled();
+  });
+
+  await scenario("dois painéis: Sincronizar também no sentido contrário (do servidor para este computador)", async (page) => {
+    await mock(page, "setTransferDelay", 5);
+    await openCommander(page);
+    await prow(page, "left", "Documentos").dblclick();
+    await prow(page, "right", "logs").dblclick(); // servidor: access.log, error.log
+    await page.getByRole("button", { name: /← Sincronizar/ }).click();
+    await expect(syncDlg(page).getByRole("status").first()).toContainText("2 novos");
+    await syncDlg(page).getByRole("button", { name: "Copiar 2 arquivos" }).click();
+    await expect(ptransfer(page, "Sincronização de pastas")).toHaveAttribute("data-status", "done");
+    await expect(prow(page, "left", "access.log")).toBeVisible();
+  });
+
 } finally {
   await browser.close();
   await server.close();
