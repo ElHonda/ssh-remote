@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_SETTINGS, MAX_FONT_SIZE, MIN_FONT_SIZE, normalizeSettings } from "./settings";
 import { DEFAULT_SCHEME, SCHEMES, contrast, resolveScheme } from "./terminal-schemes";
-import { resolveTheme, toggledTheme } from "./theme";
+import { decoratePopoutDocument, resolveTheme, toggledTheme } from "./theme";
 
 const HEX = /^#[0-9a-f]{6}$/i;
 
@@ -57,9 +57,9 @@ describe("normalizeSettings", () => {
     expect(normalizeSettings({})).toEqual(DEFAULT_SETTINGS);
   });
   it("aceita valores válidos e rejeita os inválidos campo a campo", () => {
-    const s = normalizeSettings({ theme: "light", terminal_scheme: "nord", terminal_font_size: 16, confirm_close_session: false, terminal_mouse: "windows", command_assist: "session", command_scope: "global" });
-    expect(s).toEqual({ theme: "light", terminal_scheme: "nord", terminal_font_size: 16, confirm_close_session: false, terminal_mouse: "windows", command_assist: "session", command_scope: "global", command_sort: "recent", session_log: true, log_format: "text", log_dir: "" });
-    const bad = normalizeSettings({ theme: "roxo", terminal_scheme: "inexistente", terminal_font_size: "grande", confirm_close_session: "sim", terminal_mouse: "duplo-clique", command_assist: "tudo", command_scope: "galaxia" });
+    const s = normalizeSettings({ theme: "light", terminal_scheme: "nord", terminal_font_size: 16, terminal_font_family: "Fira Code", confirm_close_session: false, terminal_mouse: "windows", command_assist: "session", command_scope: "global" });
+    expect(s).toEqual({ theme: "light", terminal_scheme: "nord", terminal_font_size: 16, terminal_font_family: "Fira Code", confirm_close_session: false, terminal_mouse: "windows", command_assist: "session", command_scope: "global", command_sort: "recent", session_log: true, log_format: "text", log_dir: "" });
+    const bad = normalizeSettings({ theme: "roxo", terminal_scheme: "inexistente", terminal_font_size: "grande", terminal_font_family: "Comic Sans", confirm_close_session: "sim", terminal_mouse: "duplo-clique", command_assist: "tudo", command_scope: "galaxia" });
     expect(bad).toEqual(DEFAULT_SETTINGS);
   });
   it("limita o tamanho da fonte e arredonda", () => {
@@ -67,6 +67,10 @@ describe("normalizeSettings", () => {
     expect(normalizeSettings({ terminal_font_size: 999 }).terminal_font_size).toBe(MAX_FONT_SIZE);
     expect(normalizeSettings({ terminal_font_size: 13.6 }).terminal_font_size).toBe(14);
     expect(normalizeSettings({ terminal_font_size: Number.NaN }).terminal_font_size).toBe(DEFAULT_SETTINGS.terminal_font_size);
+  });
+  it("aceita famílias conhecidas e rejeita as demais", () => {
+    expect(normalizeSettings({ terminal_font_family: "Consolas" }).terminal_font_family).toBe("Consolas");
+    expect(normalizeSettings({ terminal_font_family: "inexistente" }).terminal_font_family).toBe(DEFAULT_SETTINGS.terminal_font_family);
   });
 });
 
@@ -80,6 +84,31 @@ describe("tema", () => {
   it("alternar parte do que está na tela e vira escolha explícita", () => {
     expect(toggledTheme("dark")).toBe("light");
     expect(toggledTheme("light")).toBe("dark");
+  });
+});
+
+describe("janela separada: tema e fundo do terminal", () => {
+  const fakeDoc = (withBox = true) => {
+    const classes = new Set<string>(["dockview-theme-dark"]);
+    const vars = new Map<string, string>();
+    const box = { classList: { add: (...c: string[]) => c.forEach((x) => classes.add(x)), remove: (...c: string[]) => c.forEach((x) => classes.delete(x)) }, style: { setProperty: (k: string, v: string) => vars.set(k, v) } };
+    const doc = { documentElement: { dataset: {} as Record<string, string> }, getElementById: () => (withBox ? box : null) } as unknown as Document;
+    return { doc, classes, vars };
+  };
+  it("põe o tema e o fundo/primeiro plano do esquema do terminal no contêiner", () => {
+    const { doc, classes, vars } = fakeDoc();
+    decoratePopoutDocument(doc, "light", { background: "#112233", foreground: "#ddeeff" });
+    expect(doc.documentElement.dataset.theme).toBe("light");
+    expect([...classes].sort()).toEqual(["dockview-theme-light", "dockview-theme-sshr"]);
+    expect(Object.fromEntries(vars)).toEqual({ "--term-bg": "#112233", "--term-fg": "#ddeeff" });
+  });
+  it("sem o esquema não mexe nas variáveis, e sem o contêiner só põe o tema", () => {
+    const a = fakeDoc();
+    decoratePopoutDocument(a.doc, "dark");
+    expect(a.vars.size).toBe(0);
+    const b = fakeDoc(false);
+    decoratePopoutDocument(b.doc, "dark", { background: "#000000", foreground: "#ffffff" });
+    expect(b.doc.documentElement.dataset.theme).toBe("dark");
   });
 });
 

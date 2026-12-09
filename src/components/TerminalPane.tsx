@@ -12,6 +12,7 @@ import { useConnectionLookup } from "../lib/connections-context";
 import { useDockActions } from "../lib/dock-actions-context";
 import { registerSession } from "../lib/session-registry";
 import { useSettings } from "../lib/settings-context";
+import { fontStack } from "../lib/settings";
 import { resolveScheme } from "../lib/terminal-schemes";
 import { PasswordModal } from "./PasswordModal";
 import { SessionBar } from "./SessionBar";
@@ -41,17 +42,18 @@ export function TerminalPane({ params, api: panel }: IDockviewPanelProps<Termina
   const controller = useRef<SessionController | null>(null);
   const [state, setState] = useState<SessionState>({ phase: "connecting", attempt: 0 });
   const [passphraseAsk, setPassphraseAsk] = useState<{ path: string; resolve: (v: string | null) => void } | null>(null);
-  const { closeTab, openTerminalMenu } = useDockActions();
+  const { closeTab, openTerminalMenu, colorOf } = useDockActions();
   const { settings, theme, update: updateSettings } = useSettings();
   const updateSettingsRef = useRef(updateSettings);
   updateSettingsRef.current = updateSettings;
   const scheme = resolveScheme(settings.terminal_scheme, theme).colors;
+  const nodeColor = colorOf(params.connId);
   const termRef = useRef<{ term: Terminal; fit: FitAddon; search: SearchAddon } | null>(null);
   const [search, setSearch] = useState<SearchState | null>(null);
   const [results, setResults] = useState({ index: -1, count: 0 });
   const searchRef = useRef<SearchState | null>(null);
   searchRef.current = search;
-  const initial = useRef({ scheme, size: settings.terminal_font_size });
+  const initial = useRef({ scheme, size: settings.terminal_font_size, family: settings.terminal_font_family });
   const globalMouseRef = useRef(settings.terminal_mouse);
   globalMouseRef.current = settings.terminal_mouse;
   const assistModeRef = useRef(settings.command_assist);
@@ -91,7 +93,7 @@ export function TerminalPane({ params, api: panel }: IDockviewPanelProps<Termina
   useEffect(() => {
     const el = ref.current!;
     const term = new Terminal({
-      fontFamily: '"JetBrains Mono", "Fira Code", "DejaVu Sans Mono", Menlo, Consolas, monospace',
+      fontFamily: fontStack(initial.current.family),
       fontSize: initial.current.size, lineHeight: 1.15, cursorBlink: true,
       allowProposedApi: true, // o destaque dos resultados da busca usa decorações do xterm
       theme: initial.current.scheme,
@@ -373,12 +375,19 @@ export function TerminalPane({ params, api: panel }: IDockviewPanelProps<Termina
     if (!t) return;
     t.term.options.theme = scheme;
     t.term.options.fontSize = settings.terminal_font_size;
+    t.term.options.fontFamily = fontStack(settings.terminal_font_family);
     t.fit.fit();
-  }, [scheme, settings.terminal_font_size]);
+  }, [scheme, settings.terminal_font_size, settings.terminal_font_family]);
 
   return (
     <div
-      className="pane" style={{ background: scheme.background }}
+      className={"pane" + (nodeColor ? " colored" : "")}
+      style={{
+        background: scheme.background,
+        ["--term-bg" as string]: scheme.background,
+        ["--term-fg" as string]: scheme.foreground,
+        ...(nodeColor ? { ["--node-color" as string]: nodeColor } : {}),
+      }}
       // Captura: o xterm não chega a ver o clique direito (ele moveria o textarea escondido para baixo do ponteiro).
       onContextMenuCapture={(e) => {
         e.preventDefault();
@@ -391,7 +400,7 @@ export function TerminalPane({ params, api: panel }: IDockviewPanelProps<Termina
         else void copyAndClear();
       }}
     >
-      <div ref={ref} className="term-host" style={{ background: scheme.background }} />
+      <div ref={ref} className="term-host" style={{ background: "var(--term-bg)" }} />
       {forwards.length > 0 && (
         <div
           className={`fwd-badge${forwards.some((f) => f.error) ? " bad" : ""}`} role="status" aria-label="Túneis da conexão"

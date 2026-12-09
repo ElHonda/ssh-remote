@@ -57,6 +57,7 @@ import { snippetNameFor } from "./lib/commands-manage";
 import { SettingsContext, type SettingsApi } from "./lib/settings-context";
 import { DEFAULT_SETTINGS, normalizeSettings } from "./lib/settings";
 import { applyTheme, cacheTheme, decoratePopoutDocument, resolveTheme, toggledTheme } from "./lib/theme";
+import { resolveScheme } from "./lib/terminal-schemes";
 import type { Connection, Effective, ImportPreview, MergeMode, Node, Settings, Snippet } from "./types";
 
 function Watermark(_: IWatermarkPanelProps) {
@@ -154,6 +155,7 @@ export default function App() {
   }, [bcastMembers]);
   const [systemDark, setSystemDark] = useState(() => window.matchMedia?.("(prefers-color-scheme: dark)").matches ?? true);
   const theme = resolveTheme(settings.theme, systemDark);
+  const termScheme = resolveScheme(settings.terminal_scheme, theme).colors;
 
   // Segue o tema do sistema enquanto a preferência for "system".
   useEffect(() => {
@@ -165,15 +167,17 @@ export default function App() {
     return () => mq.removeEventListener("change", on);
   }, []);
   /** O atributo do tema fica no <html>; cada janela separada tem o seu, então ele é copiado para elas. */
-  const syncPopoutThemes = useCallback((api: DockviewApi | null, t: typeof theme) => {
+  const syncPopoutThemes = useCallback((api: DockviewApi | null, t: typeof theme, term: { background: string; foreground: string }) => {
     for (const g of api?.groups ?? []) {
       if (g.api.location.type !== "popout") continue;
-      try { decoratePopoutDocument(g.api.getWindow().document, t); } catch { /* a janela já fechou */ }
+      try { decoratePopoutDocument(g.api.getWindow().document, t, term); } catch { /* a janela já fechou */ }
     }
   }, []);
-  useEffect(() => { applyTheme(theme); cacheTheme(theme); syncPopoutThemes(dock.current, theme); }, [theme, syncPopoutThemes]);
+  useEffect(() => { applyTheme(theme); cacheTheme(theme); syncPopoutThemes(dock.current, theme, termScheme); }, [theme, termScheme, syncPopoutThemes]);
   const themeRef = useRef(theme);
   themeRef.current = theme;
+  const termSchemeRef = useRef(termScheme);
+  termSchemeRef.current = termScheme;
   /** Tratador dos atalhos (definido mais abaixo); as janelas separadas também o ouvem. */
   const shortcutKeyHandler = useRef<((e: KeyboardEvent) => void) | null>(null);
 
@@ -412,7 +416,7 @@ export default function App() {
     notify: (text, tone) => setStatusRaw({ text, tone: tone ?? "info" }),
     popoutOpened: (w, id) => {
       popouts.current.set(w, { id, seenOwned: false });
-      const run = () => { try { decoratePopoutDocument(w.document, themeRef.current); } catch { /* fechou */ } };
+      const run = () => { try { decoratePopoutDocument(w.document, themeRef.current, termSchemeRef.current); } catch { /* fechou */ } };
       run();
       w.addEventListener("load", run); // o contêiner do dockview só existe depois do carregamento
       // O teclado da janela separada não chega à principal: os atalhos também são ouvidos lá (a janela some ao fechar).
@@ -835,7 +839,7 @@ export default function App() {
       clearTimeout(reapTimer.current);
       reapTimer.current = setTimeout(reapPopouts, 500); // dá tempo de uma janela recém-aberta ganhar o grupo antes de checar
       autosave.current.request(() => withoutPopouts(e.api.toJSON()));
-      syncPopoutThemes(e.api, themeRef.current); // uma janela separada recém-aberta já nasce no tema atual
+      syncPopoutThemes(e.api, themeRef.current, termSchemeRef.current); // uma janela separada recém-aberta já nasce no tema atual
     });
     const saved = await api.loadWorkspace();
     const n = sessionCount(saved);
@@ -1083,7 +1087,10 @@ export default function App() {
             <button onClick={discardRestore}>Descartar</button>
           </div>
         )}
-        <div className="dock-body">
+        <div
+          className="dock-body"
+          style={{ ["--term-bg" as string]: termScheme.background, ["--term-fg" as string]: termScheme.foreground }}
+        >
           <ConnectionsContext.Provider value={lookup}>
             <ConnectionListContext.Provider value={allConnections}>
             <DockActionsContext.Provider value={dockActions}>

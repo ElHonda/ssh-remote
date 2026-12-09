@@ -5,11 +5,28 @@ import { isMouseMode } from "./terminal-mouse";
 export const MIN_FONT_SIZE = 8;
 export const MAX_FONT_SIZE = 32;
 
+/** Famílias tipográficas do terminal (lista curta embutida). */
+export const FONT_FAMILIES = [
+  { id: "JetBrains Mono", label: "JetBrains Mono", stack: '"JetBrains Mono", "Fira Code", "DejaVu Sans Mono", Menlo, Consolas, monospace' },
+  { id: "Fira Code", label: "Fira Code", stack: '"Fira Code", "JetBrains Mono", "DejaVu Sans Mono", Menlo, Consolas, monospace' },
+  { id: "Cascadia Code", label: "Cascadia Code", stack: '"Cascadia Code", "Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace' },
+  { id: "Consolas", label: "Consolas", stack: 'Consolas, "DejaVu Sans Mono", "Courier New", monospace' },
+  { id: "DejaVu Sans Mono", label: "DejaVu Sans Mono", stack: '"DejaVu Sans Mono", Menlo, Consolas, monospace' },
+  { id: "monospace", label: "Monospace (sistema)", stack: "monospace" },
+] as const;
+
+export type FontFamilyId = (typeof FONT_FAMILIES)[number]["id"];
+
+export function fontStack(id: string | undefined): string {
+  return FONT_FAMILIES.find((f) => f.id === id)?.stack ?? FONT_FAMILIES[0].stack;
+}
+
 export const DEFAULT_SETTINGS: Settings = {
   confirm_close_session: true,
   theme: "dark",
   terminal_scheme: "auto",
   terminal_font_size: 13,
+  terminal_font_family: "JetBrains Mono",
   terminal_mouse: "menu",
   command_assist: "saved",
   command_scope: "connection",
@@ -33,6 +50,7 @@ export function normalizeSettings(raw: unknown): Settings {
     theme: THEMES.includes(r.theme as ThemePref) ? (r.theme as ThemePref) : DEFAULT_SETTINGS.theme,
     terminal_scheme: r.terminal_scheme === "auto" || SCHEMES.some((s) => s.id === r.terminal_scheme) ? (r.terminal_scheme as string) : DEFAULT_SETTINGS.terminal_scheme,
     terminal_font_size: Math.min(MAX_FONT_SIZE, Math.max(MIN_FONT_SIZE, size)),
+    terminal_font_family: FONT_FAMILIES.some((f) => f.id === r.terminal_font_family) ? (r.terminal_font_family as string) : DEFAULT_SETTINGS.terminal_font_family,
     terminal_mouse: isMouseMode(r.terminal_mouse) ? r.terminal_mouse : DEFAULT_SETTINGS.terminal_mouse,
     command_assist: ASSIST_MODES.includes(r.command_assist as CommandAssistMode) ? (r.command_assist as CommandAssistMode) : DEFAULT_SETTINGS.command_assist,
     command_scope: SCOPES.includes(r.command_scope as CommandScope) ? (r.command_scope as CommandScope) : DEFAULT_SETTINGS.command_scope,

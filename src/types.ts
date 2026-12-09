@@ -191,6 +191,8 @@ export interface Settings {
   terminal_scheme: string;
   /** Tamanho da fonte do terminal, em pontos. */
   terminal_font_size: number;
+  /** Família tipográfica do terminal (id em FONT_FAMILIES). */
+  terminal_font_family: string;
   /** Mouse no terminal: menu, estilo PuTTY ou estilo Windows Terminal. */
   terminal_mouse: TerminalMouseMode;
   /** Assistente de comandos: desligado, só em memória ou guardado neste computador. */

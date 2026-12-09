@@ -38,12 +38,14 @@ export function applyTheme(theme: ResolvedTheme, doc: Document = document): void
  * (`dockview-theme-sshr`, com as cores do app) fica de fora. Aplica as classes ao contêiner da janela
  * separada e o tema ao <html> dela. Sem o contêiner ainda (a página não terminou de carregar), não faz nada.
  */
-export function decoratePopoutDocument(doc: Document, theme: ResolvedTheme): void {
+export function decoratePopoutDocument(doc: Document, theme: ResolvedTheme, term?: { background: string; foreground: string }): void {
   doc.documentElement.dataset.theme = theme;
   const box = doc.getElementById("dv-popout-window");
   if (!box) return;
   box.classList.remove("dockview-theme-dark", "dockview-theme-light");
   box.classList.add("dockview-theme-sshr", `dockview-theme-${theme}`);
+  // O fundo do grupo acompanha o esquema do terminal (a janela separada não está dentro de `.dock-body`, que define as variáveis).
+  if (term) { box.style.setProperty("--term-bg", term.background); box.style.setProperty("--term-fg", term.foreground); }
 }
 
 /** Alterna entre escuro e claro a partir do que está sendo exibido agora (nunca volta a "system"). */
