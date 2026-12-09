@@ -3516,6 +3516,35 @@ try {
     await expect(editRow(page, "notas.txt")).toContainText("Editando notas.txt");
   });
 
+  // ---- abrir os arquivos na pasta atual do terminal (OSC 7) ----
+  await scenario("terminal: «Abrir arquivos na pasta atual» fica desabilitado quando o servidor não informa a pasta", async (page) => {
+    await openSession(page, "web-01");
+    await termMenu(page);
+    const item = page.getByRole("menuitem", { name: "Abrir arquivos na pasta atual do terminal" });
+    await expect(item).toBeDisabled();
+    await expect(item).toHaveAttribute("title", /não informa a pasta atual/);
+  });
+
+  await scenario("terminal: com OSC 7 o menu abre os arquivos na pasta em que o shell está (e cai na inicial se ela sumiu)", async (page) => {
+    await openSession(page, "web-01");
+    await run(page, "osc7-on");
+    await run(page, "cd /home/deploy/logs");
+    await termMenu(page);
+    const item = page.getByRole("menuitem", { name: "Abrir arquivos na pasta atual do terminal" });
+    await expect(item).toBeEnabled();
+    await expect(item).toHaveAttribute("title", "/home/deploy/logs");
+    await item.click();
+    await expect(files(page)).toBeVisible();
+    await expect(page.getByLabel("Caminho")).toHaveValue("/home/deploy/logs");
+    expect(await rowNames(page)).toEqual(["access.log", "error.log"]);
+    // uma pasta que não existe no servidor: abre na pasta inicial
+    await tabs(page, "web-01").first().click();
+    await run(page, "cd /nao/existe");
+    await termMenu(page);
+    await page.getByRole("menuitem", { name: "Abrir arquivos na pasta atual do terminal" }).click();
+    await expect(page.getByLabel("Caminho").last()).toHaveValue("/home/deploy");
+  });
+
 } finally {
   await browser.close();
   await server.close();
