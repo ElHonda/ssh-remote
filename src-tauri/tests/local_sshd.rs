@@ -603,3 +603,103 @@ async fn chmod_changes_one_item_or_a_whole_tree_and_never_follows_links() {
     let _ = std::fs::remove_dir_all(&local);
     sftp.close().await;
 }
+
+#[tokio::test]
+#[ignore]
+async fn move_renames_into_another_folder_and_guards_existing_and_self() {
+    use ssh_remote_lib::files::Endpoint;
+    use ssh_remote_lib::ssh::sftp::{join, Sftp};
+    use std::sync::Arc;
+
+    let sftp = Arc::new(Sftp::open(&target(Some(fp()))).await.unwrap());
+    let ep = Endpoint::Remote(sftp.clone());
+    let base = join(
+        &sftp.home().await.unwrap(),
+        &format!(".sshr-move-test-{}", std::process::id()),
+    );
+    let (a, b) = (join(&base, "a"), join(&base, "b"));
+    sftp.mkdir(&base).await.unwrap();
+    sftp.mkdir(&a).await.unwrap();
+    sftp.mkdir(&b).await.unwrap();
+    sftp.mkdir(&join(&a, "pasta")).await.unwrap();
+    let local = std::env::temp_dir().join(format!("sshr-move-{}", std::process::id()));
+    std::fs::create_dir_all(&local).unwrap();
+    std::fs::write(local.join("f"), b"novo").unwrap();
+    let no_cancel = std::sync::atomic::AtomicBool::new(false);
+    for p in [join(&a, "f"), join(&join(&a, "pasta"), "dentro")] {
+        sftp.upload(&local.join("f"), &p, false, &no_cancel, &|_, _| {})
+            .await
+            .unwrap();
+    }
+    let names = |dir: String| {
+        let s = sftp.clone();
+        async move {
+            let mut n: Vec<String> = s
+                .list(&dir)
+                .await
+                .unwrap()
+                .into_iter()
+                .map(|e| e.name)
+                .collect();
+            n.sort();
+            n
+        }
+    };
+
+    // Arquivo e pasta (com o conteúdo) mudam de lugar.
+    ep.move_item(&join(&a, "f"), &join(&b, "f"), false)
+        .await
+        .unwrap();
+    ep.move_item(&join(&a, "pasta"), &join(&b, "pasta"), false)
+        .await
+        .unwrap();
+    assert_eq!(names(a.clone()).await, Vec::<String>::new());
+    assert_eq!(names(b.clone()).await, ["f", "pasta"]);
+    assert_eq!(names(join(&b, "pasta")).await, ["dentro"]);
+    // Destino ocupado: recusa e nada muda; com overwrite substitui.
+    sftp.upload(
+        &local.join("f"),
+        &join(&a, "f"),
+        false,
+        &no_cancel,
+        &|_, _| {},
+    )
+    .await
+    .unwrap();
+    let e = ep
+        .move_item(&join(&a, "f"), &join(&b, "f"), false)
+        .await
+        .unwrap_err();
+    assert!(e.to_string().starts_with("já existe"), "{e}");
+    assert_eq!(names(a.clone()).await, ["f"]);
+    ep.move_item(&join(&a, "f"), &join(&b, "f"), true)
+        .await
+        .unwrap();
+    assert_eq!(names(a.clone()).await, Vec::<String>::new());
+    // Para dentro de si mesmo: recusa.
+    assert!(ep
+        .move_item(&join(&b, "pasta"), &join(&join(&b, "pasta"), "x"), false)
+        .await
+        .is_err());
+    assert_eq!(names(join(&b, "pasta")).await, ["dentro"]);
+
+    // Local: o mesmo contrato.
+    let l = Endpoint::Local;
+    let (la, lb) = (local.join("la"), local.join("lb"));
+    std::fs::create_dir_all(&la).unwrap();
+    std::fs::create_dir_all(&lb).unwrap();
+    std::fs::write(la.join("x"), b"1").unwrap();
+    let (lx, ly) = (
+        la.join("x").to_string_lossy().into_owned(),
+        lb.join("x").to_string_lossy().into_owned(),
+    );
+    l.move_item(&lx, &ly, false).await.unwrap();
+    assert!(!la.join("x").exists() && lb.join("x").exists());
+    std::fs::write(la.join("x"), b"2").unwrap();
+    assert!(l.move_item(&lx, &ly, false).await.is_err());
+    l.move_item(&lx, &ly, true).await.unwrap();
+    assert_eq!(std::fs::read(lb.join("x")).unwrap(), b"2");
+
+    sftp.remove(&base, true).await.unwrap();
+    let _ = std::fs::remove_dir_all(&local);
+}

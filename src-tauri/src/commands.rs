@@ -1008,6 +1008,29 @@ pub async fn fs_rename(
     Ok(e.rename(&e.join(&dir, &from), &e.join(&dir, &to)).await?)
 }
 
+/// Move `src_dir/name` para `dst_dir` na mesma origem (F6 entre painéis da mesma conexão ou do mesmo disco).
+#[tauri::command]
+pub async fn fs_move(
+    state: State<'_, AppState>,
+    ep: String,
+    src_dir: String,
+    name: String,
+    dst_dir: String,
+    overwrite: bool,
+) -> Result<(), CmdError> {
+    plain(&name)?;
+    let e = endpoint(&state, &ep)?;
+    if src_dir == dst_dir {
+        return Err(msg("origem e destino são a mesma pasta"));
+    }
+    Ok(e.move_item(
+        &e.join(&src_dir, &name),
+        &e.join(&dst_dir, &name),
+        overwrite,
+    )
+    .await?)
+}
+
 /// Troca as permissões de `dir/name`. Ação explícita do usuário (diálogo «Permissões»).
 #[tauri::command]
 pub async fn fs_chmod(

@@ -271,6 +271,39 @@ impl Endpoint {
         }
     }
 
+    /// Move `from` para `to` **na mesma origem** (renomear para outra pasta). Se o destino já existe, recusa;
+    /// com `overwrite` apaga o destino antes (o chamador já perguntou ao usuário). Nunca move uma pasta para
+    /// dentro dela mesma.
+    pub async fn move_item(&self, from: &str, to: &str, overwrite: bool) -> Result<(), SshError> {
+        let inside = match self {
+            Endpoint::Local => Path::new(to).starts_with(from),
+            Endpoint::Remote(_) => {
+                to == from || to.starts_with(&format!("{}/", from.trim_end_matches('/')))
+            }
+        };
+        if inside {
+            return Err(err("não dá para mover um item para dentro dele mesmo"));
+        }
+        let exists = match self {
+            Endpoint::Local => tokio::fs::symlink_metadata(to).await.is_ok(),
+            Endpoint::Remote(s) => s.stat(to).await?.is_some(),
+        };
+        if exists {
+            if !overwrite {
+                return Err(err(format!("já existe: {to}")));
+            }
+            self.remove(to, true).await?;
+        }
+        match self {
+            Endpoint::Local => tokio::fs::rename(from, to).await.map_err(|e| {
+                err(format!(
+                    "não foi possível mover ({e}). Entre discos diferentes, copie e depois apague"
+                ))
+            }),
+            Endpoint::Remote(s) => s.rename(from, to).await,
+        }
+    }
+
     /// Troca as permissões (`mode` com os bits `rwx`, p. ex. 0o644). Só existe em sistemas Unix (no Windows
     /// local não há permissões desse tipo).
     pub async fn chmod(&self, path: &str, mode: u32, recursive: bool) -> Result<(), SshError> {
