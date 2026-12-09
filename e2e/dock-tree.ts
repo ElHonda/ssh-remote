@@ -3227,6 +3227,70 @@ try {
     await expect(complete(page)).toHaveCount(0);
   }, withGit);
 
+  // ---- ordenar por coluna e buscar digitando (lista de arquivos) ----
+  const sortHead = (page: Page, name: string) => files(page).getByRole("columnheader", { name });
+  const sortBy = (page: Page, name: string) => sortHead(page, name).getByRole("button").click();
+  const selectedNames = (page: Page) => files(page).locator('[role="row"][aria-selected="true"]').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.name));
+
+  await scenario("arquivos: ordenar por nome, tamanho e modificado (pastas sempre primeiro; clicar de novo inverte)", async (page) => {
+    await openFiles(page);
+    expect(await rowNames(page)).toEqual(["app", "atalho", "logs", ".bashrc", "backup.tar.gz", "notas.txt"]); // padrão: nome crescente
+    await expect(sortHead(page, "Nome")).toHaveAttribute("aria-sort", "ascending");
+    await sortBy(page, "Nome");
+    expect(await rowNames(page)).toEqual(["logs", "atalho", "app", "notas.txt", "backup.tar.gz", ".bashrc"]);
+    await expect(sortHead(page, "Nome")).toHaveAttribute("aria-sort", "descending");
+    await sortBy(page, "Tamanho");
+    expect(await rowNames(page)).toEqual(["app", "atalho", "logs", "notas.txt", ".bashrc", "backup.tar.gz"]); // 1,2 KB, 3,7 KB, 48 MB
+    await expect(sortHead(page, "Nome")).toHaveAttribute("aria-sort", "none");
+    await expect(sortHead(page, "Tamanho")).toHaveAttribute("aria-sort", "ascending");
+    await sortBy(page, "Tamanho");
+    expect((await rowNames(page)).slice(3)).toEqual(["backup.tar.gz", ".bashrc", "notas.txt"]);
+    await sortBy(page, "Modificado");
+    expect((await rowNames(page)).slice(3)).toEqual([".bashrc", "backup.tar.gz", "notas.txt"]); // do mais antigo ao mais novo
+    await sortBy(page, "Modificado");
+    expect((await rowNames(page)).slice(3)).toEqual(["notas.txt", "backup.tar.gz", ".bashrc"]);
+  });
+
+  await scenario("arquivos: a ordenação escolhida vale ao abrir outra aba de arquivos", async (page) => {
+    await openFiles(page);
+    await sortBy(page, "Tamanho");
+    await sortBy(page, "Tamanho");
+    await openFiles(page, "web-02");
+    await expect(sortHead(page, "Tamanho").last()).toHaveAttribute("aria-sort", "descending");
+  });
+
+  await scenario("arquivos: digitar o começo do nome seleciona o item (sem diferenciar maiúsculas); a mesma letra passa ao próximo", async (page) => {
+    await openFiles(page);
+    await fileRow(page, "app").click();
+    await page.keyboard.type("n");
+    expect(await selectedNames(page)).toEqual(["notas.txt"]);
+    await page.waitForTimeout(1100); // pausa: a busca recomeça
+    await page.keyboard.type("BA");
+    expect(await selectedNames(page)).toEqual(["backup.tar.gz"]); // «ba» não é «.bashrc»
+    await page.waitForTimeout(1100);
+    await page.keyboard.type("a");
+    expect(await selectedNames(page)).toEqual(["app"]); // a lista dá a volta: «a» → app (depois de backup.tar.gz, volta ao começo)
+    await page.keyboard.type("a"); // mesma letra de novo: o próximo que começa com «a»
+    expect(await selectedNames(page)).toEqual(["atalho"]);
+    await page.waitForTimeout(1100);
+    await page.keyboard.type("zzz");
+    expect(await selectedNames(page)).toEqual(["atalho"]); // nada combina: fica onde estava
+    // digitar não dispara os outros atalhos (Delete, F2…) nem abre diálogos
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  });
+
+  await scenario("dois painéis: cada lado ordena pelas colunas e busca digitando", async (page) => {
+    await openCommander(page);
+    await pane(page, "left").getByRole("columnheader", { name: "Nome" }).getByRole("button").click(); // decrescente
+    expect(await pnames(page, "left")).toEqual(["Downloads", "Documentos", "notas-local.txt", "foto.png"]);
+    await pane(page, "right").getByRole("columnheader", { name: "Tamanho" }).getByRole("button").click();
+    expect((await pnames(page, "right")).slice(-1)).toEqual(["backup.tar.gz"]);
+    await prow(page, "left", "Downloads").click();
+    await page.keyboard.type("fo");
+    await expect(prow(page, "left", "foto.png")).toHaveAttribute("aria-selected", "true");
+    await expect(pane(page, "left").getByRole("columnheader", { name: "Nome" })).toHaveAttribute("aria-sort", "descending");
+  });
+
 } finally {
   await browser.close();
   await server.close();
