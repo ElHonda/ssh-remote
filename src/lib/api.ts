@@ -102,6 +102,11 @@ export const api = {
   fsResolve: (ep: string, path: string) => invoke<string>("fs_resolve", { ep, path }),
   fsList: (ep: string, path: string) => invoke<SftpEntry[]>("fs_list", { ep, path }),
   fsMkdir: (ep: string, dir: string, name: string) => invoke<void>("fs_mkdir", { ep, dir, name }),
+  /** Editar um arquivo remoto: baixa para uma pasta temporária e abre no editor do sistema; enviar de volta só a pedido. */
+  sftpEditOpen: (sftpId: string, dir: string, name: string) => invoke<{ edit_id: string; name: string; local_path: string }>("sftp_edit_open", { sftpId, dir, name }),
+  sftpEditStatus: (editId: string) => invoke<{ changed: boolean }>("sftp_edit_status", { editId }),
+  sftpEditSave: (editId: string, force: boolean) => invoke<void>("sftp_edit_save", { editId, force }),
+  sftpEditClose: (editId: string) => invoke<void>("sftp_edit_close", { editId }),
   /** Move `srcDir/name` para `dstDir` na mesma origem (renomear de pasta). */
   fsMove: (ep: string, srcDir: string, name: string, dstDir: string, overwrite: boolean) => invoke<void>("fs_move", { ep, srcDir, name, dstDir, overwrite }),
   fsChmod: (ep: string, dir: string, name: string, mode: number, recursive: boolean) => invoke<void>("fs_chmod", { ep, dir, name, mode, recursive }),

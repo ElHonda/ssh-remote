@@ -39,7 +39,7 @@
     exports: {}, // caminho -> conteúdo do arquivo exportado (o "disco" dos cenários de exportar/importar)
     log: [],
     // SFTP: sessões abertas, sistema de arquivos falso por conexão, arquivos "locais", transferências e histórico de operações
-    logFiles: [], logOps: [], opened: [], sftps: new Map(), fsByConn: new Map(), sftpLog: [], localFiles: new Map(), localSizes: {}, transfers: new Map(), transferDelay: 30,
+    logFiles: [], logOps: [], opened: [], sftps: new Map(), edits: new Map(), fsByConn: new Map(), sftpLog: [], localFiles: new Map(), localSizes: {}, transfers: new Map(), transferDelay: 30,
   };
   const sftpFs = (connId) => {
     if (!mem.fsByConn.has(connId)) {
@@ -530,6 +530,30 @@
       if (fs.has(b)) throw typed("message", { message: `já existe: ${b}` });
       for (const [p, n] of [...fs.entries()]) if (p === a || p.startsWith(a + "/")) { fs.delete(p); fs.set(b + p.slice(a.length), n); }
     },
+    // Editar arquivo remoto: a «pasta temporária» é simulada; `__mock.touchEdit(nome)` imita salvar no editor
+    // e `__mock.remoteChange(nome)` imita outra pessoa mudando o arquivo no servidor.
+    sftp_edit_open: ({ sftpId, dir, name }) => {
+      const fs = epFs(sftpId); const p = (dir === "/" ? "" : dir) + "/" + name;
+      if (/\.(exe|bat|cmd|ps1|js|msi|lnk|jar|desktop)$/i.test(name)) throw typed("message", { message: "por segurança, o aplicativo não abre arquivos executáveis (.exe, .bat, .ps1, .js…) no sistema" });
+      const node = fs.get(p);
+      if (!node) throw typed("message", { message: "o arquivo não existe mais" });
+      if (node.kind !== "file") throw typed("message", { message: "só dá para editar arquivos" });
+      if ((node.size ?? 0) > 5 * 1024 * 1024) throw typed("message", { message: `o arquivo tem ${Math.floor(node.size / 1048576)} MB; o limite para editar é 5 MB (baixe-o em vez disso)` });
+      const id = "edit-" + (mem.editSeq = (mem.editSeq ?? 0) + 1);
+      mem.edits.set(id, { sftpId, path: p, name, changed: false, base: node.modified ?? 0 });
+      mem.sftpLog.push({ op: "edit-open", ep: epName(sftpId), path: p });
+      return { edit_id: id, name, local_path: "/tmp/ssh-remote-edit/" + id + "/" + name };
+    },
+    sftp_edit_status: ({ editId }) => { const e = mem.edits.get(editId); if (!e) throw typed("message", { message: "edição encerrada" }); return { changed: e.changed }; },
+    sftp_edit_save: ({ editId, force }) => {
+      const e = mem.edits.get(editId); if (!e) throw typed("message", { message: "edição encerrada" });
+      const node = epFs(e.sftpId).get(e.path);
+      if (!force && (node?.modified ?? 0) !== e.base) throw typed("message", { message: "o arquivo mudou no servidor desde que foi aberto (ou foi apagado)" });
+      if (node) { node.modified = Math.floor(Date.now() / 1000); e.base = node.modified; }
+      e.changed = false;
+      mem.sftpLog.push({ op: "edit-save", ep: epName(e.sftpId), path: e.path, force: !!force });
+    },
+    sftp_edit_close: ({ editId }) => { if (mem.edits.delete(editId)) mem.sftpLog.push({ op: "edit-close" }); },
     fs_move: ({ ep, srcDir, name, dstDir, overwrite }) => {
       const fs = epFs(ep); const j = (d, n) => (d === "/" ? "" : d) + "/" + n;
       const from = j(srcDir, name), to = j(dstDir, name);
@@ -726,6 +750,8 @@
       }
     },
     blackout(on) { mem.blackout = !!on; },
+    touchEdit(name) { for (const e of mem.edits.values()) if (e.name === name) e.changed = true; },
+    remoteChange(name) { for (const e of mem.edits.values()) if (e.name === name) { const n = epFs(e.sftpId).get(e.path); if (n) n.modified = (n.modified ?? 0) + 100; } },
     syncIncoming(conns, conflicts = []) { mem.syncIncoming = { conns: clone(conns), conflicts }; },
     behavior(connId, b) { mem.behavior[connId] = { ...(mem.behavior[connId] || {}), ...b }; },
     answerAsk(a) { mem.dialogs.ask = a; },

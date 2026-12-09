@@ -13,6 +13,8 @@ import { useSortedEntries, useTypeAhead } from "../lib/use-file-list";
 import { ContextMenu, type MenuItem } from "./ContextMenu";
 import { NameDialog } from "./NameDialog";
 import { PermissionsDialog } from "./PermissionsDialog";
+import { EditBar } from "./EditBar";
+import { useRemoteEdits } from "../lib/use-remote-edits";
 import { PasswordModal } from "./PasswordModal";
 
 /** O que o painel de dois lados precisa saber de cada lado para copiar. */
@@ -238,6 +240,7 @@ export const FilePane = forwardRef<PaneHandle, Props>(function FilePane({ side, 
       x: e.clientX, y: e.clientY, doc: e.currentTarget.ownerDocument,
       items: [
         ...(one?.kind === "dir" ? [{ label: "Abrir", onSelect: () => open(one) }] : []),
+        ...(one?.kind === "file" && source !== "local" ? [{ label: "Editar", onSelect: () => void startEdit(one) }] : []),
         { label: `Copiar para o outro lado (F5)`, onSelect: () => onCopy(side) },
         { label: `Mover para o outro lado (F6)`, onSelect: () => onMove(side) },
         { label: "Renomear", disabled: !one, onSelect: () => one && setNameAsk({ kind: "rename", entry: one }) },
@@ -245,6 +248,28 @@ export const FilePane = forwardRef<PaneHandle, Props>(function FilePane({ side, 
         { label: "Apagar…", danger: true, onSelect: () => void remove(sel) },
       ],
     });
+  };
+
+  const remoteEdits = useRemoteEdits(
+    () => epRef.current,
+    async (name) => (await confirmRef.current({
+      tone: "warning", title: "O arquivo mudou no servidor",
+      message: <><b>{name}</b> foi alterado no servidor depois que você o abriu. Enviar agora <b>substitui essa mudança</b> pela sua versão.</>,
+      confirmLabel: "Enviar mesmo assim",
+    })).ok,
+  );
+  const startEdit = async (entry: SftpEntry) => {
+    const problem = await remoteEdits.edit(cwdRef.current, entry.name);
+    if (problem) setListError(problem);
+  };
+  const discardEdit = async (id: string) => {
+    const e = remoteEdits.edits.find((x) => x.id === id);
+    if (e?.changed && !(await confirmRef.current({
+      tone: "danger", title: "Descartar as alterações?",
+      message: <>As alterações de <b>{e.name}</b> que ainda não foram enviadas serão perdidas. O servidor não é alterado.</>,
+      confirmLabel: "Descartar",
+    })).ok) return;
+    remoteEdits.discard(id);
   };
 
   const typeAhead = useTypeAhead(visible, selected, (name) => { setSelected([name]); setAnchor(name); }, listRef);
@@ -331,6 +356,7 @@ export const FilePane = forwardRef<PaneHandle, Props>(function FilePane({ side, 
         <label className="check sftp-hidden"><input type="checkbox" checked={showHidden} onChange={(e) => setShowHidden(e.target.checked)} /> ocultos</label>
       </nav>
       {listError && <p className="error sftp-error" role="alert">{listError}</p>}
+      <EditBar edits={remoteEdits.edits} onSave={(id) => void remoteEdits.save(id)} onDiscard={(id) => void discardEdit(id)} />
       <div ref={listRef} className="sftp-list" role="grid" aria-label="Arquivos" aria-busy={loading} tabIndex={0}>
         <SortHeader sort={sort} onSort={toggleSort} />
         {visible.length === 0 && !loading && <p className="hint sftp-empty">Pasta vazia.</p>}
