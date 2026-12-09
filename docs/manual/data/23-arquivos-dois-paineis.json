@@ -11,6 +11,10 @@
         {
           "kind": "dica",
           "text": "Cada lado navega por conta própria (duplo clique, trilha, **Backspace**, campo de caminho). No Windows, a **trilha** começa em **Unidades** para trocar de disco."
+        },
+        {
+          "kind": "dica",
+          "text": "Cada lado tem as **colunas ordenáveis** (clique no título; de novo inverte) e a **busca por digitação** (digite o começo do nome para ir ao item), como na lista simples."
         }
       ],
       "legend": [

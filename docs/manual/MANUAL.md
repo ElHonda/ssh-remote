@@ -1366,6 +1366,8 @@ Clique com o **botão direito** numa conexão e escolha **Abrir arquivos (SFTP)*
 
 > **Dica:** Só **ver** as pastas não altera nada no servidor: abrir, listar e navegar são leitura. Nada é enviado, criado ou apagado sem uma ação sua.
 
+> **Dica:** **Ordenar e achar rápido:** clique no título de uma coluna (**Nome**, **Tamanho**, **Modificado**, **Permissões**) para ordenar; clique de novo para **inverter** (a seta mostra a direção). As **pastas ficam sempre primeiro**, e a escolha é **lembrada**. Em pastas grandes, **digite o começo do nome** para ir direto ao item (sem diferenciar maiúsculas; a mesma letra de novo passa ao próximo; uma pausa recomeça a busca).
+
 ### 22.2 Enviar e baixar
 
 **Enviar** abre o seletor de arquivos do seu computador (dá para escolher **vários**). Para **baixar**, selecione os arquivos (**Ctrl** ou **Shift** para vários), clique em **Baixar** e escolha a pasta de destino. Cada transferência aparece embaixo com **barra de progresso** e um botão para **cancelar**; uma transferência cancelada ou com erro **não deixa arquivo pela metade**.
@@ -1409,6 +1411,8 @@ Abra o painel de arquivos pelo caminho de sempre (**botão direito** na conexão
 3. **Copiar** a seleção para o outro lado.
 
 > **Dica:** Cada lado navega por conta própria (duplo clique, trilha, **Backspace**, campo de caminho). No Windows, a **trilha** começa em **Unidades** para trocar de disco.
+
+> **Dica:** Cada lado tem as **colunas ordenáveis** (clique no título; de novo inverte) e a **busca por digitação** (digite o começo do nome para ir ao item), como na lista simples.
 
 ### 23.2 Copiar arquivos e pastas
 

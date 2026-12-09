@@ -11,6 +11,10 @@
         {
           "kind": "dica",
           "text": "Só **ver** as pastas não altera nada no servidor: abrir, listar e navegar são leitura. Nada é enviado, criado ou apagado sem uma ação sua."
+        },
+        {
+          "kind": "dica",
+          "text": "**Ordenar e achar rápido:** clique no título de uma coluna (**Nome**, **Tamanho**, **Modificado**, **Permissões**) para ordenar; clique de novo para **inverter** (a seta mostra a direção). As **pastas ficam sempre primeiro**, e a escolha é **lembrada**. Em pastas grandes, **digite o começo do nome** para ir direto ao item (sem diferenciar maiúsculas; a mesma letra de novo passa ao próximo; uma pausa recomeça a busca)."
         }
       ],
       "legend": [

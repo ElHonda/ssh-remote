@@ -28,7 +28,7 @@ const chapter: Chapter = {
         { target: left.getByLabel(/Origem do painel/), at: "bl", label: "Troque a **origem** de cada lado." },
         { target: page.getByRole("button", { name: /Copiar para a direita/ }), at: "br", label: "**Copiar** a seleção para o outro lado." },
       ],
-      notes: [{ kind: "dica", text: "Cada lado navega por conta própria (duplo clique, trilha, **Backspace**, campo de caminho). No Windows, a **trilha** começa em **Unidades** para trocar de disco." }],
+      notes: [{ kind: "dica", text: "Cada lado navega por conta própria (duplo clique, trilha, **Backspace**, campo de caminho). No Windows, a **trilha** começa em **Unidades** para trocar de disco." }, { kind: "dica", text: "Cada lado tem as **colunas ordenáveis** (clique no título; de novo inverte) e a **busca por digitação** (digite o começo do nome para ir ao item), como na lista simples." }],
     });
 
     await left.locator('[data-name="Documentos"]').dblclick();

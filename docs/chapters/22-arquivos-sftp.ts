@@ -24,7 +24,7 @@ const chapter: Chapter = {
         { target: grid.locator('[data-name="logs"]'), at: "tr", label: "**Dois cliques** abrem a pasta." },
         { target: page.getByRole("button", { name: "Enviar arquivos" }), at: "bl", label: "**Enviar** arquivos para esta pasta." },
       ],
-      notes: [{ kind: "dica", text: "Só **ver** as pastas não altera nada no servidor: abrir, listar e navegar são leitura. Nada é enviado, criado ou apagado sem uma ação sua." }],
+      notes: [{ kind: "dica", text: "Só **ver** as pastas não altera nada no servidor: abrir, listar e navegar são leitura. Nada é enviado, criado ou apagado sem uma ação sua." }, { kind: "dica", text: "**Ordenar e achar rápido:** clique no título de uma coluna (**Nome**, **Tamanho**, **Modificado**, **Permissões**) para ordenar; clique de novo para **inverter** (a seta mostra a direção). As **pastas ficam sempre primeiro**, e a escolha é **lembrada**. Em pastas grandes, **digite o começo do nome** para ir direto ao item (sem diferenciar maiúsculas; a mesma letra de novo passa ao próximo; uma pausa recomeça a busca)." }],
     });
 
     await page.evaluate(() => (window as unknown as { __mock: { setOpenPath(p: string): void; setLocalSize(p: string, n: number): void } }).__mock.setOpenPath("/home/usuario/relatorio-mensal.pdf"));
