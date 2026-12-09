@@ -10,6 +10,8 @@ import type { FilesMode } from "../lib/files-view";
 import { baseName, crumbs, formatMode, formatSize, formatTime, isExistsError, nameProblem, parentPath, type SftpEntry } from "../lib/sftp";
 import type { CmdError } from "../types";
 import { Icon } from "./Icon";
+import { SortHeader } from "./SortHeader";
+import { useSortedEntries, useTypeAhead } from "../lib/use-file-list";
 import { ContextMenu, type MenuItem } from "./ContextMenu";
 import { NameDialog } from "./NameDialog";
 import { PasswordModal } from "./PasswordModal";
@@ -81,7 +83,8 @@ export function SftpPane({ params, mode, onMode }: IDockviewPanelProps<SftpParam
   const cwdRef = useRef("");
   cwdRef.current = cwd;
 
-  const visible = useMemo(() => (showHidden ? entries : entries.filter((e) => !e.name.startsWith("."))), [entries, showHidden]);
+  const { visible, sort, toggleSort } = useSortedEntries(entries, showHidden);
+  const listRef = useRef<HTMLDivElement>(null);
   const selectedEntries = useMemo(() => visible.filter((e) => selected.includes(e.name)), [visible, selected]);
 
   // ---- conexão ------------------------------------------------------------------------------
@@ -296,8 +299,11 @@ export function SftpPane({ params, mode, onMode }: IDockviewPanelProps<SftpParam
     });
   };
 
+  const typeAhead = useTypeAhead(visible, selected, (name) => { setSelected([name]); setAnchor(name); }, listRef);
+
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.target instanceof HTMLInputElement) return;
+    if (typeAhead(e)) { e.preventDefault(); return; }
     if (e.key === "Delete" && selectedEntries.length) { e.preventDefault(); void remove(selectedEntries); }
     else if (e.key === "F2" && selectedEntries.length === 1) { e.preventDefault(); setNameAsk({ kind: "rename", entry: selectedEntries[0] }); }
     else if (e.key === "Enter" && selectedEntries.length === 1) { e.preventDefault(); open(selectedEntries[0]); }
@@ -353,10 +359,8 @@ export function SftpPane({ params, mode, onMode }: IDockviewPanelProps<SftpParam
         <label className="check sftp-hidden"><input type="checkbox" checked={showHidden} onChange={(e) => setShowHidden(e.target.checked)} /> ocultos</label>
       </nav>
       {listError && <p className="error sftp-error" role="alert">{listError}</p>}
-      <div className="sftp-list" role="grid" aria-label="Arquivos" aria-busy={loading} tabIndex={0}>
-        <div className="sftp-row head" role="row">
-          <span role="columnheader">Nome</span><span role="columnheader">Tamanho</span><span role="columnheader">Modificado</span><span role="columnheader">Permissões</span>
-        </div>
+      <div ref={listRef} className="sftp-list" role="grid" aria-label="Arquivos" aria-busy={loading} tabIndex={0}>
+        <SortHeader sort={sort} onSort={toggleSort} />
         {visible.length === 0 && !loading && <p className="hint sftp-empty">Pasta vazia.</p>}
         {visible.map((e) => (
           <div

@@ -604,3 +604,10 @@ button.primary.warn-solid { background: var(--warn); color: var(--on-warn); }
 
 .sync-report { margin: 10px 0; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--elevated); }
 .sync-report ul { margin: 4px 0; padding-left: 18px; }
+
+/* ---- Ordenação das colunas dos arquivos ---- */
+.sort-btn { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; text-transform: inherit; letter-spacing: inherit; font: inherit; color: inherit; }
+.sort-btn:hover, .sort-btn.on { color: var(--fg); }
+.sort-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
+.sort-btn i { font-style: normal; font-size: 9px; }
+.sftp-row.head > span:nth-child(2) .sort-btn { justify-content: flex-end; width: 100%; }
