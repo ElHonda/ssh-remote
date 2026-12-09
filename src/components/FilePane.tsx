@@ -35,13 +35,15 @@ interface Props {
   onActivate: () => void;
   /** Pediram para copiar a seleção deste lado para o outro (botão do menu, F5 ou soltar aqui o que veio do outro). */
   onCopy: (from: "left" | "right") => void;
+  /** Pediram para mover a seleção deste lado para o outro (menu ou F6). */
+  onMove: (from: "left" | "right") => void;
   onDropFrom: (from: "left" | "right") => void;
 }
 
 type Phase = { kind: "connecting" } | { kind: "ready" } | { kind: "failed"; message: string };
 
 /** Um lado da visão em dois painéis: este computador ou uma conexão, com navegação e ações básicas. */
-export const FilePane = forwardRef<PaneHandle, Props>(function FilePane({ side, source, onSource, active, onActivate, onCopy, onDropFrom }, ref) {
+export const FilePane = forwardRef<PaneHandle, Props>(function FilePane({ side, source, onSource, active, onActivate, onCopy, onMove, onDropFrom }, ref) {
   const confirm = useConfirm();
   const confirmRef = useRef(confirm);
   confirmRef.current = confirm;
@@ -237,6 +239,7 @@ export const FilePane = forwardRef<PaneHandle, Props>(function FilePane({ side, 
       items: [
         ...(one?.kind === "dir" ? [{ label: "Abrir", onSelect: () => open(one) }] : []),
         { label: `Copiar para o outro lado (F5)`, onSelect: () => onCopy(side) },
+        { label: `Mover para o outro lado (F6)`, onSelect: () => onMove(side) },
         { label: "Renomear", disabled: !one, onSelect: () => one && setNameAsk({ kind: "rename", entry: one }) },
         { label: "Permissões…", onSelect: () => setPermAsk(sel) },
         { label: "Apagar…", danger: true, onSelect: () => void remove(sel) },

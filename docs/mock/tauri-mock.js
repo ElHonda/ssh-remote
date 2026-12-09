@@ -530,6 +530,19 @@
       if (fs.has(b)) throw typed("message", { message: `já existe: ${b}` });
       for (const [p, n] of [...fs.entries()]) if (p === a || p.startsWith(a + "/")) { fs.delete(p); fs.set(b + p.slice(a.length), n); }
     },
+    fs_move: ({ ep, srcDir, name, dstDir, overwrite }) => {
+      const fs = epFs(ep); const j = (d, n) => (d === "/" ? "" : d) + "/" + n;
+      const from = j(srcDir, name), to = j(dstDir, name);
+      if (srcDir === dstDir) throw typed("message", { message: "origem e destino são a mesma pasta" });
+      if (!fs.has(from)) throw typed("message", { message: `não existe: ${from}` });
+      if (to === from || to.startsWith(from + "/")) throw typed("message", { message: "não dá para mover um item para dentro dele mesmo" });
+      if (fs.has(to)) {
+        if (!overwrite) throw typed("message", { message: `já existe: ${to}` });
+        for (const k of [...fs.keys()]) if (k === to || k.startsWith(to + "/")) fs.delete(k);
+      }
+      for (const [p, n] of [...fs.entries()]) if (p === from || p.startsWith(from + "/")) { fs.delete(p); fs.set(to + p.slice(from.length), n); }
+      mem.sftpLog.push({ op: "move", ep: epName(ep), from, to });
+    },
     fs_chmod: ({ ep, dir, name, mode, recursive }) => {
       const fs = epFs(ep); const p = (dir === "/" ? "" : dir) + "/" + name;
       if (ep === "local" && mem.localWindows) throw typed("message", { message: "este computador (Windows) não usa permissões rwx: só dá para alterar as de um servidor" });

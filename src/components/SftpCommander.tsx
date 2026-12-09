@@ -5,6 +5,7 @@ import { useConnectionList } from "../lib/connections-context";
 import { errorText } from "../lib/sftp-open";
 import { isExistsError, formatSize } from "../lib/sftp";
 import { ConflictDialog } from "./ConflictDialog";
+import { useConfirm } from "../lib/confirm-context";
 import { FilePane, type PaneHandle } from "./FilePane";
 import { Icon } from "./Icon";
 import { FilesViewSwitch } from "./FilesViewSwitch";
@@ -35,10 +36,11 @@ interface Transfer {
  */
 export function SftpCommander({ params, api: panel, mode, onMode }: IDockviewPanelProps<CommanderParams> & { mode: FilesMode; onMode: (m: FilesMode) => void }) {
   const connections = useConnectionList();
+  const confirm = useConfirm();
   const [sources, setSources] = useState<Record<Side, string>>({ left: params.left ?? "local", right: params.right ?? params.connId ?? "local" });
   const [active, setActive] = useState<Side>("right");
   const [transfers, setTransfers] = useState<Transfer[]>([]);
-  const [conflict, setConflict] = useState<{ name: string; where: string; resolve: (c: "overwrite" | "skip" | null) => void } | null>(null);
+  const [conflict, setConflict] = useState<{ name: string; where: string; moving: boolean; resolve: (c: "overwrite" | "skip" | null) => void } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const left = useRef<PaneHandle>(null);
   const right = useRef<PaneHandle>(null);
@@ -58,33 +60,78 @@ export function SftpCommander({ params, api: panel, mode, onMode }: IDockviewPan
 
   const patch = (id: string, p: Partial<Transfer>) => setTransfers((t) => t.map((x) => (x.id === id ? { ...x, ...p } : x)));
 
-  const copy = async (from: Side) => {
+  const copy = (from: Side) => transfer(from, false);
+  const move = (from: Side) => transfer(from, true);
+
+  /** Copia (F5) ou move (F6) a seleção de `from` para o outro lado. Mover na mesma origem é só renomear de pasta; entre origens copia e, se tudo foi copiado, apaga o original. */
+  const transfer = async (from: Side, moving: boolean) => {
     const to: Side = from === "left" ? "right" : "left";
     const src = handles[from].current;
     const dst = handles[to].current;
     setNotice(null);
     if (!src?.epId() || !dst?.epId()) { setNotice("Os dois lados precisam estar conectados."); return; }
     const items = src.selection();
-    if (items.length === 0) { setNotice(`Selecione o que copiar no painel ${from === "left" ? "esquerdo" : "direito"}.`); return; }
+    if (items.length === 0) { setNotice(`Selecione o que ${moving ? "mover" : "copiar"} no painel ${from === "left" ? "esquerdo" : "direito"}.`); return; }
     const srcEp = src.epId()!, dstEp = dst.epId()!, srcDir = src.cwd(), dstDir = dst.cwd();
     if (dstDir === "") { setNotice("Abra uma pasta no destino (não a lista de unidades)."); return; }
     const route = `${label(sources[from])} → ${label(sources[to])}`;
+    const sameOrigin = sources[from] === sources[to];
+    if (moving && sameOrigin && srcDir === dstDir) { setNotice("Origem e destino são a mesma pasta."); return; }
+    if (moving && !sameOrigin) {
+      const ok = (await confirm({
+        tone: "danger", title: items.length === 1 ? "Mover o item?" : `Mover ${items.length} itens?`,
+        message: <><b>{items.map((i) => i.name).join(", ")}</b> será copiado de <b>{label(sources[from])}</b> para <b>{label(sources[to])}</b> e, <b>só depois de copiado por inteiro</b>, apagado da origem. Isso não pode ser desfeito.</>,
+        confirmLabel: "Mover",
+      })).ok;
+      if (!ok) return;
+    }
     for (const item of items) {
+      if (moving && sameOrigin) {
+        // Mesmo servidor (ou mesmo computador): é só mudar de pasta, sem copiar nada.
+        const id = `m-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+        setTransfers((t) => [...t, { id, name: item.name, route, progress: null, status: "running" }]);
+        let overwrite = false;
+        for (;;) {
+          try {
+            await api.fsMove(srcEp, srcDir, item.name, dstDir, overwrite);
+            patch(id, { status: "done", message: "movido" });
+            break;
+          } catch (e) {
+            const message = errorText(e);
+            if (!overwrite && isExistsError(message)) {
+              const choice = await new Promise<"overwrite" | "skip" | null>((resolve) => setConflict({ name: item.name, where: label(sources[to]), moving: true, resolve }));
+              setConflict(null);
+              if (choice === "overwrite") { overwrite = true; continue; }
+              patch(id, { status: "cancelled", message: "Não movido" });
+              break;
+            }
+            patch(id, { status: "error", message });
+            break;
+          }
+        }
+        continue;
+      }
       const id = `c-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
       setTransfers((t) => [...t, { id, name: item.name, route, progress: null, status: "running" }]);
       let existing: "fail" | "overwrite" | "skip" = "fail";
       for (;;) {
         try {
           const r = await api.fsCopy(srcEp, srcDir, item.name, dstEp, dstDir, existing, id, (p) => patch(id, { progress: p }));
-          patch(id, { status: "done", message: r.skipped ? `${r.files} copiado(s), ${r.skipped} já existia(m)` : `${r.files} arquivo(s), ${formatSize(r.bytes)}` });
+          if (moving && r.skipped === 0) {
+            // Tudo foi copiado: agora sim apaga o original (se não, o original fica: nada se perde).
+            await api.fsRemove(srcEp, srcDir, item.name, item.kind === "dir" && !item.symlink);
+            patch(id, { status: "done", message: `movido: ${r.files} arquivo(s), ${formatSize(r.bytes)}` });
+          } else {
+            patch(id, { status: "done", message: r.skipped ? `${r.files} copiado(s), ${r.skipped} já existia(m)${moving ? "; o original foi mantido" : ""}` : `${r.files} arquivo(s), ${formatSize(r.bytes)}` });
+          }
           break;
         } catch (e) {
           const message = errorText(e);
           if (existing === "fail" && isExistsError(message)) {
-            const choice = await new Promise<"overwrite" | "skip" | null>((resolve) => setConflict({ name: item.name, where: label(sources[to]), resolve }));
+            const choice = await new Promise<"overwrite" | "skip" | null>((resolve) => setConflict({ name: item.name, where: label(sources[to]), moving, resolve }));
             setConflict(null);
             if (choice) { existing = choice; continue; }
-            patch(id, { status: "cancelled", message: "Não copiado" });
+            patch(id, { status: "cancelled", message: moving ? "Não movido" : "Não copiado" });
             break;
           }
           patch(id, message === "cancelado" ? { status: "cancelled", message: "Cancelado" } : { status: "error", message });
@@ -93,11 +140,13 @@ export function SftpCommander({ params, api: panel, mode, onMode }: IDockviewPan
       }
     }
     dst.refresh();
+    if (moving) src.refresh();
   };
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.target instanceof HTMLInputElement) return;
     if (e.key === "F5") { e.preventDefault(); void copy(active); }
+    else if (e.key === "F6") { e.preventDefault(); void move(active); }
   };
 
   const running = transfers.some((t) => t.status === "running");
@@ -108,7 +157,9 @@ export function SftpCommander({ params, api: panel, mode, onMode }: IDockviewPan
         <FilesViewSwitch mode={mode} onChange={onMode} />
         <button type="button" onClick={() => void copy("left")} title="Copiar a seleção do painel esquerdo para o direito"><Icon name="files" size={14} /> <span>Copiar para a direita</span> →</button>
         <button type="button" onClick={() => void copy("right")} title="Copiar a seleção do painel direito para o esquerdo">← <span>Copiar para a esquerda</span></button>
-        <span className="hint commander-hint">F5 copia do painel ativo · arraste de um lado para o outro · Delete apaga · F2 renomeia · F7 nova pasta</span>
+        <button type="button" onClick={() => void move("left")} title="Mover a seleção do painel esquerdo para o direito (F6)"><span>Mover para a direita</span> →</button>
+        <button type="button" onClick={() => void move("right")} title="Mover a seleção do painel direito para o esquerdo (F6)">← <span>Mover para a esquerda</span></button>
+        <span className="hint commander-hint">F5 copia e F6 move, do painel ativo · arraste de um lado para o outro · Delete apaga · F2 renomeia · F7 nova pasta</span>
       </div>
       {notice && <p className="error sftp-error" role="alert">{notice}</p>}
       <div className="commander-panes">
@@ -116,7 +167,7 @@ export function SftpCommander({ params, api: panel, mode, onMode }: IDockviewPan
           <FilePane
             key={side} ref={handles[side]} side={side} source={sources[side]} onSource={(s) => setSource(side, s)}
             active={active === side} onActivate={() => setActive(side)}
-            onCopy={(from) => void copy(from)} onDropFrom={(from) => void copy(from)}
+            onCopy={(from) => void copy(from)} onMove={(from) => void move(from)} onDropFrom={(from) => void copy(from)}
           />
         ))}
       </div>
@@ -144,7 +195,7 @@ export function SftpCommander({ params, api: panel, mode, onMode }: IDockviewPan
           })}
         </div>
       )}
-      {conflict && <ConflictDialog name={conflict.name} where={conflict.where} onChoose={conflict.resolve} />}
+      {conflict && <ConflictDialog name={conflict.name} where={conflict.where} moving={conflict.moving} onChoose={conflict.resolve} />}
     </div>
   );
 }
