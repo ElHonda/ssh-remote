@@ -36,7 +36,7 @@ const chapter: Chapter = {
       shot: "preferencias",
       crop: prefs,
       callouts: [
-        { target: prefs.getByRole("radiogroup", { name: "Tema da interface" }), at: "tl", label: "**Tema da interface**: Escuro, Claro ou **Sistema** (acompanha o computador)." },
+        { target: prefs.getByRole("radiogroup", { name: "Tema da interface" }), at: "tl", label: "**Tema da interface**: SSH Remote, Dracula, Nord… ou **Sistema** (acompanha o computador). Veja o capítulo *Temas*." },
         { target: prefs.getByLabel("Esquema de cores"), at: "tl", label: "**Esquema de cores** do terminal (independente do tema)." },
         { target: prefs.getByLabel("Família da fonte"), at: "tl", label: "**Família** e tamanho da fonte do terminal." },
         { target: prefs.getByRole("tablist"), at: "tr", label: "As **abas** das Preferências: Terminal (mouse e aviso ao fechar), Assistente, Logs e **Segurança** (senha mestra)." },

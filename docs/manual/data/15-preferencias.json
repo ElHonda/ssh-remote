@@ -23,7 +23,7 @@
         }
       ],
       "legend": [
-        "**Tema da interface**: Escuro, Claro ou **Sistema** (acompanha o computador).",
+        "**Tema da interface**: SSH Remote, Dracula, Nord… ou **Sistema** (acompanha o computador). Veja o capítulo *Temas*.",
         "**Esquema de cores** do terminal (independente do tema).",
         "**Família** e tamanho da fonte do terminal.",
         "As **abas** das Preferências: Terminal (mouse e aviso ao fechar), Assistente, Logs e **Segurança** (senha mestra)."
