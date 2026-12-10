@@ -1,4 +1,5 @@
 pub mod commands;
+pub mod edit;
 pub mod files;
 pub mod history;
 pub mod import;
@@ -25,6 +26,7 @@ pub fn run() {
         .setup(|app| {
             popout::create_main_window(app.handle())?;
             std::thread::spawn(commands::cleanup_logs_at_startup);
+            std::thread::spawn(|| edit::cleanup_old(std::time::Duration::from_secs(24 * 3600)));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -88,6 +90,12 @@ pub fn run() {
             commands::fs_list,
             commands::fs_mkdir,
             commands::fs_rename,
+            commands::sftp_edit_open,
+            commands::sftp_edit_status,
+            commands::sftp_edit_save,
+            commands::sftp_edit_close,
+            commands::fs_chmod,
+            commands::fs_move,
             commands::fs_remove,
             commands::fs_copy,
             commands::session_answer,

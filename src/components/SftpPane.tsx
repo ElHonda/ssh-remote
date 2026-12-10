@@ -7,14 +7,22 @@ import { useAskPrompt } from "../lib/prompt-context";
 import { useConnectionLookup } from "../lib/connections-context";
 import { FilesViewSwitch } from "./FilesViewSwitch";
 import type { FilesMode } from "../lib/files-view";
+import { pathOps } from "../lib/file-paths";
 import { baseName, crumbs, formatMode, formatSize, formatTime, isExistsError, nameProblem, parentPath, type SftpEntry } from "../lib/sftp";
 import type { CmdError } from "../types";
 import { Icon } from "./Icon";
+import { SortHeader } from "./SortHeader";
+import { useSortedEntries, useTypeAhead } from "../lib/use-file-list";
 import { ContextMenu, type MenuItem } from "./ContextMenu";
 import { NameDialog } from "./NameDialog";
+import { PermissionsDialog } from "./PermissionsDialog";
+import { EditBar } from "./EditBar";
+import { useRemoteEdits } from "../lib/use-remote-edits";
 import { PasswordModal } from "./PasswordModal";
 
 export interface SftpParams {
+  /** Pasta em que abrir (da pasta atual do terminal); se não abrir, cai na pasta inicial. */
+  path?: string;
   connId: string;
   host: string;
   port: number;
@@ -78,10 +86,12 @@ export function SftpPane({ params, mode, onMode }: IDockviewPanelProps<SftpParam
   const [transfers, setTransfers] = useState<Transfer[]>([]);
   const [nameAsk, setNameAsk] = useState<{ kind: "mkdir" } | { kind: "rename"; entry: SftpEntry } | null>(null);
   const [menu, setMenu] = useState<{ x: number; y: number; doc: Document; items: MenuItem[] } | null>(null);
+  const [permAsk, setPermAsk] = useState<SftpEntry[] | null>(null);
   const cwdRef = useRef("");
   cwdRef.current = cwd;
 
-  const visible = useMemo(() => (showHidden ? entries : entries.filter((e) => !e.name.startsWith("."))), [entries, showHidden]);
+  const { visible, sort, toggleSort } = useSortedEntries(entries, showHidden);
+  const listRef = useRef<HTMLDivElement>(null);
   const selectedEntries = useMemo(() => visible.filter((e) => selected.includes(e.name)), [visible, selected]);
 
   // ---- conexão ------------------------------------------------------------------------------
@@ -98,7 +108,7 @@ export function SftpPane({ params, mode, onMode }: IDockviewPanelProps<SftpParam
             if (!live) { void api.sftpClose(id); return; }
             sftpId.current = id;
             setPhase({ kind: "ready" });
-            await go(home, id);
+            await openAt(params.path, home, id);
             return;
           } catch (e) {
             const err = asCmdError(e);
@@ -156,6 +166,14 @@ export function SftpPane({ params, mode, onMode }: IDockviewPanelProps<SftpParam
     }
   }, []);
 
+  /** Abre `path` (a pasta atual do terminal) se existir; senão, a pasta inicial do usuário. */
+  const openAt = async (path: string | undefined, home: string, id: string) => {
+    if (path) {
+      try { await api.fsResolve(id, path); await go(path, id); return; } catch { /* some ou sem acesso: cai na pasta inicial */ }
+    }
+    await go(home, id);
+  };
+
   /** Recarrega a pasta; `keepError` mantém o aviso de uma ação que acabou de falhar. */
   const refresh = (keepError = false) => void go(cwdRef.current || "/", sftpId.current, keepError);
 
@@ -212,13 +230,19 @@ export function SftpPane({ params, mode, onMode }: IDockviewPanelProps<SftpParam
 
   const download = async (targets: SftpEntry[]) => {
     const id = sftpId.current;
-    const files = targets.filter((t) => t.kind === "file");
-    if (!id || files.length === 0) return;
+    const items = targets.filter((t) => t.kind === "file" || t.kind === "dir");
+    if (!id || items.length === 0) return;
     const dir = await openDialog({ directory: true, multiple: false, title: "Salvar em…" });
     if (typeof dir !== "string") return;
     const from = cwdRef.current;
-    for (const f of files) {
-      await runTransfer("down", f.name, (tid, ow, prog) => api.sftpDownload(id, tid, from, f.name, dir, ow, prog));
+    for (const f of items) {
+      if (f.kind === "dir") {
+        // Pasta inteira: a mesma cópia dos dois painéis (servidor → este computador), com tudo dentro.
+        await runTransfer("down", f.name, async (tid, ow, prog) =>
+          (await api.fsCopy(id, from, f.name, "local", dir, ow ? "overwrite" : "fail", tid, (p) => prog(p.done, p.total))).bytes);
+      } else {
+        await runTransfer("down", f.name, (tid, ow, prog) => api.sftpDownload(id, tid, from, f.name, dir, ow, prog));
+      }
     }
   };
 
@@ -232,6 +256,20 @@ export function SftpPane({ params, mode, onMode }: IDockviewPanelProps<SftpParam
     for (const p of paths) {
       await runTransfer("up", baseName(p), (tid, ow, prog) => api.sftpUpload(id, tid, p, to, ow, prog));
     }
+    if (cwdRef.current === to) refresh();
+  };
+
+  /** Envia uma pasta inteira deste computador para a pasta atual do servidor. */
+  const uploadFolder = async () => {
+    const id = sftpId.current;
+    if (!id) return;
+    const picked = await openDialog({ multiple: false, directory: true, title: "Enviar pasta" });
+    if (typeof picked !== "string") return;
+    const to = cwdRef.current;
+    const parent = pathOps("local").parent(picked);
+    const name = baseName(picked);
+    await runTransfer("up", name, async (tid, ow, prog) =>
+      (await api.fsCopy("local", parent, name, id, to, ow ? "overwrite" : "fail", tid, (p) => prog(p.done, p.total))).bytes);
     if (cwdRef.current === to) refresh();
   };
 
@@ -252,6 +290,21 @@ export function SftpPane({ params, mode, onMode }: IDockviewPanelProps<SftpParam
     let failed = false;
     try {
       for (const t of targets) await api.sftpRemove(id, cwdRef.current, t.name, t.kind === "dir" && !t.symlink);
+    } catch (e) {
+      failed = true;
+      setListError(errText(e));
+    }
+    refresh(failed);
+  };
+
+  const submitPermissions = async (mode: number, recursive: boolean) => {
+    const id = sftpId.current;
+    const targets = permAsk;
+    setPermAsk(null);
+    if (!id || !targets) return;
+    let failed = false;
+    try {
+      for (const t of targets) await api.fsChmod(id, cwdRef.current, t.name, mode, recursive);
     } catch (e) {
       failed = true;
       setListError(errText(e));
@@ -289,15 +342,42 @@ export function SftpPane({ params, mode, onMode }: IDockviewPanelProps<SftpParam
       x: e.clientX, y: e.clientY, doc: e.currentTarget.ownerDocument,
       items: [
         ...(one?.kind === "dir" ? [{ label: "Abrir", onSelect: () => open(one) }] : []),
-        { label: "Baixar…", disabled: !sel.some((t) => t.kind === "file"), onSelect: () => void download(sel) },
+        { label: "Editar", disabled: !one || one.kind !== "file", onSelect: () => one && void startEdit(one) },
+        { label: "Baixar…", disabled: !sel.some((t) => t.kind === "file" || t.kind === "dir"), onSelect: () => void download(sel) },
         { label: "Renomear", disabled: !one, onSelect: () => one && setNameAsk({ kind: "rename", entry: one }) },
+        { label: "Permissões…", onSelect: () => setPermAsk(sel) },
         { label: "Apagar…", danger: true, onSelect: () => void remove(sel) },
       ],
     });
   };
 
+  const remoteEdits = useRemoteEdits(
+    () => sftpId.current,
+    async (name) => (await confirmRef.current({
+      tone: "warning", title: "O arquivo mudou no servidor",
+      message: <><b>{name}</b> foi alterado no servidor depois que você o abriu. Enviar agora <b>substitui essa mudança</b> pela sua versão.</>,
+      confirmLabel: "Enviar mesmo assim",
+    })).ok,
+  );
+  const startEdit = async (entry: SftpEntry) => {
+    const problem = await remoteEdits.edit(cwdRef.current, entry.name);
+    if (problem) setListError(problem);
+  };
+  const discardEdit = async (id: string) => {
+    const e = remoteEdits.edits.find((x) => x.id === id);
+    if (e?.changed && !(await confirmRef.current({
+      tone: "danger", title: "Descartar as alterações?",
+      message: <>As alterações de <b>{e.name}</b> que ainda não foram enviadas serão perdidas. O servidor não é alterado.</>,
+      confirmLabel: "Descartar",
+    })).ok) return;
+    remoteEdits.discard(id);
+  };
+
+  const typeAhead = useTypeAhead(visible, selected, (name) => { setSelected([name]); setAnchor(name); }, listRef);
+
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.target instanceof HTMLInputElement) return;
+    if (typeAhead(e)) { e.preventDefault(); return; }
     if (e.key === "Delete" && selectedEntries.length) { e.preventDefault(); void remove(selectedEntries); }
     else if (e.key === "F2" && selectedEntries.length === 1) { e.preventDefault(); setNameAsk({ kind: "rename", entry: selectedEntries[0] }); }
     else if (e.key === "Enter" && selectedEntries.length === 1) { e.preventDefault(); open(selectedEntries[0]); }
@@ -343,7 +423,8 @@ export function SftpPane({ params, mode, onMode }: IDockviewPanelProps<SftpParam
         </form>
         <button type="button" title="Nova pasta" aria-label="Nova pasta" onClick={() => setNameAsk({ kind: "mkdir" })}><Icon name="folderPlus" size={14} /> <span>Nova pasta</span></button>
         <button type="button" title="Enviar arquivos para esta pasta" aria-label="Enviar arquivos" onClick={() => void upload()}><Icon name="upload" size={14} /> <span>Enviar</span></button>
-        <button type="button" title="Baixar os arquivos selecionados" aria-label="Baixar" disabled={!selectedEntries.some((t) => t.kind === "file")} onClick={() => void download(selectedEntries)}><Icon name="download" size={14} /> <span>Baixar</span></button>
+        <button type="button" title="Enviar uma pasta inteira para esta pasta" aria-label="Enviar pasta" onClick={() => void uploadFolder()}><Icon name="folderPlus" size={14} /> <span>Enviar pasta</span></button>
+        <button type="button" title="Baixar o que está selecionado (arquivos e pastas)" aria-label="Baixar" disabled={!selectedEntries.some((t) => t.kind === "file" || t.kind === "dir")} onClick={() => void download(selectedEntries)}><Icon name="download" size={14} /> <span>Baixar</span></button>
         <button type="button" title="Apagar os itens selecionados (Delete)" aria-label="Apagar" className="danger" disabled={selectedEntries.length === 0} onClick={() => void remove(selectedEntries)}><Icon name="trash" size={14} /></button>
       </div>
       <nav className="sftp-crumbs" aria-label="Trilha">
@@ -353,10 +434,9 @@ export function SftpPane({ params, mode, onMode }: IDockviewPanelProps<SftpParam
         <label className="check sftp-hidden"><input type="checkbox" checked={showHidden} onChange={(e) => setShowHidden(e.target.checked)} /> ocultos</label>
       </nav>
       {listError && <p className="error sftp-error" role="alert">{listError}</p>}
-      <div className="sftp-list" role="grid" aria-label="Arquivos" aria-busy={loading} tabIndex={0}>
-        <div className="sftp-row head" role="row">
-          <span role="columnheader">Nome</span><span role="columnheader">Tamanho</span><span role="columnheader">Modificado</span><span role="columnheader">Permissões</span>
-        </div>
+      <EditBar edits={remoteEdits.edits} onSave={(id) => void remoteEdits.save(id)} onDiscard={(id) => void discardEdit(id)} />
+      <div ref={listRef} className="sftp-list" role="grid" aria-label="Arquivos" aria-busy={loading} tabIndex={0}>
+        <SortHeader sort={sort} onSort={toggleSort} />
         {visible.length === 0 && !loading && <p className="hint sftp-empty">Pasta vazia.</p>}
         {visible.map((e) => (
           <div
@@ -402,6 +482,12 @@ export function SftpPane({ params, mode, onMode }: IDockviewPanelProps<SftpParam
           validate={nameProblem}
           onSubmit={(v) => void submitName(v)}
           onCancel={() => setNameAsk(null)}
+        />
+      )}
+      {permAsk && (
+        <PermissionsDialog
+          names={permAsk.map((t) => t.name)} initial={permAsk[0].mode} hasDir={permAsk.some((t) => t.kind === "dir")}
+          onSubmit={(m, r) => void submitPermissions(m, r)} onCancel={() => setPermAsk(null)}
         />
       )}
       {menu && <ContextMenu x={menu.x} y={menu.y} items={menu.items} doc={menu.doc} onClose={() => setMenu(null)} />}

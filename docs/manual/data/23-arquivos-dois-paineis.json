@@ -11,6 +11,10 @@
         {
           "kind": "dica",
           "text": "Cada lado navega por conta própria (duplo clique, trilha, **Backspace**, campo de caminho). No Windows, a **trilha** começa em **Unidades** para trocar de disco."
+        },
+        {
+          "kind": "dica",
+          "text": "Cada lado tem as **colunas ordenáveis** (clique no título; de novo inverte) e a **busca por digitação** (digite o começo do nome para ir ao item), como na lista simples."
         }
       ],
       "legend": [
@@ -47,6 +51,34 @@
         "Copia só o que **falta**."
       ],
       "image": "img/23-conflito.png"
+    },
+    {
+      "title": "Sincronizar pastas",
+      "text": "**Sincronizar →** (ou **← Sincronizar**) compara a **pasta aberta de um lado** com a do outro e mostra uma **prévia**: quantos arquivos são **novos**, **alterados** (tamanho diferente) ou **mais novos** (data posterior), o tamanho total e a lista. Só ao clicar em **Copiar** o aplicativo copia o que falta, criando as pastas necessárias. Depois disso, sincronizar de novo diz **Nada a copiar**.",
+      "notes": [
+        {
+          "kind": "atencao",
+          "text": "A sincronização **nunca apaga** nada no destino: o que só existe lá fica como está, e um arquivo **mais novo no destino não é sobrescrito**. É de **uma via** (da pasta de origem para a de destino); para o outro sentido, use o outro botão."
+        }
+      ],
+      "legend": [
+        "Só aqui algo é copiado."
+      ],
+      "image": "img/23-sincronizar.png"
+    },
+    {
+      "title": "Mover (F6)",
+      "text": "**Mover para a direita/esquerda** (ou **F6**, no painel ativo) leva a seleção para o outro lado. **Na mesma conexão** (ou no mesmo computador) é só mudar o item de pasta, **sem copiar nada**. **Entre origens diferentes**, o aplicativo **pede confirmação**, copia e **só apaga o original depois de copiar por inteiro**; se algo ficar de fora (por exemplo, ao pular um que já existia), o original **é mantido**.",
+      "notes": [
+        {
+          "kind": "dica",
+          "text": "Se o destino já tem um item com o mesmo nome, mover **pergunta** antes de **substituir** (substituir apaga o que estava lá). Mover uma pasta para dentro dela mesma é recusado."
+        }
+      ],
+      "legend": [
+        "Mover (F6): na mesma origem só renomeia de pasta."
+      ],
+      "image": "img/23-mover.png"
     }
   ]
 }

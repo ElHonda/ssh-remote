@@ -26,6 +26,8 @@ pub struct AppState {
     prompts: Arc<Prompts>,
     /// Sessões SFTP abertas (painel de arquivos), por id.
     sftps: Mutex<HashMap<String, Arc<Sftp>>>,
+    /// Arquivos remotos abertos para edição (baixados numa pasta temporária), por id.
+    edits: Mutex<HashMap<String, crate::edit::EditSession>>,
     /// Transferências em andamento: marcar o sinalizador cancela.
     transfers: Mutex<HashMap<String, Arc<AtomicBool>>>,
     /// Onde a senha mestra pode ser lembrada (o cofre do sistema; nos testes, um repositório falso).
@@ -47,6 +49,7 @@ impl AppState {
             sessions: Arc::default(),
             prompts: Arc::default(),
             sftps: Mutex::default(),
+            edits: Mutex::default(),
             transfers: Mutex::default(),
             keystore,
             remembered: AtomicBool::new(false),
@@ -1006,6 +1009,148 @@ pub async fn fs_rename(
     plain(&to)?;
     let e = endpoint(&state, &ep)?;
     Ok(e.rename(&e.join(&dir, &from), &e.join(&dir, &to)).await?)
+}
+
+/// Abre o arquivo no programa padrão do sistema (nunca executáveis: `edit::prepare` já os recusa).
+fn open_with_system(path: &std::path::Path) -> Result<(), CmdError> {
+    #[cfg(target_os = "windows")]
+    let opener = "explorer";
+    #[cfg(target_os = "macos")]
+    let opener = "open";
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+    let opener = "xdg-open";
+    std::process::Command::new(opener)
+        .arg(path)
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| {
+            msg(format!(
+                "não consegui abrir o arquivo no editor do sistema: {e}"
+            ))
+        })
+}
+
+#[derive(Serialize)]
+pub struct EditInfo {
+    edit_id: String,
+    name: String,
+    local_path: String,
+}
+
+/// «Editar»: baixa o arquivo para uma pasta temporária e o abre no editor do sistema. Nada volta ao
+/// servidor sem o usuário pedir (`sftp_edit_save`).
+#[tauri::command]
+pub async fn sftp_edit_open(
+    state: State<'_, AppState>,
+    sftp_id: String,
+    dir: String,
+    name: String,
+) -> Result<EditInfo, CmdError> {
+    let sftp = sftp_of(&state, &sftp_id)?;
+    let session = crate::edit::prepare(&sftp, &sftp_id, &dir, &name).await?;
+    if let Err(e) = open_with_system(&session.local_path) {
+        crate::edit::discard(&session);
+        return Err(e);
+    }
+    let edit_id = uuid::Uuid::new_v4().to_string();
+    let info = EditInfo {
+        edit_id: edit_id.clone(),
+        name: session.name.clone(),
+        local_path: session.local_path.to_string_lossy().into_owned(),
+    };
+    state.edits.lock().unwrap().insert(edit_id, session);
+    Ok(info)
+}
+
+#[derive(Serialize)]
+pub struct EditStatus {
+    /// O arquivo local foi alterado depois do último download/envio.
+    changed: bool,
+}
+
+#[tauri::command]
+pub fn sftp_edit_status(
+    state: State<'_, AppState>,
+    edit_id: String,
+) -> Result<EditStatus, CmdError> {
+    let edits = state.edits.lock().unwrap();
+    let s = edits.get(&edit_id).ok_or_else(|| msg("edição encerrada"))?;
+    Ok(EditStatus {
+        changed: crate::edit::local_changed(s),
+    })
+}
+
+/// Envia as alterações de volta ao servidor (ação explícita). Sem `force`, recusa se o servidor mudou o arquivo.
+#[tauri::command]
+pub async fn sftp_edit_save(
+    state: State<'_, AppState>,
+    edit_id: String,
+    force: bool,
+) -> Result<(), CmdError> {
+    // Tira a edição do mapa durante o envio (sem segurar o lock) e a devolve no fim.
+    let mut s = state
+        .edits
+        .lock()
+        .unwrap()
+        .remove(&edit_id)
+        .ok_or_else(|| msg("edição encerrada"))?;
+    let result = match sftp_of(&state, &s.sftp_id) {
+        Ok(sftp) => crate::edit::save(&sftp, &mut s, force)
+            .await
+            .map_err(CmdError::from),
+        Err(e) => Err(e),
+    };
+    state.edits.lock().unwrap().insert(edit_id, s);
+    result
+}
+
+/// Fecha a edição e apaga a cópia temporária.
+#[tauri::command]
+pub fn sftp_edit_close(state: State<'_, AppState>, edit_id: String) {
+    if let Some(s) = state.edits.lock().unwrap().remove(&edit_id) {
+        crate::edit::discard(&s);
+    }
+}
+
+/// Move `src_dir/name` para `dst_dir' na mesma origem (F6 entre painéis da mesma conexão ou do mesmo disco).
+#[tauri::command]
+pub async fn fs_move(
+    state: State<'_, AppState>,
+    ep: String,
+    src_dir: String,
+    name: String,
+    dst_dir: String,
+    overwrite: bool,
+) -> Result<(), CmdError> {
+    plain(&name)?;
+    let e = endpoint(&state, &ep)?;
+    if src_dir == dst_dir {
+        return Err(msg("origem e destino são a mesma pasta"));
+    }
+    Ok(e.move_item(
+        &e.join(&src_dir, &name),
+        &e.join(&dst_dir, &name),
+        overwrite,
+    )
+    .await?)
+}
+
+/// Troca as permissões de `dir/name`. Ação explícita do usuário (diálogo «Permissões»).
+#[tauri::command]
+pub async fn fs_chmod(
+    state: State<'_, AppState>,
+    ep: String,
+    dir: String,
+    name: String,
+    mode: u32,
+    recursive: bool,
+) -> Result<(), CmdError> {
+    plain(&name)?;
+    if mode > 0o7777 {
+        return Err(msg("Permissões inválidas"));
+    }
+    let e = endpoint(&state, &ep)?;
+    Ok(e.chmod(&e.join(&dir, &name), mode, recursive).await?)
 }
 
 #[tauri::command]

@@ -997,7 +997,7 @@ try {
   await scenario("botão direito no terminal abre o menu do app (e não o do navegador)", async (page) => {
     await openSession(page, "web-01");
     await termMenu(page);
-    await expect(page.getByRole("menuitem")).toHaveText(["Copiar", "Colar", "Selecionar tudo", "Buscar no terminal (Ctrl+Shift+F)", "Duplicar sessão", "Abrir arquivos desta conexão", "Fechar aba"]);
+    await expect(page.getByRole("menuitem")).toHaveText(["Copiar", "Colar", "Selecionar tudo", "Buscar no terminal (Ctrl+Shift+F)", "Duplicar sessão", "Abrir arquivos desta conexão", "Abrir arquivos na pasta atual do terminal", "Fechar aba"]);
     await expect(page.getByRole("menuitem", { name: "Copiar" })).toBeDisabled(); // sem seleção
     await page.keyboard.press("Escape");
     await expect(page.getByRole("menu")).toBeHidden();
@@ -1401,7 +1401,7 @@ try {
       await setMouse(page, label);
       await rightClick(page, true);
       await expect(page.getByRole("menu")).toBeVisible();
-      await expect(page.getByRole("menuitem")).toHaveText(["Copiar", "Colar", "Selecionar tudo", "Buscar no terminal (Ctrl+Shift+F)", "Duplicar sessão", "Abrir arquivos desta conexão", "Fechar aba"]);
+      await expect(page.getByRole("menuitem")).toHaveText(["Copiar", "Colar", "Selecionar tudo", "Buscar no terminal (Ctrl+Shift+F)", "Duplicar sessão", "Abrir arquivos desta conexão", "Abrir arquivos na pasta atual do terminal", "Fechar aba"]);
       await page.keyboard.press("Escape");
     }
   });
@@ -1651,11 +1651,9 @@ try {
     expect((await sftpLog(page)).map((l) => l.op)).toEqual(["upload", "upload"]);
   });
 
-  await scenario("arquivos: baixar escolhe a pasta de destino; existente pede para substituir; pasta não baixa", async (page) => {
+  await scenario("arquivos: baixar escolhe a pasta de destino; existente pede para substituir", async (page) => {
     await mock(page, "setOpenDir", "/home/usuario/Downloads");
     await openFiles(page);
-    await fileRow(page, "logs").click();
-    await expect(page.getByRole("button", { name: "Baixar" })).toBeDisabled(); // só arquivos
     await fileRow(page, "notas.txt").click();
     await fileRow(page, "backup.tar.gz").click({ modifiers: ["Control"] });
     await page.getByRole("button", { name: "Baixar" }).click();
@@ -1671,6 +1669,30 @@ try {
       ["download", "/home/usuario/Downloads/notas.txt", false],
       ["download", "/home/usuario/Downloads/notas.txt", true],
     ]);
+  });
+
+  await scenario("arquivos: baixar uma pasta inteira (e arquivos juntos) e enviar uma pasta, com a mesma pergunta de substituir", async (page) => {
+    await mock(page, "setTransferDelay", 5);
+    await mock(page, "setOpenDir", "/home/usuario/Downloads");
+    await openFiles(page);
+    await fileRow(page, "logs").click();
+    await expect(page.getByRole("button", { name: "Baixar" })).toBeEnabled(); // pasta também baixa
+    await page.getByRole("button", { name: "Baixar" }).click();
+    await expect(transfer(page, "logs")).toHaveAttribute("data-status", "done");
+    await expect(transfer(page, "logs")).toContainText("Concluído");
+    expect((await sftpLog(page)).map((l) => l)).toEqual([{ op: "copy", from: "web-01:/home/deploy/logs", to: "local:/home/usuario/Downloads/logs", existing: "fail" }]);
+    // de novo: a pasta já existe no destino → pergunta
+    await fileRow(page, "logs").click();
+    await page.getByRole("button", { name: "Baixar" }).click();
+    await expect(dialog(page)).toContainText("Já existe");
+    await dialog(page).getByRole("button", { name: "Cancelar" }).click();
+    // enviar uma pasta deste computador
+    await mock(page, "setOpenDir", "/home/usuario/Documentos");
+    await page.getByRole("button", { name: "Enviar pasta" }).click();
+    await expect(transfer(page, "Documentos")).toHaveAttribute("data-status", "done");
+    await expect(fileRow(page, "Documentos")).toBeVisible();
+    const copies = (await sftpLog(page)) as { op: string; from?: string; to?: string }[];
+    expect(copies.at(-1)).toMatchObject({ op: "copy", from: "local:/home/usuario/Documentos", to: "web-01:/home/deploy/Documentos" });
   });
 
   await scenario("arquivos: cancelar uma transferência em andamento", async (page) => {
@@ -2997,7 +3019,7 @@ try {
   const addTunnel = async (dlg: ReturnType<Page["locator"]>, i: number, kind: "Local" | "SOCKS5", port: string, host = "", dest = "") => {
     await dlg.getByRole("button", { name: "Adicionar túnel" }).click();
     const row = dlg.getByRole("group", { name: `Túnel ${i}` });
-    await row.getByLabel("Tipo do túnel").selectOption({ label: kind });
+    await row.getByLabel("Tipo do túnel").selectOption(kind === "Local" ? "local" : "dynamic");
     await row.getByLabel("Porta local").fill(port);
     if (kind === "Local") { await row.getByLabel("Host de destino").fill(host); await row.getByLabel("Porta de destino").fill(dest); }
   };
@@ -3016,6 +3038,23 @@ try {
     await expect(badge).toHaveClass(/bad/);
     await expect(badge).toHaveAttribute("title", /8080 → db\.interno:5432/);
     await expect(badge).toHaveAttribute("title", /Address already in use/);
+  });
+
+  await scenario("túneis: os campos têm rótulo claro, o endereço cabe o que se digita e o resumo mostra o caminho", async (page) => {
+    const dlg = await editConn(page, "web-01", "Túneis");
+    await addTunnel(dlg, 1, "Local", "5433", "banco-de-dados.interno.empresa.com.br", "5432");
+    const card = dlg.getByRole("group", { name: "Túnel 1" });
+    await expect(card).toContainText("Endereço do serviço, como o servidor o enxerga");
+    await expect(card).toContainText("Porta neste computador");
+    await expect(card).toContainText("Porta do serviço");
+    const host = card.getByLabel("Host de destino");
+    expect((await host.boundingBox())!.width).toBeGreaterThan(250); // largura inteira do cartão, não um campo minúsculo
+    expect(await host.evaluate((e) => (e as HTMLInputElement).scrollWidth <= (e as HTMLInputElement).clientWidth + 1)).toBe(true); // o texto digitado aparece inteiro
+    await expect(card.locator(".fwd-sum")).toContainText("127.0.0.1:5433");
+    await expect(card.locator(".fwd-sum")).toContainText("banco-de-dados.interno.empresa.com.br:5432");
+    await card.getByLabel("Tipo do túnel").selectOption("dynamic");
+    await expect(card.getByLabel("Host de destino")).toHaveCount(0);
+    await expect(card.locator(".fwd-sum")).toContainText("proxy SOCKS5");
   });
 
   await scenario("túneis: sem túneis não há selo; remover tira da conexão", async (page) => {
@@ -3226,6 +3265,347 @@ try {
     await page.keyboard.press("Delete");
     await expect(complete(page)).toHaveCount(0);
   }, withGit);
+
+  // ---- ordenar por coluna e buscar digitando (lista de arquivos) ----
+  const sortHead = (page: Page, name: string) => files(page).getByRole("columnheader", { name });
+  const sortBy = (page: Page, name: string) => sortHead(page, name).getByRole("button").click();
+  const selectedNames = (page: Page) => files(page).locator('[role="row"][aria-selected="true"]').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.name));
+
+  await scenario("arquivos: ordenar por nome, tamanho e modificado (pastas sempre primeiro; clicar de novo inverte)", async (page) => {
+    await openFiles(page);
+    expect(await rowNames(page)).toEqual(["app", "atalho", "logs", ".bashrc", "backup.tar.gz", "notas.txt"]); // padrão: nome crescente
+    await expect(sortHead(page, "Nome")).toHaveAttribute("aria-sort", "ascending");
+    await sortBy(page, "Nome");
+    expect(await rowNames(page)).toEqual(["logs", "atalho", "app", "notas.txt", "backup.tar.gz", ".bashrc"]);
+    await expect(sortHead(page, "Nome")).toHaveAttribute("aria-sort", "descending");
+    await sortBy(page, "Tamanho");
+    expect(await rowNames(page)).toEqual(["app", "atalho", "logs", "notas.txt", ".bashrc", "backup.tar.gz"]); // 1,2 KB, 3,7 KB, 48 MB
+    await expect(sortHead(page, "Nome")).toHaveAttribute("aria-sort", "none");
+    await expect(sortHead(page, "Tamanho")).toHaveAttribute("aria-sort", "ascending");
+    await sortBy(page, "Tamanho");
+    expect((await rowNames(page)).slice(3)).toEqual(["backup.tar.gz", ".bashrc", "notas.txt"]);
+    await sortBy(page, "Modificado");
+    expect((await rowNames(page)).slice(3)).toEqual([".bashrc", "backup.tar.gz", "notas.txt"]); // do mais antigo ao mais novo
+    await sortBy(page, "Modificado");
+    expect((await rowNames(page)).slice(3)).toEqual(["notas.txt", "backup.tar.gz", ".bashrc"]);
+  });
+
+  await scenario("arquivos: a ordenação escolhida vale ao abrir outra aba de arquivos", async (page) => {
+    await openFiles(page);
+    await sortBy(page, "Tamanho");
+    await sortBy(page, "Tamanho");
+    await openFiles(page, "web-02");
+    await expect(sortHead(page, "Tamanho").last()).toHaveAttribute("aria-sort", "descending");
+  });
+
+  await scenario("arquivos: digitar o começo do nome seleciona o item (sem diferenciar maiúsculas); a mesma letra passa ao próximo", async (page) => {
+    await openFiles(page);
+    await fileRow(page, "app").click();
+    await page.keyboard.type("n");
+    expect(await selectedNames(page)).toEqual(["notas.txt"]);
+    await page.waitForTimeout(1100); // pausa: a busca recomeça
+    await page.keyboard.type("BA");
+    expect(await selectedNames(page)).toEqual(["backup.tar.gz"]); // «ba» não é «.bashrc»
+    await page.waitForTimeout(1100);
+    await page.keyboard.type("a");
+    expect(await selectedNames(page)).toEqual(["app"]); // a lista dá a volta: «a» → app (depois de backup.tar.gz, volta ao começo)
+    await page.keyboard.type("a"); // mesma letra de novo: o próximo que começa com «a»
+    expect(await selectedNames(page)).toEqual(["atalho"]);
+    await page.waitForTimeout(1100);
+    await page.keyboard.type("zzz");
+    expect(await selectedNames(page)).toEqual(["atalho"]); // nada combina: fica onde estava
+    // digitar não dispara os outros atalhos (Delete, F2…) nem abre diálogos
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  });
+
+  await scenario("dois painéis: cada lado ordena pelas colunas e busca digitando", async (page) => {
+    await openCommander(page);
+    await pane(page, "left").getByRole("columnheader", { name: "Nome" }).getByRole("button").click(); // decrescente
+    expect(await pnames(page, "left")).toEqual(["Downloads", "Documentos", "notas-local.txt", "foto.png"]);
+    await pane(page, "right").getByRole("columnheader", { name: "Tamanho" }).getByRole("button").click();
+    expect((await pnames(page, "right")).slice(-1)).toEqual(["backup.tar.gz"]);
+    await prow(page, "left", "Downloads").click();
+    await page.keyboard.type("fo");
+    await expect(prow(page, "left", "foto.png")).toHaveAttribute("aria-selected", "true");
+    await expect(pane(page, "left").getByRole("columnheader", { name: "Nome" })).toHaveAttribute("aria-sort", "descending");
+  });
+
+  // ---- permissões (chmod) ----
+  const permDlg = (page: Page) => page.getByRole("dialog", { name: "Permissões" });
+  const chmodLog = (page: Page) => mock<{ op: string; path: string; mode?: number; recursive?: boolean }[]>(page, "sftpLog").then((l) => l.filter((x) => x.op === "chmod"));
+
+  await scenario("arquivos: Permissões… muda um arquivo pelas caixas e pelo valor octal (e a lista mostra a mudança)", async (page) => {
+    await openFiles(page);
+    await fileRow(page, "notas.txt").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Permissões…" }).click();
+    const d = permDlg(page);
+    await expect(d.getByLabel("Valor octal")).toHaveValue("644");
+    await d.getByLabel("Dono: executar").check();
+    await expect(d.getByLabel("Valor octal")).toHaveValue("744");
+    await d.getByLabel("Outros: ler").uncheck();
+    await expect(d.getByLabel("Valor octal")).toHaveValue("740");
+    await d.getByLabel("Valor octal").fill("600");
+    await expect(d.getByLabel("Dono: executar")).not.toBeChecked();
+    await expect(d.getByLabel("Grupo: ler")).not.toBeChecked();
+    await expect(d.locator(".hint.mono")).toHaveText("rw-------");
+    await expect(d.getByLabel("Aplicar também a tudo o que há dentro das pastas")).toHaveCount(0); // só arquivo
+    await d.getByRole("button", { name: "Aplicar" }).click();
+    await expect(fileRow(page, "notas.txt")).toContainText("rw-------");
+    expect(await chmodLog(page)).toEqual([{ op: "chmod", ep: "web-01", path: "/home/deploy/notas.txt", mode: 0o600, recursive: false }]);
+  });
+
+  await scenario("arquivos: Permissões… numa pasta oferece aplicar a tudo dentro; valor inválido é recusado", async (page) => {
+    await openFiles(page);
+    await fileRow(page, "logs").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Permissões…" }).click();
+    const d = permDlg(page);
+    await d.getByLabel("Valor octal").fill("999");
+    await d.getByRole("button", { name: "Aplicar" }).click();
+    await expect(d.locator(".error")).toContainText("3 ou 4 dígitos");
+    await d.getByLabel("Valor octal").fill("750");
+    await d.getByLabel("Aplicar também a tudo o que há dentro das pastas").check();
+    await expect(d).toContainText("mesmas");
+    await d.getByRole("button", { name: "Aplicar" }).click();
+    expect(await chmodLog(page)).toEqual([{ op: "chmod", ep: "web-01", path: "/home/deploy/logs", mode: 0o750, recursive: true }]);
+    await fileRow(page, "logs").dblclick();
+    await expect(fileRow(page, "access.log")).toContainText("rwxr-x---");
+  });
+
+  await scenario("arquivos: Cancelar não altera nada; vários itens recebem o mesmo valor", async (page) => {
+    await openFiles(page);
+    await fileRow(page, "notas.txt").click();
+    await fileRow(page, "backup.tar.gz").click({ modifiers: ["Control"] });
+    await fileRow(page, "notas.txt").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Permissões…" }).click();
+    await expect(permDlg(page).getByRole("heading")).toHaveText("Permissões de 2 itens");
+    await permDlg(page).getByRole("button", { name: "Cancelar" }).click();
+    expect(await chmodLog(page)).toEqual([]);
+    await fileRow(page, "notas.txt").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Permissões…" }).click();
+    await permDlg(page).getByLabel("Valor octal").fill("640");
+    await permDlg(page).getByRole("button", { name: "Aplicar" }).click();
+    expect((await chmodLog(page)).map((l) => l.path).sort()).toEqual(["/home/deploy/backup.tar.gz", "/home/deploy/notas.txt"]);
+  });
+
+  await scenario("dois painéis: Permissões… também no menu de cada lado", async (page) => {
+    await openCommander(page);
+    await prow(page, "right", "notas.txt").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Permissões…" }).click();
+    await permDlg(page).getByLabel("Valor octal").fill("664");
+    await permDlg(page).getByRole("button", { name: "Aplicar" }).click();
+    await expect(prow(page, "right", "notas.txt")).toContainText("rw-rw-r--");
+  });
+
+  // ---- mover (F6) ----
+  const moveLog = (page: Page) => mock<{ op: string; from?: string; to?: string; path?: string }[]>(page, "sftpLog").then((l) => l.filter((x) => x.op === "move" || x.op === "remove"));
+
+  await scenario("dois painéis: F6 na mesma conexão só muda o item de pasta (sem copiar) e sem confirmação", async (page) => {
+    await openCommander(page);
+    await sourceOf(page, "left").selectOption("web-01");
+    await expect(pane(page, "left").getByLabel("Caminho")).toHaveValue("/home/deploy");
+    await prow(page, "left", "logs").dblclick();
+    await expect(pane(page, "left").getByLabel("Caminho")).toHaveValue("/home/deploy/logs");
+    await prow(page, "right", "notas.txt").click();
+    await page.keyboard.press("F6");
+    await expect(ptransfer(page, "notas.txt")).toHaveAttribute("data-status", "done");
+    await expect(ptransfer(page, "notas.txt")).toContainText("movido");
+    expect(await moveLog(page)).toEqual([{ op: "move", ep: "web-01", from: "/home/deploy/notas.txt", to: "/home/deploy/logs/notas.txt" }]);
+    await expect(prow(page, "right", "notas.txt")).toHaveCount(0); // saiu da origem
+    await expect(prow(page, "left", "notas.txt")).toBeVisible(); // e chegou ao destino
+  });
+
+  await scenario("dois painéis: F6 entre origens diferentes pede confirmação, copia e só então apaga o original", async (page) => {
+    await mock(page, "setTransferDelay", 5);
+    await openCommander(page);
+    await prow(page, "right", "notas.txt").click();
+    await page.keyboard.press("F6");
+    await expect(dialog(page)).toContainText("será copiado de");
+    await dialog(page).getByRole("button", { name: "Cancelar" }).click(); // cancelar: nada acontece
+    expect(await moveLog(page)).toEqual([]);
+    await expect(prow(page, "right", "notas.txt")).toBeVisible();
+    await page.getByRole("button", { name: /Mover para a esquerda/ }).click(); // o foco voltou à página: o botão faz o mesmo que F6
+    await dialog(page).getByRole("button", { name: "Mover" }).click();
+    await expect(ptransfer(page, "notas.txt")).toHaveAttribute("data-status", "done");
+    await expect(ptransfer(page, "notas.txt")).toContainText("movido");
+    await expect(prow(page, "left", "notas.txt")).toBeVisible(); // chegou ao computador
+    await expect(prow(page, "right", "notas.txt")).toHaveCount(0); // e saiu do servidor
+    expect((await moveLog(page)).map((l) => `${l.op}:${l.path ?? ""}`)).toEqual(["remove:/home/deploy/notas.txt"]);
+  });
+
+  await scenario("dois painéis: F6 com o destino já tendo o item pergunta; cancelar mantém os dois, substituir troca", async (page) => {
+    await openCommander(page);
+    await sourceOf(page, "left").selectOption("web-01");
+    await expect(pane(page, "left").getByLabel("Caminho")).toHaveValue("/home/deploy");
+    await prow(page, "left", "logs").dblclick(); // esquerda: /home/deploy/logs (access.log, error.log)
+    await expect(prow(page, "left", "access.log")).toBeVisible();
+    await prow(page, "right", "app").dblclick(); // direita: /home/deploy/app (index.js)
+    await prow(page, "right", "index.js").click();
+    await page.keyboard.press("F2");
+    await page.getByLabel("Novo nome para index.js").fill("access.log"); // mesmo nome de um item da pasta da esquerda
+    await page.getByRole("button", { name: "Renomear" }).click();
+    await expect(prow(page, "right", "access.log")).toBeVisible();
+    await prow(page, "right", "access.log").click();
+    await page.getByRole("button", { name: /Mover para a esquerda/ }).click();
+    const d = page.getByRole("dialog", { name: "Já existe" });
+    await expect(d).toContainText("apaga o que está lá");
+    await expect(d.getByRole("button", { name: /Pular/ })).toHaveCount(0); // mover não tem «pular»
+    await d.getByRole("button", { name: "Cancelar" }).click();
+    expect((await moveLog(page)).filter((l) => l.op === "move")).toEqual([]);
+    await expect(prow(page, "right", "access.log")).toBeVisible(); // nada mudou
+    await prow(page, "right", "access.log").click(); // a lista foi atualizada: seleciona de novo
+    await page.getByRole("button", { name: /Mover para a esquerda/ }).click();
+    await page.getByRole("dialog", { name: "Já existe" }).getByRole("button", { name: "Substituir" }).click();
+    await expect.poll(async () => (await moveLog(page)).filter((l) => l.op === "move").length).toBe(1);
+    await expect(prow(page, "right", "access.log")).toHaveCount(0);
+  });
+
+  // ---- editar arquivo remoto ----
+  const editRow = (page: Page, name: string) => page.getByRole("region", { name: "Arquivos em edição" }).locator(`[data-edit="${name}"]`);
+  const editLog = (page: Page) => mock<{ op: string; path?: string; force?: boolean }[]>(page, "sftpLog").then((l) => l.filter((x) => x.op.startsWith("edit")));
+
+  await scenario("arquivos: Editar baixa e abre no editor; enviar só vale depois de alterar e só quando você pede", async (page) => {
+    await openFiles(page);
+    await fileRow(page, "notas.txt").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Editar" }).click();
+    await expect(editRow(page, "notas.txt")).toContainText("Editando notas.txt");
+    await expect(editRow(page, "notas.txt").getByRole("button", { name: "Enviar alterações" })).toBeDisabled(); // nada alterado ainda
+    expect(await editLog(page)).toEqual([{ op: "edit-open", ep: "web-01", path: "/home/deploy/notas.txt" }]);
+    await mock(page, "touchEdit", "notas.txt"); // o usuário salvou no editor
+    await expect(editRow(page, "notas.txt")).toContainText("alterado");
+    await expect(editRow(page, "notas.txt").getByRole("button", { name: "Enviar alterações" })).toBeEnabled();
+    expect((await editLog(page)).some((l) => l.op === "edit-save")).toBe(false); // nada foi enviado sozinho
+    await editRow(page, "notas.txt").getByRole("button", { name: "Enviar alterações" }).click();
+    await expect(editRow(page, "notas.txt")).toContainText("Enviado ao servidor");
+    await expect(editRow(page, "notas.txt")).not.toContainText("— alterado");
+    expect((await editLog(page)).filter((l) => l.op === "edit-save")).toEqual([{ op: "edit-save", ep: "web-01", path: "/home/deploy/notas.txt", force: false }]);
+    await editRow(page, "notas.txt").getByRole("button", { name: "Fechar" }).click();
+    await expect(editRow(page, "notas.txt")).toHaveCount(0);
+    expect((await editLog(page)).at(-1)?.op).toBe("edit-close");
+  });
+
+  await scenario("arquivos: se o servidor mudou o arquivo, pergunta antes de substituir (cancelar mantém o servidor)", async (page) => {
+    await openFiles(page);
+    await fileRow(page, "notas.txt").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Editar" }).click();
+    await mock(page, "touchEdit", "notas.txt");
+    await mock(page, "remoteChange", "notas.txt"); // outra pessoa mexeu no servidor
+    await expect(editRow(page, "notas.txt")).toContainText("alterado");
+    await editRow(page, "notas.txt").getByRole("button", { name: "Enviar alterações" }).click();
+    await expect(dialog(page)).toContainText("mudou no servidor");
+    await dialog(page).getByRole("button", { name: "Cancelar" }).click();
+    await expect(editRow(page, "notas.txt")).toContainText("Não enviado");
+    expect((await editLog(page)).some((l) => l.op === "edit-save")).toBe(false);
+    await editRow(page, "notas.txt").getByRole("button", { name: "Enviar alterações" }).click();
+    await dialog(page).getByRole("button", { name: "Enviar mesmo assim" }).click();
+    await expect(editRow(page, "notas.txt")).toContainText("Enviado ao servidor");
+    expect((await editLog(page)).filter((l) => l.op === "edit-save")).toEqual([{ op: "edit-save", ep: "web-01", path: "/home/deploy/notas.txt", force: true }]);
+  });
+
+  await scenario("arquivos: descartar com alterações pede confirmação; executável e arquivo grande são recusados", async (page) => {
+    await openFiles(page);
+    await fileRow(page, "notas.txt").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Editar" }).click();
+    await mock(page, "touchEdit", "notas.txt");
+    await expect(editRow(page, "notas.txt")).toContainText("alterado");
+    await editRow(page, "notas.txt").getByRole("button", { name: "Descartar" }).click();
+    await expect(dialog(page)).toContainText("serão perdidas");
+    await dialog(page).getByRole("button", { name: "Cancelar" }).click();
+    await expect(editRow(page, "notas.txt")).toBeVisible();
+    await editRow(page, "notas.txt").getByRole("button", { name: "Descartar" }).click();
+    await dialog(page).getByRole("button", { name: "Descartar" }).click();
+    await expect(editRow(page, "notas.txt")).toHaveCount(0);
+    // arquivo grande (backup.tar.gz, 48 MB): recusado, nada abre
+    await fileRow(page, "backup.tar.gz").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Editar" }).click();
+    await expect(page.getByRole("alert")).toContainText("limite para editar é 5 MB");
+    // pasta não tem «Editar» habilitado
+    await fileRow(page, "logs").click({ button: "right" });
+    await expect(page.getByRole("menuitem", { name: "Editar" })).toBeDisabled();
+  });
+
+  await scenario("dois painéis: Editar no menu do lado do servidor (e não no lado deste computador)", async (page) => {
+    await openCommander(page);
+    await prow(page, "left", "notas-local.txt").click({ button: "right" });
+    await expect(page.getByRole("menuitem", { name: "Editar" })).toHaveCount(0); // arquivo local: use o seu editor
+    await page.keyboard.press("Escape");
+    await prow(page, "right", "notas.txt").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Editar" }).click();
+    await expect(editRow(page, "notas.txt")).toContainText("Editando notas.txt");
+  });
+
+  // ---- abrir os arquivos na pasta atual do terminal (OSC 7) ----
+  await scenario("terminal: «Abrir arquivos na pasta atual» fica desabilitado quando o servidor não informa a pasta", async (page) => {
+    await openSession(page, "web-01");
+    await termMenu(page);
+    const item = page.getByRole("menuitem", { name: "Abrir arquivos na pasta atual do terminal" });
+    await expect(item).toBeDisabled();
+    await expect(item).toHaveAttribute("title", /não informa a pasta atual/);
+  });
+
+  await scenario("terminal: com OSC 7 o menu abre os arquivos na pasta em que o shell está (e cai na inicial se ela sumiu)", async (page) => {
+    await openSession(page, "web-01");
+    await run(page, "osc7-on");
+    await run(page, "cd /home/deploy/logs");
+    await termMenu(page);
+    const item = page.getByRole("menuitem", { name: "Abrir arquivos na pasta atual do terminal" });
+    await expect(item).toBeEnabled();
+    await expect(item).toHaveAttribute("title", "/home/deploy/logs");
+    await item.click();
+    await expect(files(page)).toBeVisible();
+    await expect(page.getByLabel("Caminho")).toHaveValue("/home/deploy/logs");
+    expect(await rowNames(page)).toEqual(["access.log", "error.log"]);
+    // uma pasta que não existe no servidor: abre na pasta inicial
+    await tabs(page, "web-01").first().click();
+    await run(page, "cd /nao/existe");
+    await termMenu(page);
+    await page.getByRole("menuitem", { name: "Abrir arquivos na pasta atual do terminal" }).click();
+    await expect(page.getByLabel("Caminho").last()).toHaveValue("/home/deploy");
+  });
+
+  // ---- sincronizar pastas ----
+  const syncDlg = (page: Page) => page.getByRole("dialog", { name: "Sincronizar pastas" });
+
+  await scenario("dois painéis: Sincronizar mostra a prévia (sem copiar), copia o que falta e depois diz que não há nada a copiar", async (page) => {
+    await mock(page, "setTransferDelay", 5);
+    await openCommander(page);
+    await prow(page, "left", "Documentos").dblclick(); // este computador: relatorio.pdf + contratos/{a,b}.pdf
+    await prow(page, "right", "app").dblclick(); // servidor: só index.js
+    await expect(prow(page, "left", "relatorio.pdf")).toBeVisible();
+    await page.getByRole("button", { name: /Sincronizar →/ }).click();
+    const d = syncDlg(page);
+    await expect(d.getByRole("status").first()).toContainText("3 novos");
+    await expect(d).toContainText("1 pasta nova");
+    await expect(d.getByRole("list", { name: "O que será copiado" })).toContainText("contratos/a.pdf");
+    await expect(d).toContainText("Nada é apagado");
+    // cancelar: nada foi copiado
+    await d.getByRole("button", { name: "Cancelar" }).click();
+    expect((await mock<{ op: string }[]>(page, "sftpLog")).filter((l) => l.op === "copy")).toEqual([]);
+    await expect(prow(page, "right", "relatorio.pdf")).toHaveCount(0);
+    // confirmar: copia
+    await page.getByRole("button", { name: /Sincronizar →/ }).click();
+    await syncDlg(page).getByRole("button", { name: "Copiar 3 arquivos" }).click();
+    await expect(ptransfer(page, "Sincronização de pastas")).toHaveAttribute("data-status", "done");
+    await expect(ptransfer(page, "Sincronização de pastas")).toContainText("3 arquivo(s)");
+    await expect(prow(page, "right", "relatorio.pdf")).toBeVisible();
+    await expect(prow(page, "right", "contratos")).toBeVisible();
+    await expect(prow(page, "right", "index.js")).toBeVisible(); // o que só existe no destino ficou
+    // de novo: igual
+    await page.getByRole("button", { name: /Sincronizar →/ }).click();
+    await expect(syncDlg(page).getByRole("status").first()).toContainText("nada a copiar");
+    await expect(syncDlg(page).getByRole("button", { name: "Nada a copiar" })).toBeDisabled();
+  });
+
+  await scenario("dois painéis: Sincronizar também no sentido contrário (do servidor para este computador)", async (page) => {
+    await mock(page, "setTransferDelay", 5);
+    await openCommander(page);
+    await prow(page, "left", "Documentos").dblclick();
+    await prow(page, "right", "logs").dblclick(); // servidor: access.log, error.log
+    await page.getByRole("button", { name: /← Sincronizar/ }).click();
+    await expect(syncDlg(page).getByRole("status").first()).toContainText("2 novos");
+    await syncDlg(page).getByRole("button", { name: "Copiar 2 arquivos" }).click();
+    await expect(ptransfer(page, "Sincronização de pastas")).toHaveAttribute("data-status", "done");
+    await expect(prow(page, "left", "access.log")).toBeVisible();
+  });
 
 } finally {
   await browser.close();

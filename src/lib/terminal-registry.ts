@@ -9,6 +9,8 @@ export interface TerminalCommands {
   selectAll: () => void;
   /** Envia texto à sessão como se fosse colado (e Enter, se `run`). false = sessão não conectada. */
   sendText: (text: string, run: boolean) => boolean;
+  /** Pasta atual do shell, se o servidor a informa (OSC 7); null = desconhecida. */
+  cwd: () => string | null;
 }
 
 const terminals = new Map<string, TerminalCommands>();

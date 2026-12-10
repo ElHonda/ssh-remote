@@ -8,8 +8,13 @@ import { pathOps } from "../lib/file-paths";
 import { openSftp, errorText } from "../lib/sftp-open";
 import { formatMode, formatSize, formatTime, nameProblem, type SftpEntry } from "../lib/sftp";
 import { Icon } from "./Icon";
+import { SortHeader } from "./SortHeader";
+import { useSortedEntries, useTypeAhead } from "../lib/use-file-list";
 import { ContextMenu, type MenuItem } from "./ContextMenu";
 import { NameDialog } from "./NameDialog";
+import { PermissionsDialog } from "./PermissionsDialog";
+import { EditBar } from "./EditBar";
+import { useRemoteEdits } from "../lib/use-remote-edits";
 import { PasswordModal } from "./PasswordModal";
 
 /** O que o painel de dois lados precisa saber de cada lado para copiar. */
@@ -32,13 +37,17 @@ interface Props {
   onActivate: () => void;
   /** Pediram para copiar a seleção deste lado para o outro (botão do menu, F5 ou soltar aqui o que veio do outro). */
   onCopy: (from: "left" | "right") => void;
+  /** Pediram para mover a seleção deste lado para o outro (menu ou F6). */
+  onMove: (from: "left" | "right") => void;
   onDropFrom: (from: "left" | "right") => void;
+  /** Pasta remota em que abrir (da pasta atual do terminal), se este lado for um servidor. */
+  initialPath?: string;
 }
 
 type Phase = { kind: "connecting" } | { kind: "ready" } | { kind: "failed"; message: string };
 
 /** Um lado da visão em dois painéis: este computador ou uma conexão, com navegação e ações básicas. */
-export const FilePane = forwardRef<PaneHandle, Props>(function FilePane({ side, source, onSource, active, onActivate, onCopy, onDropFrom }, ref) {
+export const FilePane = forwardRef<PaneHandle, Props>(function FilePane({ side, source, onSource, active, onActivate, onCopy, onMove, onDropFrom, initialPath }, ref) {
   const confirm = useConfirm();
   const confirmRef = useRef(confirm);
   confirmRef.current = confirm;
@@ -68,10 +77,12 @@ export const FilePane = forwardRef<PaneHandle, Props>(function FilePane({ side, 
   const [nameAsk, setNameAsk] = useState<{ kind: "mkdir" } | { kind: "rename"; entry: SftpEntry } | null>(null);
   const [menu, setMenu] = useState<{ x: number; y: number; doc: Document; items: MenuItem[] } | null>(null);
   const [dropOver, setDropOver] = useState(false);
+  const [permAsk, setPermAsk] = useState<SftpEntry[] | null>(null);
   const cwdRef = useRef("");
   cwdRef.current = cwd;
 
-  const visible = useMemo(() => (showHidden ? entries : entries.filter((e) => !e.name.startsWith("."))), [entries, showHidden]);
+  const { visible, sort, toggleSort } = useSortedEntries(entries, showHidden);
+  const listRef = useRef<HTMLDivElement>(null);
   const selectedEntries = useMemo(() => visible.filter((e) => selected.includes(e.name)), [visible, selected]);
   const selRef = useRef<SftpEntry[]>([]);
   selRef.current = selectedEntries;
@@ -96,6 +107,13 @@ export const FilePane = forwardRef<PaneHandle, Props>(function FilePane({ side, 
       setLoading(false);
     }
   }, []);
+  /** Abre `path` (a pasta atual do terminal) se existir; senão, a pasta inicial. */
+  const openAt = async (path: string | undefined, home: string, id: string) => {
+    if (path) {
+      try { await api.fsResolve(id, path); await go(path, id); return; } catch { /* cai na pasta inicial */ }
+    }
+    await go(home, id);
+  };
   const refresh = (keepError = false) => void go(cwdRef.current, epRef.current, keepError);
 
   useImperativeHandle(ref, () => ({
@@ -132,7 +150,7 @@ export const FilePane = forwardRef<PaneHandle, Props>(function FilePane({ side, 
         }
         epRef.current = id;
         setPhase({ kind: "ready" });
-        await go(home, id);
+        await openAt(source === "local" ? undefined : initialPath, home, id);
       } catch (e) {
         if (live) setPhase({ kind: "failed", message: e instanceof Error ? e.message : errorText(e) });
       }
@@ -186,6 +204,21 @@ export const FilePane = forwardRef<PaneHandle, Props>(function FilePane({ side, 
     refresh(failed);
   };
 
+  const submitPermissions = async (mode: number, recursive: boolean) => {
+    const ep = epRef.current;
+    const targets = permAsk;
+    setPermAsk(null);
+    if (!ep || !targets) return;
+    let failed = false;
+    try {
+      for (const t of targets) await api.fsChmod(ep, cwdRef.current, t.name, mode, recursive);
+    } catch (e) {
+      failed = true;
+      setListError(errorText(e));
+    }
+    refresh(failed);
+  };
+
   const submitName = async (value: string) => {
     const ep = epRef.current;
     const ask = nameAsk;
@@ -216,15 +249,43 @@ export const FilePane = forwardRef<PaneHandle, Props>(function FilePane({ side, 
       x: e.clientX, y: e.clientY, doc: e.currentTarget.ownerDocument,
       items: [
         ...(one?.kind === "dir" ? [{ label: "Abrir", onSelect: () => open(one) }] : []),
+        ...(one?.kind === "file" && source !== "local" ? [{ label: "Editar", onSelect: () => void startEdit(one) }] : []),
         { label: `Copiar para o outro lado (F5)`, onSelect: () => onCopy(side) },
+        { label: `Mover para o outro lado (F6)`, onSelect: () => onMove(side) },
         { label: "Renomear", disabled: !one, onSelect: () => one && setNameAsk({ kind: "rename", entry: one }) },
+        { label: "Permissões…", onSelect: () => setPermAsk(sel) },
         { label: "Apagar…", danger: true, onSelect: () => void remove(sel) },
       ],
     });
   };
 
+  const remoteEdits = useRemoteEdits(
+    () => epRef.current,
+    async (name) => (await confirmRef.current({
+      tone: "warning", title: "O arquivo mudou no servidor",
+      message: <><b>{name}</b> foi alterado no servidor depois que você o abriu. Enviar agora <b>substitui essa mudança</b> pela sua versão.</>,
+      confirmLabel: "Enviar mesmo assim",
+    })).ok,
+  );
+  const startEdit = async (entry: SftpEntry) => {
+    const problem = await remoteEdits.edit(cwdRef.current, entry.name);
+    if (problem) setListError(problem);
+  };
+  const discardEdit = async (id: string) => {
+    const e = remoteEdits.edits.find((x) => x.id === id);
+    if (e?.changed && !(await confirmRef.current({
+      tone: "danger", title: "Descartar as alterações?",
+      message: <>As alterações de <b>{e.name}</b> que ainda não foram enviadas serão perdidas. O servidor não é alterado.</>,
+      confirmLabel: "Descartar",
+    })).ok) return;
+    remoteEdits.discard(id);
+  };
+
+  const typeAhead = useTypeAhead(visible, selected, (name) => { setSelected([name]); setAnchor(name); }, listRef);
+
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.target instanceof HTMLInputElement) return;
+    if (typeAhead(e)) { e.preventDefault(); return; }
     if (e.key === "Delete" && selectedEntries.length) { e.preventDefault(); void remove(selectedEntries); }
     else if (e.key === "F2" && selectedEntries.length === 1) { e.preventDefault(); setNameAsk({ kind: "rename", entry: selectedEntries[0] }); }
     else if (e.key === "F7") { e.preventDefault(); setNameAsk({ kind: "mkdir" }); }
@@ -304,10 +365,9 @@ export const FilePane = forwardRef<PaneHandle, Props>(function FilePane({ side, 
         <label className="check sftp-hidden"><input type="checkbox" checked={showHidden} onChange={(e) => setShowHidden(e.target.checked)} /> ocultos</label>
       </nav>
       {listError && <p className="error sftp-error" role="alert">{listError}</p>}
-      <div className="sftp-list" role="grid" aria-label="Arquivos" aria-busy={loading} tabIndex={0}>
-        <div className="sftp-row head" role="row">
-          <span role="columnheader">Nome</span><span role="columnheader">Tamanho</span><span role="columnheader">Modificado</span><span role="columnheader">Permissões</span>
-        </div>
+      <EditBar edits={remoteEdits.edits} onSave={(id) => void remoteEdits.save(id)} onDiscard={(id) => void discardEdit(id)} />
+      <div ref={listRef} className="sftp-list" role="grid" aria-label="Arquivos" aria-busy={loading} tabIndex={0}>
+        <SortHeader sort={sort} onSort={toggleSort} />
         {visible.length === 0 && !loading && <p className="hint sftp-empty">Pasta vazia.</p>}
         {visible.map((e) => (
           <div
@@ -342,6 +402,12 @@ export const FilePane = forwardRef<PaneHandle, Props>(function FilePane({ side, 
           validate={nameProblem}
           onSubmit={(v) => void submitName(v)}
           onCancel={() => setNameAsk(null)}
+        />
+      )}
+      {permAsk && (
+        <PermissionsDialog
+          names={permAsk.map((t) => t.name)} initial={permAsk[0].mode} hasDir={permAsk.some((t) => t.kind === "dir")}
+          onSubmit={(m, r) => void submitPermissions(m, r)} onCancel={() => setPermAsk(null)}
         />
       )}
       {menu && <ContextMenu x={menu.x} y={menu.y} items={menu.items} doc={menu.doc} onClose={() => setMenu(null)} />}

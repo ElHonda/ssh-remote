@@ -546,3 +546,258 @@ async fn local_and_dynamic_forwards_carry_traffic_and_close_with_the_session() {
     tokio::time::sleep(std::time::Duration::from_millis(300)).await;
     assert!(TcpStream::connect(("127.0.0.1", lport)).await.is_err());
 }
+
+#[tokio::test]
+#[ignore]
+async fn chmod_changes_one_item_or_a_whole_tree_and_never_follows_links() {
+    use ssh_remote_lib::ssh::sftp::{join, Sftp};
+
+    let sftp = Sftp::open(&target(Some(fp()))).await.unwrap();
+    let base = join(
+        &sftp.home().await.unwrap(),
+        &format!(".sshr-chmod-test-{}", std::process::id()),
+    );
+    let mode_of = |dir: String, name: &'static str| {
+        let s = &sftp;
+        async move {
+            s.list(&dir)
+                .await
+                .unwrap()
+                .into_iter()
+                .find(|e| e.name == name)
+                .and_then(|e| e.mode)
+                .map(|m| m & 0o7777)
+        }
+    };
+    sftp.mkdir(&base).await.unwrap();
+    sftp.mkdir(&join(&base, "sub")).await.unwrap();
+    let local = std::env::temp_dir().join(format!("sshr-chmod-{}", std::process::id()));
+    std::fs::create_dir_all(&local).unwrap();
+    std::fs::write(local.join("f"), b"x").unwrap();
+    let no_cancel = std::sync::atomic::AtomicBool::new(false);
+    for p in [join(&base, "f"), join(&join(&base, "sub"), "g")] {
+        sftp.upload(&local.join("f"), &p, false, &no_cancel, &|_, _| {})
+            .await
+            .unwrap();
+    }
+
+    // Um item só.
+    sftp.chmod(&join(&base, "f"), 0o600, false).await.unwrap();
+    assert_eq!(mode_of(base.clone(), "f").await, Some(0o600));
+    // Recursivo: a pasta e tudo dentro.
+    sftp.chmod(&base, 0o750, true).await.unwrap();
+    assert_eq!(mode_of(base.clone(), "f").await, Some(0o750));
+    assert_eq!(mode_of(base.clone(), "sub").await, Some(0o750));
+    assert_eq!(mode_of(join(&base, "sub"), "g").await, Some(0o750));
+    // Sem recursivo numa pasta: só ela.
+    sftp.chmod(&join(&base, "sub"), 0o700, false).await.unwrap();
+    assert_eq!(mode_of(base.clone(), "sub").await, Some(0o700));
+    assert_eq!(mode_of(join(&base, "sub"), "g").await, Some(0o750));
+    // Item que não existe: erro, sem efeito.
+    assert!(sftp
+        .chmod(&join(&base, "nada"), 0o600, false)
+        .await
+        .is_err());
+
+    sftp.remove(&base, true).await.unwrap();
+    let _ = std::fs::remove_dir_all(&local);
+    sftp.close().await;
+}
+
+#[tokio::test]
+#[ignore]
+async fn move_renames_into_another_folder_and_guards_existing_and_self() {
+    use ssh_remote_lib::files::Endpoint;
+    use ssh_remote_lib::ssh::sftp::{join, Sftp};
+    use std::sync::Arc;
+
+    let sftp = Arc::new(Sftp::open(&target(Some(fp()))).await.unwrap());
+    let ep = Endpoint::Remote(sftp.clone());
+    let base = join(
+        &sftp.home().await.unwrap(),
+        &format!(".sshr-move-test-{}", std::process::id()),
+    );
+    let (a, b) = (join(&base, "a"), join(&base, "b"));
+    sftp.mkdir(&base).await.unwrap();
+    sftp.mkdir(&a).await.unwrap();
+    sftp.mkdir(&b).await.unwrap();
+    sftp.mkdir(&join(&a, "pasta")).await.unwrap();
+    let local = std::env::temp_dir().join(format!("sshr-move-{}", std::process::id()));
+    std::fs::create_dir_all(&local).unwrap();
+    std::fs::write(local.join("f"), b"novo").unwrap();
+    let no_cancel = std::sync::atomic::AtomicBool::new(false);
+    for p in [join(&a, "f"), join(&join(&a, "pasta"), "dentro")] {
+        sftp.upload(&local.join("f"), &p, false, &no_cancel, &|_, _| {})
+            .await
+            .unwrap();
+    }
+    let names = |dir: String| {
+        let s = sftp.clone();
+        async move {
+            let mut n: Vec<String> = s
+                .list(&dir)
+                .await
+                .unwrap()
+                .into_iter()
+                .map(|e| e.name)
+                .collect();
+            n.sort();
+            n
+        }
+    };
+
+    // Arquivo e pasta (com o conteúdo) mudam de lugar.
+    ep.move_item(&join(&a, "f"), &join(&b, "f"), false)
+        .await
+        .unwrap();
+    ep.move_item(&join(&a, "pasta"), &join(&b, "pasta"), false)
+        .await
+        .unwrap();
+    assert_eq!(names(a.clone()).await, Vec::<String>::new());
+    assert_eq!(names(b.clone()).await, ["f", "pasta"]);
+    assert_eq!(names(join(&b, "pasta")).await, ["dentro"]);
+    // Destino ocupado: recusa e nada muda; com overwrite substitui.
+    sftp.upload(
+        &local.join("f"),
+        &join(&a, "f"),
+        false,
+        &no_cancel,
+        &|_, _| {},
+    )
+    .await
+    .unwrap();
+    let e = ep
+        .move_item(&join(&a, "f"), &join(&b, "f"), false)
+        .await
+        .unwrap_err();
+    assert!(e.to_string().starts_with("já existe"), "{e}");
+    assert_eq!(names(a.clone()).await, ["f"]);
+    ep.move_item(&join(&a, "f"), &join(&b, "f"), true)
+        .await
+        .unwrap();
+    assert_eq!(names(a.clone()).await, Vec::<String>::new());
+    // Para dentro de si mesmo: recusa.
+    assert!(ep
+        .move_item(&join(&b, "pasta"), &join(&join(&b, "pasta"), "x"), false)
+        .await
+        .is_err());
+    assert_eq!(names(join(&b, "pasta")).await, ["dentro"]);
+
+    // Local: o mesmo contrato.
+    let l = Endpoint::Local;
+    let (la, lb) = (local.join("la"), local.join("lb"));
+    std::fs::create_dir_all(&la).unwrap();
+    std::fs::create_dir_all(&lb).unwrap();
+    std::fs::write(la.join("x"), b"1").unwrap();
+    let (lx, ly) = (
+        la.join("x").to_string_lossy().into_owned(),
+        lb.join("x").to_string_lossy().into_owned(),
+    );
+    l.move_item(&lx, &ly, false).await.unwrap();
+    assert!(!la.join("x").exists() && lb.join("x").exists());
+    std::fs::write(la.join("x"), b"2").unwrap();
+    assert!(l.move_item(&lx, &ly, false).await.is_err());
+    l.move_item(&lx, &ly, true).await.unwrap();
+    assert_eq!(std::fs::read(lb.join("x")).unwrap(), b"2");
+
+    sftp.remove(&base, true).await.unwrap();
+    let _ = std::fs::remove_dir_all(&local);
+}
+
+#[tokio::test]
+#[ignore]
+async fn editing_a_remote_file_downloads_privately_and_uploads_only_on_request() {
+    use ssh_remote_lib::edit;
+    use ssh_remote_lib::ssh::sftp::{join, Sftp};
+
+    let sftp = Sftp::open(&target(Some(fp()))).await.unwrap();
+    let base = join(
+        &sftp.home().await.unwrap(),
+        &format!(".sshr-edit-test-{}", std::process::id()),
+    );
+    sftp.mkdir(&base).await.unwrap();
+    let local = std::env::temp_dir().join(format!("sshr-edit-{}", std::process::id()));
+    std::fs::create_dir_all(&local).unwrap();
+    let no_cancel = std::sync::atomic::AtomicBool::new(false);
+    std::fs::write(local.join("notas.txt"), b"original").unwrap();
+    sftp.upload(
+        &local.join("notas.txt"),
+        &join(&base, "notas.txt"),
+        false,
+        &no_cancel,
+        &|_, _| {},
+    )
+    .await
+    .unwrap();
+    std::fs::write(local.join("run.exe"), b"MZ").unwrap();
+    sftp.upload(
+        &local.join("run.exe"),
+        &join(&base, "run.exe"),
+        false,
+        &no_cancel,
+        &|_, _| {},
+    )
+    .await
+    .unwrap();
+    sftp.mkdir(&join(&base, "pasta")).await.unwrap();
+
+    // Recusas: executável, pasta e inexistente. Nada é baixado.
+    for nome in ["run.exe", "pasta", "nao-existe.txt"] {
+        assert!(
+            edit::prepare(&sftp, "s", &base, nome).await.is_err(),
+            "{nome}"
+        );
+    }
+
+    let mut s = edit::prepare(&sftp, "s", &base, "notas.txt").await.unwrap();
+    assert_eq!(std::fs::read(&s.local_path).unwrap(), b"original");
+    assert!(s.local_path.starts_with(edit::temp_root()));
+    assert!(!edit::local_changed(&s));
+
+    // Editar localmente não muda o servidor até pedir.
+    tokio::time::sleep(std::time::Duration::from_millis(1100)).await;
+    std::fs::write(&s.local_path, b"editado").unwrap();
+    assert!(edit::local_changed(&s));
+    let remote = join(&base, "notas.txt");
+    let read_remote = || async {
+        let p = local.join("volta.txt");
+        let _ = std::fs::remove_file(&p);
+        sftp.download(&remote, &p, true, &no_cancel, &|_, _| {})
+            .await
+            .unwrap();
+        std::fs::read(&p).unwrap()
+    };
+    assert_eq!(read_remote().await, b"original");
+
+    // Enviar: o servidor passa a ter o texto novo e a edição volta a «sem alterações».
+    edit::save(&sftp, &mut s, false).await.unwrap();
+    assert_eq!(read_remote().await, b"editado");
+    assert!(!edit::local_changed(&s));
+
+    // O servidor muda por outra via: enviar sem forçar é recusado e nada é sobrescrito.
+    tokio::time::sleep(std::time::Duration::from_millis(1100)).await;
+    std::fs::write(local.join("outro.txt"), b"de outra pessoa").unwrap();
+    sftp.upload(
+        &local.join("outro.txt"),
+        &remote,
+        true,
+        &no_cancel,
+        &|_, _| {},
+    )
+    .await
+    .unwrap();
+    std::fs::write(&s.local_path, b"minha segunda edicao").unwrap();
+    let e = edit::save(&sftp, &mut s, false).await.unwrap_err();
+    assert!(e.to_string().contains(edit::REMOTE_CHANGED), "{e}");
+    assert_eq!(read_remote().await, b"de outra pessoa");
+    // Forçando, o arquivo local vence.
+    edit::save(&sftp, &mut s, true).await.unwrap();
+    assert_eq!(read_remote().await, b"minha segunda edicao");
+
+    let dir = s.dir.clone();
+    edit::discard(&s);
+    assert!(!dir.exists());
+    sftp.remove(&base, true).await.unwrap();
+    let _ = std::fs::remove_dir_all(&local);
+    sftp.close().await;
+}

@@ -39,7 +39,7 @@
     exports: {}, // caminho -> conteúdo do arquivo exportado (o "disco" dos cenários de exportar/importar)
     log: [],
     // SFTP: sessões abertas, sistema de arquivos falso por conexão, arquivos "locais", transferências e histórico de operações
-    logFiles: [], logOps: [], opened: [], sftps: new Map(), fsByConn: new Map(), sftpLog: [], localFiles: new Map(), localSizes: {}, transfers: new Map(), transferDelay: 30,
+    logFiles: [], logOps: [], opened: [], sftps: new Map(), edits: new Map(), fsByConn: new Map(), sftpLog: [], localFiles: new Map(), localSizes: {}, transfers: new Map(), transferDelay: 30,
   };
   const sftpFs = (connId) => {
     if (!mem.fsByConn.has(connId)) {
@@ -238,6 +238,8 @@
       case "date": return "seg nov  9 14:32:07 -03 2026";
       case "uptime": return " 14:32:07 up 41 days,  3:12,  1 user,  load average: 0.08, 0.03, 0.01";
       case "echo": return arg.replace(/^["']|["']$/g, "");
+      case "osc7-on": s.osc7 = true; s.cwd = s.cwd ?? "/home/" + s.user; return "";
+      case "cd": s.cwd = arg.startsWith("/") ? arg : (s.cwd ?? "/home/" + s.user) + "/" + arg; return "";
       case "exit": case "logout": return null; // encerra
       default: return `sh: ${cmd}: not found`;
     }
@@ -274,7 +276,8 @@
       if (r.expect && JSON.stringify(answers) !== JSON.stringify(r.expect)) throw typed("auth_failed");
     }
   };
-  const promptOf = (s) => s.prompt ?? `${s.host}:~$ `;
+  // Com `osc7-on`, o shell simulado informa a pasta atual a cada prompt (OSC 7), como um bash com PROMPT_COMMAND configurado.
+  const promptOf = (s) => (s.osc7 ? `\x1b]7;file://${s.host}${s.cwd ?? "/home/" + s.user}\x07` : "") + (s.prompt ?? `${s.host}:~$ `);
   const banner = (s) => `Welcome to Alpine!\r\n\r\nThe Alpine Wiki contains a large amount of how-to guides and general\r\ninformation about administrating Alpine systems.\r\n\r\n${promptOf(s)}`;
 
   const openSession = async (a) => {
@@ -530,6 +533,51 @@
       if (fs.has(b)) throw typed("message", { message: `já existe: ${b}` });
       for (const [p, n] of [...fs.entries()]) if (p === a || p.startsWith(a + "/")) { fs.delete(p); fs.set(b + p.slice(a.length), n); }
     },
+    // Editar arquivo remoto: a «pasta temporária» é simulada; `__mock.touchEdit(nome)` imita salvar no editor
+    // e `__mock.remoteChange(nome)` imita outra pessoa mudando o arquivo no servidor.
+    sftp_edit_open: ({ sftpId, dir, name }) => {
+      const fs = epFs(sftpId); const p = (dir === "/" ? "" : dir) + "/" + name;
+      if (/\.(exe|bat|cmd|ps1|js|msi|lnk|jar|desktop)$/i.test(name)) throw typed("message", { message: "por segurança, o aplicativo não abre arquivos executáveis (.exe, .bat, .ps1, .js…) no sistema" });
+      const node = fs.get(p);
+      if (!node) throw typed("message", { message: "o arquivo não existe mais" });
+      if (node.kind !== "file") throw typed("message", { message: "só dá para editar arquivos" });
+      if ((node.size ?? 0) > 5 * 1024 * 1024) throw typed("message", { message: `o arquivo tem ${Math.floor(node.size / 1048576)} MB; o limite para editar é 5 MB (baixe-o em vez disso)` });
+      const id = "edit-" + (mem.editSeq = (mem.editSeq ?? 0) + 1);
+      mem.edits.set(id, { sftpId, path: p, name, changed: false, base: node.modified ?? 0 });
+      mem.sftpLog.push({ op: "edit-open", ep: epName(sftpId), path: p });
+      return { edit_id: id, name, local_path: "/tmp/ssh-remote-edit/" + id + "/" + name };
+    },
+    sftp_edit_status: ({ editId }) => { const e = mem.edits.get(editId); if (!e) throw typed("message", { message: "edição encerrada" }); return { changed: e.changed }; },
+    sftp_edit_save: ({ editId, force }) => {
+      const e = mem.edits.get(editId); if (!e) throw typed("message", { message: "edição encerrada" });
+      const node = epFs(e.sftpId).get(e.path);
+      if (!force && (node?.modified ?? 0) !== e.base) throw typed("message", { message: "o arquivo mudou no servidor desde que foi aberto (ou foi apagado)" });
+      if (node) { node.modified = Math.floor(Date.now() / 1000); e.base = node.modified; }
+      e.changed = false;
+      mem.sftpLog.push({ op: "edit-save", ep: epName(e.sftpId), path: e.path, force: !!force });
+    },
+    sftp_edit_close: ({ editId }) => { if (mem.edits.delete(editId)) mem.sftpLog.push({ op: "edit-close" }); },
+    fs_move: ({ ep, srcDir, name, dstDir, overwrite }) => {
+      const fs = epFs(ep); const j = (d, n) => (d === "/" ? "" : d) + "/" + n;
+      const from = j(srcDir, name), to = j(dstDir, name);
+      if (srcDir === dstDir) throw typed("message", { message: "origem e destino são a mesma pasta" });
+      if (!fs.has(from)) throw typed("message", { message: `não existe: ${from}` });
+      if (to === from || to.startsWith(from + "/")) throw typed("message", { message: "não dá para mover um item para dentro dele mesmo" });
+      if (fs.has(to)) {
+        if (!overwrite) throw typed("message", { message: `já existe: ${to}` });
+        for (const k of [...fs.keys()]) if (k === to || k.startsWith(to + "/")) fs.delete(k);
+      }
+      for (const [p, n] of [...fs.entries()]) if (p === from || p.startsWith(from + "/")) { fs.delete(p); fs.set(to + p.slice(from.length), n); }
+      mem.sftpLog.push({ op: "move", ep: epName(ep), from, to });
+    },
+    fs_chmod: ({ ep, dir, name, mode, recursive }) => {
+      const fs = epFs(ep); const p = (dir === "/" ? "" : dir) + "/" + name;
+      if (ep === "local" && mem.localWindows) throw typed("message", { message: "este computador (Windows) não usa permissões rwx: só dá para alterar as de um servidor" });
+      const node = fs.get(p);
+      if (!node) throw typed("message", { message: `não existe: ${p}` });
+      for (const [k, n] of fs.entries()) if (k === p || (recursive && node.kind === "dir" && k.startsWith(p + "/"))) n.mode = mode & 0o7777;
+      mem.sftpLog.push({ op: "chmod", ep: epName(ep), path: p, mode: mode & 0o7777, recursive: !!recursive });
+    },
     fs_remove: ({ ep, dir, name, recursive }) => {
       const fs = epFs(ep); const p = (dir === "/" ? "" : dir) + "/" + name;
       const kids = [...fs.keys()].filter((k) => k.startsWith(p + "/"));
@@ -705,6 +753,8 @@
       }
     },
     blackout(on) { mem.blackout = !!on; },
+    touchEdit(name) { for (const e of mem.edits.values()) if (e.name === name) e.changed = true; },
+    remoteChange(name) { for (const e of mem.edits.values()) if (e.name === name) { const n = epFs(e.sftpId).get(e.path); if (n) n.modified = (n.modified ?? 0) + 100; } },
     syncIncoming(conns, conflicts = []) { mem.syncIncoming = { conns: clone(conns), conflicts }; },
     behavior(connId, b) { mem.behavior[connId] = { ...(mem.behavior[connId] || {}), ...b }; },
     answerAsk(a) { mem.dialogs.ask = a; },

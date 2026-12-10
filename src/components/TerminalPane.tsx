@@ -27,6 +27,7 @@ import { useAskPrompt } from "../lib/prompt-context";
 import { StartupRunner, scriptLines, validateScript } from "../lib/startup-script";
 import { looksLikeShellPrompt } from "../lib/secrets";
 import { describeForward } from "../lib/inherit";
+import { parseOsc7 } from "../lib/osc7";
 import type { ForwardStatus } from "../types";
 
 export interface TerminalParams {
@@ -70,6 +71,8 @@ export function TerminalPane({ params, api: panel }: IDockviewPanelProps<Termina
   const [scriptRun, setScriptRun] = useState<{ step: number; total: number } | null>(null);
   const [scriptNote, setScriptNote] = useState<string | null>(null);
   const runnerRef = useRef<StartupRunner | null>(null);
+  /** Pasta atual do shell, quando ele a informa por OSC 7 (só leitura). */
+  const shellCwd = useRef<string | null>(null);
   const confirm = useConfirm();
   const confirmRef = useRef(confirm);
   confirmRef.current = confirm;
@@ -204,6 +207,7 @@ export function TerminalPane({ params, api: panel }: IDockviewPanelProps<Termina
     const data = term.onData((d) => { assist?.onInput(d); c.input(d); broadcast.fanout(panel.id, d); });
     const stopReceiving = broadcast.registerReceiver(panel.id, (d) => c.inputFromBroadcast(d));
     const resize = term.onResize(({ cols, rows }) => c.resize(cols, rows));
+    const osc7 = term.parser.registerOscHandler(7, (d) => { const p = parseOsc7(d); if (p) shellCwd.current = p; return true; });
     const ro = new ResizeObserver(() => fit.fit());
     ro.observe(el);
     // Ao trocar de aba o painel some (display:none) e o navegador zera a rolagem do xterm. Guardamos a posição
@@ -265,7 +269,7 @@ export function TerminalPane({ params, api: panel }: IDockviewPanelProps<Termina
       selSub.dispose();
       stopReceiving();
       broadcast.forget(panel.id);
-      ro.disconnect(); shownRo.disconnect(); vpEl?.removeEventListener("scroll", remember); scrollSub.dispose(); writeSub.dispose(); data.dispose(); resize.dispose(); active.dispose(); moved.dispose(); searchSub.dispose();
+      ro.disconnect(); osc7.dispose(); shownRo.disconnect(); vpEl?.removeEventListener("scroll", remember); scrollSub.dispose(); writeSub.dispose(); data.dispose(); resize.dispose(); active.dispose(); moved.dispose(); searchSub.dispose();
       c.dispose();
       controller.current = null;
       termRef.current = null;
@@ -352,6 +356,7 @@ export function TerminalPane({ params, api: panel }: IDockviewPanelProps<Termina
       t?.term.focus();
     },
     selectAll: () => { termRef.current?.term.selectAll(); },
+    cwd: () => shellCwd.current,
     sendText: (text, run) => {
       const t = termRef.current;
       if (!t || controller.current?.phase !== "connected") return false;

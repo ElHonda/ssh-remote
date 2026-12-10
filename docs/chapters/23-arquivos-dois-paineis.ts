@@ -28,7 +28,7 @@ const chapter: Chapter = {
         { target: left.getByLabel(/Origem do painel/), at: "bl", label: "Troque a **origem** de cada lado." },
         { target: page.getByRole("button", { name: /Copiar para a direita/ }), at: "br", label: "**Copiar** a seleção para o outro lado." },
       ],
-      notes: [{ kind: "dica", text: "Cada lado navega por conta própria (duplo clique, trilha, **Backspace**, campo de caminho). No Windows, a **trilha** começa em **Unidades** para trocar de disco." }],
+      notes: [{ kind: "dica", text: "Cada lado navega por conta própria (duplo clique, trilha, **Backspace**, campo de caminho). No Windows, a **trilha** começa em **Unidades** para trocar de disco." }, { kind: "dica", text: "Cada lado tem as **colunas ordenáveis** (clique no título; de novo inverte) e a **busca por digitação** (digite o começo do nome para ir ao item), como na lista simples." }],
     });
 
     await left.locator('[data-name="Documentos"]').dblclick();
@@ -57,6 +57,40 @@ const chapter: Chapter = {
       notes: [{ kind: "dica", text: "Os painéis também **renomeiam** (**F2**), criam pasta (**F7**) e **apagam** (**Delete**, sempre com confirmação e dizendo se é neste computador ou no servidor). Uma cópia cancelada ou com erro **não deixa arquivo pela metade**." }],
     });
     await ask.getByRole("button", { name: "Cancelar" }).click();
+
+    await left.getByRole("button", { name: "Pasta acima" }).click();
+    await expect(left.getByLabel("Caminho")).toHaveValue("/home/usuario");
+    await left.locator('[data-name="Documentos"]').dblclick();
+    await expect(left.getByLabel("Caminho")).toHaveValue("/home/usuario/Documentos");
+    await right.getByRole("button", { name: "Pasta acima" }).click();
+    await expect(right.getByLabel("Caminho")).toHaveValue(/^\/home(\/deploy)?$/);
+    if ((await right.getByLabel("Caminho").inputValue()) === "/home") await right.locator('[data-name="deploy"]').dblclick();
+    await expect(right.getByLabel("Caminho")).toHaveValue("/home/deploy");
+    await right.locator('[data-name="app"]').dblclick();
+    await expect(right.getByLabel("Caminho")).toHaveValue("/home/deploy/app");
+    await page.getByRole("button", { name: /Sincronizar →/ }).click();
+    const syncing = page.getByRole("dialog", { name: "Sincronizar pastas" });
+    await expect(syncing.getByRole("status").first()).toContainText("novos");
+    await m.step(page, {
+      title: "Sincronizar pastas",
+      text: `**Sincronizar →** (ou **← Sincronizar**) compara a **pasta aberta de um lado** com a do outro e mostra uma **prévia**: quantos arquivos são **novos**, **alterados** (tamanho diferente) ou **mais novos** (data posterior), o tamanho total e a lista. Só ao clicar em **Copiar** o aplicativo copia o que falta, criando as pastas necessárias. Depois disso, sincronizar de novo diz **Nada a copiar**.`,
+      shot: "sincronizar",
+      crop: syncing,
+      callouts: [{ target: syncing.getByRole("button", { name: /Copiar \d+ arquivos/ }), at: "tl", label: "Só aqui algo é copiado." }],
+      notes: [{ kind: "atencao", text: "A sincronização **nunca apaga** nada no destino: o que só existe lá fica como está, e um arquivo **mais novo no destino não é sobrescrito**. É de **uma via** (da pasta de origem para a de destino); para o outro sentido, use o outro botão." }],
+    });
+    await syncing.getByRole("button", { name: "Cancelar" }).click();
+
+    await left.locator('[data-name="relatorio.pdf"]').click();
+    await expect(page.getByRole("button", { name: /Mover para a direita/ })).toBeVisible();
+    await m.step(page, {
+      title: "Mover (F6)",
+      text: `**Mover para a direita/esquerda** (ou **F6**, no painel ativo) leva a seleção para o outro lado. **Na mesma conexão** (ou no mesmo computador) é só mudar o item de pasta, **sem copiar nada**. **Entre origens diferentes**, o aplicativo **pede confirmação**, copia e **só apaga o original depois de copiar por inteiro**; se algo ficar de fora (por exemplo, ao pular um que já existia), o original **é mantido**.`,
+      shot: "mover",
+      crop: page.locator(".commander"),
+      callouts: [{ target: page.getByRole("button", { name: /Mover para a direita/ }), at: "bl", label: "Mover (F6): na mesma origem só renomeia de pasta." }],
+      notes: [{ kind: "dica", text: "Se o destino já tem um item com o mesmo nome, mover **pergunta** antes de **substituir** (substituir apaga o que estava lá). Mover uma pasta para dentro dela mesma é recusado." }],
+    });
   },
 };
 export default chapter;

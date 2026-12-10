@@ -11,6 +11,10 @@
         {
           "kind": "dica",
           "text": "Só **ver** as pastas não altera nada no servidor: abrir, listar e navegar são leitura. Nada é enviado, criado ou apagado sem uma ação sua."
+        },
+        {
+          "kind": "dica",
+          "text": "**Ordenar e achar rápido:** clique no título de uma coluna (**Nome**, **Tamanho**, **Modificado**, **Permissões**) para ordenar; clique de novo para **inverter** (a seta mostra a direção). As **pastas ficam sempre primeiro**, e a escolha é **lembrada**. Em pastas grandes, **digite o começo do nome** para ir direto ao item (sem diferenciar maiúsculas; a mesma letra de novo passa ao próximo; uma pausa recomeça a busca)."
         }
       ],
       "legend": [
@@ -51,6 +55,46 @@
         "**Apagar** sempre confirma antes."
       ],
       "image": "img/22-menu.png"
+    },
+    {
+      "title": "Permissões (chmod)",
+      "text": "**Permissões…** (no botão direito) abre as **caixas de leitura, escrita e execução** do **dono**, do **grupo** e dos **outros**, junto com o **valor octal** (por exemplo, **644** ou **755**): mexer em um atualiza o outro. Em **pastas** há a opção de **aplicar também a tudo o que há dentro**. Com vários itens selecionados, todos recebem o mesmo valor.",
+      "notes": [
+        {
+          "kind": "atencao",
+          "text": "Ao aplicar numa pasta **com tudo dentro**, os **arquivos** recebem as **mesmas** permissões da pasta (inclusive o «executar»). Links simbólicos não são seguidos nem alterados. No **Windows**, este computador não usa permissões desse tipo: só as de um servidor podem ser alteradas."
+        }
+      ],
+      "legend": [
+        "Digite o valor ou use as caixas."
+      ],
+      "image": "img/22-permissoes.png"
+    },
+    {
+      "title": "Editar um arquivo do servidor",
+      "text": "**Editar** (botão direito) baixa o arquivo para uma **pasta temporária só sua** e o abre no **editor padrão** do sistema. Edite e salve por lá: a faixa **Editando** avisa que o arquivo ficou **alterado**. **Nada volta ao servidor sozinho**: só quando você clicar em **Enviar alterações**. **Fechar** (ou **Descartar**, se há alterações não enviadas) apaga a cópia temporária.",
+      "notes": [
+        {
+          "kind": "atencao",
+          "text": "Se **outra pessoa mudou o arquivo no servidor** depois que você o abriu, o aplicativo **pergunta** antes de enviar (enviar mesmo assim **substitui** a mudança dela). A comparação usa a data de modificação, em segundos."
+        },
+        {
+          "kind": "dica",
+          "text": "Por segurança, **arquivos executáveis** (.exe, .bat, .ps1, .js, .desktop…) **não são abertos** pelo aplicativo, e o limite é **5 MB** (para arquivos maiores, baixe)."
+        },
+        {
+          "kind": "dica",
+          "text": "**Ordenar e achar rápido:** clique no título de uma coluna (**Nome**, **Tamanho**, **Modificado**, **Permissões**) para ordenar; clique de novo para **inverter**. As **pastas ficam sempre primeiro**, e a escolha é **lembrada**. Em pastas grandes, **digite o começo do nome** para ir direto ao item. **Baixar** e **Enviar pasta** também levam **pastas inteiras**."
+        },
+        {
+          "kind": "dica",
+          "text": "No **terminal**, o menu **Abrir arquivos na pasta atual do terminal** leva o painel direto à pasta em que o shell está. Isso só funciona se o **seu shell informar a pasta** (OSC 7); no bash, por exemplo, você pode acrescentar ao `~/.bashrc` do servidor: `PROMPT_COMMAND='printf \"\\e]7;file://%s%s\\a\" \"$HOSTNAME\" \"$PWD\"'`. O aplicativo **nunca configura isso por você**; sem a informação, o item fica desabilitado."
+        }
+      ],
+      "legend": [
+        "Só aqui o servidor é alterado."
+      ],
+      "image": "img/22-editar.png"
     }
   ]
 }
