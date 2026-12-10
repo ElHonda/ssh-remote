@@ -1085,4 +1085,16 @@ base0F: "a3685a"
             assert_eq!(again, t);
         }
     }
+
+    #[test]
+    fn the_documented_examples_are_valid_themes() {
+        let tokyo = include_str!("../../docs/temas/tokyo-night.sshr-theme.json");
+        let t = &parse_any(tokyo.as_bytes(), "tokyo-night.sshr-theme.json").unwrap()[0];
+        assert_eq!((t.name.as_str(), t.kind.as_str()), ("Tokyo Night", "dark"));
+        assert!(t.terminal.is_some());
+        let papel = include_str!("../../docs/temas/papel.sshr-theme.json");
+        let p = &parse_any(papel.as_bytes(), "papel.sshr-theme.json").unwrap()[0];
+        assert_eq!((p.name.as_str(), p.kind.as_str()), ("Papel", "light"));
+        assert!(p.terminal.is_none());
+    }
 }
