@@ -595,9 +595,15 @@ button.primary.warn-solid { background: var(--warn); color: var(--on-warn); }
 .assist-sort b { color: var(--fg); }
 
 /* ---- Túneis (port forwarding) ---- */
-.fwd-row { display: flex; align-items: center; gap: 6px; margin: 6px 0; }
-.fwd-row input[type="number"] { width: 90px; }
-.fwd-row input:not([type="number"]) { flex: 1; min-width: 0; }
+.fwd-card { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin: 8px 0; display: grid; gap: 6px; min-width: 0; }
+.fwd-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px 12px; }
+.fwd-grid label { display: grid; gap: 3px; font-size: 12px; color: var(--muted); min-width: 0; }
+.fwd-grid input, .fwd-grid select { width: 100%; min-width: 0; font-size: 13px; color: var(--fg); }
+.fwd-kind { grid-column: 1 / -1; }
+.fwd-host { grid-column: 1 / -1; }
+.fwd-sum { margin: 0; }
+.fwd-sum code { font-size: 12px; }
+.fwd-remove { justify-self: start; }
 .fwd-badge { position: absolute; top: 6px; right: 70px; z-index: 5; padding: 2px 8px; border: 1px solid var(--line); border-radius: 999px; background: var(--elevated); color: var(--muted); font-size: 11px; opacity: .75; }
 .fwd-badge:hover { opacity: 1; color: var(--fg); }
 .fwd-badge.bad { border-color: var(--err); color: var(--err); opacity: 1; }

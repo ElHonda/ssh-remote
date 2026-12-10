@@ -477,26 +477,42 @@ function ConnectionForm({ target, onSave, onCancel, connections }: Props & { tar
             )}
             {tab === "tunnels" && (
               <div className="prefs-panel" role="tabpanel" id="conn-panel-tunnels" aria-labelledby="conn-tab-tunnels">
-                <p className="hint">Túneis abrem junto com a sessão e fecham com ela. Escutam só neste computador (127.0.0.1). <b>Local</b> leva uma porta daqui a um host:porta visto pelo servidor; <b>SOCKS5</b> cria um proxy local que sai pelo servidor.</p>
+                <p className="hint">
+                  Túneis abrem <b>junto com a sessão</b> e fecham com ela. Escutam só <b>neste computador</b> (127.0.0.1), então outras máquinas da rede não os usam.
+                </p>
                 {(c.forwards ?? []).map((f, i) => {
                   const upd = (patch: Partial<Forward>) => set("forwards", (c.forwards ?? []).map((x, j) => (j === i ? { ...x, ...patch } : x)));
                   const num = (v: string) => (v === "" ? 0 : Number(v));
                   return (
-                    <div className="fwd-row" role="group" aria-label={`Túnel ${i + 1}`} key={i}>
-                      <select aria-label="Tipo do túnel" value={f.kind} onChange={(e) => upd({ kind: e.target.value === "dynamic" ? "dynamic" : "local" })}>
-                        <option value="local">Local</option>
-                        <option value="dynamic">SOCKS5</option>
-                      </select>
-                      <input aria-label="Porta local" type="number" min={1} max={65535} placeholder="Porta local" value={f.bind_port || ""} onChange={(e) => upd({ bind_port: num(e.target.value) })} />
-                      {f.kind === "local" ? (
-                        <>
-                          <span aria-hidden="true">→</span>
-                          <input aria-label="Host de destino" placeholder="Host de destino" value={f.dest_host ?? ""} onChange={(e) => upd({ dest_host: e.target.value })} />
-                          <input aria-label="Porta de destino" type="number" min={1} max={65535} placeholder="Porta" value={f.dest_port || ""} onChange={(e) => upd({ dest_port: num(e.target.value) })} />
-                        </>
-                      ) : <span className="hint">proxy SOCKS5 em 127.0.0.1</span>}
-                      <button type="button" aria-label={`Remover túnel ${i + 1}`} onClick={() => set("forwards", (c.forwards ?? []).filter((_, j) => j !== i))}>×</button>
-                    </div>
+                    <fieldset className="fwd-card" role="group" aria-label={`Túnel ${i + 1}`} key={i}>
+                      <div className="fwd-grid">
+                        <label className="fwd-kind">Tipo
+                          <select aria-label="Tipo do túnel" value={f.kind} onChange={(e) => upd({ kind: e.target.value === "dynamic" ? "dynamic" : "local" })}>
+                            <option value="local">Local: leva uma porta daqui a um serviço</option>
+                            <option value="dynamic">SOCKS5: proxy que sai pelo servidor</option>
+                          </select>
+                        </label>
+                        {f.kind === "local" && (
+                          <label className="fwd-host">Endereço do serviço, como o servidor o enxerga
+                            <input aria-label="Host de destino" placeholder="ex.: db.interno ou 127.0.0.1" spellCheck={false} value={f.dest_host ?? ""} onChange={(e) => upd({ dest_host: e.target.value })} />
+                          </label>
+                        )}
+                        <label className="fwd-port">Porta neste computador
+                          <input aria-label="Porta local" type="number" min={1} max={65535} placeholder="ex.: 5433" value={f.bind_port || ""} onChange={(e) => upd({ bind_port: num(e.target.value) })} />
+                        </label>
+                        {f.kind === "local" && (
+                          <label className="fwd-port">Porta do serviço
+                            <input aria-label="Porta de destino" type="number" min={1} max={65535} placeholder="ex.: 5432" value={f.dest_port || ""} onChange={(e) => upd({ dest_port: num(e.target.value) })} />
+                          </label>
+                        )}
+                      </div>
+                      <p className="hint fwd-sum">
+                        {f.kind === "local"
+                          ? <>Quem conectar em <code>127.0.0.1:{f.bind_port || "…"}</code> neste computador chega em <code>{f.dest_host?.trim() || "…"}:{f.dest_port || "…"}</code>, <b>a partir do servidor</b>. Para um serviço que roda no próprio servidor, use <code>127.0.0.1</code>.</>
+                          : <>Configure o navegador ou o programa para usar o proxy SOCKS5 <code>127.0.0.1:{f.bind_port || "…"}</code>; o tráfego sai pelo servidor.</>}
+                      </p>
+                      <button type="button" className="fwd-remove" aria-label={`Remover túnel ${i + 1}`} onClick={() => set("forwards", (c.forwards ?? []).filter((_, j) => j !== i))}>Remover túnel</button>
+                    </fieldset>
                   );
                 })}
                 <div>
