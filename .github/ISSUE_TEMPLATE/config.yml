@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Manual do usuário
+    url: https://elhonda.github.io/ssh-remote/
+    about: Guia passo a passo com capturas de tela; muitas dúvidas já têm resposta lá (capítulo de dúvidas frequentes).
+  - name: Relatar uma vulnerabilidade de segurança
+    url: https://github.com/ElHonda/ssh-remote/security/advisories/new
+    about: Use o relato privado; não abra uma issue pública.

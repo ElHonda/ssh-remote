@@ -1,14 +1,84 @@
 # SSH Remote
 
-Gerenciador de conexões SSH (SSH-2): árvore de pastas, abas e painéis divididos, cofre de
-senhas e importação de `confCons.xml`. Tauri 2 + React + xterm.js.
+[![Licença: GPL-3.0-only](https://img.shields.io/badge/licen%C3%A7a-GPL--3.0--only-blue.svg)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/ElHonda/ssh-remote?display_name=tag)](https://github.com/ElHonda/ssh-remote/releases/latest)
+[![Plataformas](https://img.shields.io/badge/plataformas-Windows%20%7C%20Linux%20%7C%20macOS-lightgrey.svg)](#instalação)
+[![Manual](https://img.shields.io/badge/manual-online-brightgreen.svg)](https://elhonda.github.io/ssh-remote/)
 
-**Projeto independente.** A interface e a organização lembram o mRemoteNG, e o aplicativo
-importa o export XML dele por compatibilidade — não é fork nem produto oficial do mRemoteNG.
+**Gerenciador de conexões SSH para o desktop**: uma árvore de pastas com herança de configuração, sessões em abas e
+painéis livres, cofre de senhas cifrado, arquivos por SFTP, túneis e muito mais. Feito com
+[Tauri 2](https://tauri.app/), React e [xterm.js](https://xtermjs.org/).
 
-## Desenvolvimento (mise)
+![Janela principal do SSH Remote](docs/manual/img/01-janela-principal.png)
+
+> **Projeto independente.** A interface e a organização lembram o mRemoteNG e o aplicativo importa o export XML dele
+> por compatibilidade, mas **não é fork nem produto oficial** do mRemoteNG. Só **SSH-2** é suportado.
+
+## Recursos
+
+**Conexões**
+- **Árvore de pastas** com busca, cores, arrastar e soltar, e **herança por campo** (usuário, porta, autenticação, jump host, reconexão, script de inicialização, prefixo/sufixo de host).
+- **Conexão rápida** (`user@host:porta`), duplicar, abrir uma pasta inteira em grade e **reabrir** a última sessão.
+- **Importar** do mRemoteNG (`confCons.xml`, com prévia) e do `~/.ssh/config`; **exportar** em JSON (sem senhas).
+- **Sincronizar entre computadores** por uma pasta compartilhada (arquivo cifrado, mesclagem sem perder dados).
+
+**Sessões**
+- **Abas, painéis divididos, painéis flutuantes e janelas separadas**; layout salvo e restaurado.
+- **Reconexão automática** com espera crescente, **transmissão de digitação** para vários terminais, busca no terminal e **snippets**.
+- **Assistente de comandos**: sugestão a partir do que você já digitou e autocompletar com **Ctrl+Espaço** (só do que deu certo, só neste computador).
+- **Script de inicialização** por conexão ou pasta e **logs de sessão** em arquivo.
+- **Temas completos** (Dracula, Nord, Solarized, Gruvbox…), tema personalizado e **temas importáveis**; esquemas de cores e fonte do terminal à parte.
+
+**Arquivos e rede**
+- **SFTP** em lista ou **dois painéis** (estilo WinSCP): enviar, baixar, copiar entre servidores, mover, permissões, **editar arquivo remoto**, sincronizar pastas.
+- **Túneis**: local (`-L`) e proxy **SOCKS5** (`-D`) por conexão.
+
+**Segurança**
+- **Cofre** cifrado (Argon2id + XChaCha20-Poly1305) com senha mestra, que pode ser lembrada no cofre do sistema.
+- Senha, **chave privada** (passphrase pedida na hora, nunca salva), **agente SSH** (OpenSSH e Pageant no Windows), **keyboard-interactive/2FA** e **jump hosts** encadeados.
+- **Chave de host** verificada antes de qualquer credencial; desconhecida ou alterada aborta a conexão.
+
+Um guia passo a passo, com capturas de tela de cada recurso, está no **[manual do usuário](https://elhonda.github.io/ssh-remote/)** (também embutido no aplicativo: tecla **F1**).
+
+## Instalação
+
+Baixe o instalador da sua plataforma na página de **[Releases](https://github.com/ElHonda/ssh-remote/releases/latest)**:
+
+| Sistema | Arquivo |
+|---|---|
+| **Windows** (10/11, 64 bits) | instalador `…_x64-setup.exe`, `.msi` ou o executável solto `…_portable.exe` |
+| **Linux** | `.deb`, `.rpm` ou `.AppImage` |
+| **macOS** (Apple Silicon) | `.dmg` ou `.app.zip` (experimental: ainda sem validação em Mac) |
+
+Cada plataforma tem um `SHA256SUMS-<plataforma>.txt` para conferir os downloads (`sha256sum -c SHA256SUMS-linux.txt`).
+
+> Os instaladores **ainda não são assinados**: o Windows mostra o aviso do SmartScreen e o macOS, o do Gatekeeper.
+> Quem prefere pode [compilar a partir do código](#desenvolvimento).
+
+## Primeiros passos
+
+1. Abra o aplicativo e **crie o cofre** (senha mestra) quando ele pedir.
+2. Crie uma **pasta** e uma **conexão** (botões da barra lateral) ou **importe** o `confCons.xml` do mRemoteNG / o `~/.ssh/config`.
+3. Dê **duplo clique** na conexão para abrir a sessão; na primeira vez, confira a **impressão digital** do servidor.
+4. Arraste abas para dividir a tela e use o menu do botão direito para **arquivos (SFTP)**, **túneis** e mais.
+
+## Documentação
+
+| | |
+|---|---|
+| [Manual do usuário](https://elhonda.github.io/ssh-remote/) | guia completo, com capturas ([PDF](https://elhonda.github.io/ssh-remote/manual.pdf) e [Markdown](docs/manual/MANUAL.md)) |
+| [Como o aplicativo se comporta](docs/FUNCIONAMENTO.md) | autenticação, reconexão, herança por pasta e importação |
+| [Temas](docs/temas/README.md) | formato `ssh-remote-theme` para criar e importar temas |
+| [Compilar e distribuir](docs/COMPILAR.md) | Windows, GitHub Actions e a publicação do manual |
+| [Como o manual é gerado](docs/README.md) | cenários do Playwright que tiram as capturas |
+
+## Desenvolvimento
+
+Requisitos: [mise](https://mise.jdx.dev/) (instala Node 22 e Rust stable). No Windows, instale também o WebView2 e as
+Build Tools do Visual Studio (C++); veja [`docs/COMPILAR.md`](docs/COMPILAR.md).
 
 ```bash
+git clone https://github.com/ElHonda/ssh-remote.git && cd ssh-remote
 mise trust && mise install   # Node 22 e Rust stable
 mise run setup-linux         # só Linux (Debian/Ubuntu): libs do Tauri via apt, usa sudo
 mise run doctor              # confere os pré-requisitos; indica o comando para outras distros
@@ -21,130 +91,58 @@ mise run dev                 # app com hot reload
 | `mise run dev` | Tauri + Vite em desenvolvimento |
 | `mise run web` | só o frontend no navegador (sem backend) |
 | `mise run test` | testes Rust + frontend |
-| `mise run test:ssh` | integração SSH contra sshd local descartável |
+| `mise run test:e2e` | cenários de interface no navegador, com o backend simulado |
+| `mise run test:ssh` | integração SSH contra um sshd local descartável |
 | `mise run test:docker` | integração SSH contra contêineres Docker: salto + alvo interno, quedas, reconexão, 50 sessões simultâneas, vazamento de descritores, E/S grande |
 | `mise run check` | tsc, clippy e fmt |
 | `mise run docs` | gera o manual do usuário (Playwright) |
 | `mise run docs:check` | confere o gerador do manual e o contrato do backend simulado |
 | `mise run docs:status` | falha se o manual estiver desatualizado (o `build` exige que esteja em dia) |
 | `mise run build` | instaladores |
+| `mise run clean` | remove artefatos de compilação |
 
-Windows: instale o WebView2 e as Build Tools do Visual Studio (C++); `setup-linux` não se aplica.
+**Estrutura**
 
-## Autenticação e conexão
-
-- Senha (cofre), chave privada (com passphrase pedida na hora, nunca salva) ou agente SSH (Linux/macOS).
-- Jump host: escolha outra conexão como salto; a cadeia é verificada salto a salto (cada host key é checada antes de autenticar).
-- **Reconexão:** se a sessão cair, uma faixa sobre o terminal mostra o motivo e o botão **Reconectar** (ou Enter no terminal). O histórico da tela é preservado.
-  - Por conexão, **Reconectar automaticamente se a conexão cair** tenta de novo com espera crescente (1, 2, 4, 8, 15 e 30 s; no máximo 6 tentativas) e mostra a contagem regressiva, com **Agora** e **Cancelar**.
-  - Só quedas de rede são repetidas sozinhas. Fim normal do shell (`exit`), autenticação recusada, chave de host alterada e cofre bloqueado nunca são repetidos.
-- **Layout automático:** as abas e painéis são salvos sozinhos em `workspace.json`. Ao abrir o app, uma faixa oferece **Reabrir** a última sessão ou **Descartar**; nada é regravado antes dessa escolha. Conexões excluídas nesse meio-tempo são omitidas.
-
-## Conexões
-
-- Ao criar uma conexão você escolhe a pasta; o padrão é a pasta selecionada na árvore.
-- **Conexão rápida:** digite `user@host:porta` (ou cole `ssh user@host -p 2222`) no campo de busca e dê Enter; abre o diálogo já preenchido, com "Conectar ao salvar" marcado.
-
-## Compilar para Windows
-
-Compile **no próprio Windows** (10 ou 11, 64 bits); compilar cruzado a partir do Linux não é suportado.
-
-1. Instale o **Visual Studio Build Tools** com a carga de trabalho *Desenvolvimento para desktop com C++* (traz o MSVC e o Windows SDK).
-2. O **WebView2** já vem no Windows 11 e no Windows 10 atualizado; o instalador baixa se faltar.
-3. Instale o mise (`winget install jdx.mise`) e, na pasta do projeto:
-
-```powershell
-mise trust; mise install      # Node 22 e Rust (toolchain MSVC)
-mise run build                # npm install, tsc, vite, cargo release e os instaladores
-```
-
-Sem mise: instale Node 22 e o Rust (`rustup`, host `x86_64-pc-windows-msvc`) e rode `npm install; npm run tauri build`.
-
-Os arquivos saem em `src-tauri\target\release\`:
-
-| Arquivo | O que é |
+| Pasta | O que tem |
 |---|---|
-| `bundle\nsis\SSH Remote_<versão>_x64-setup.exe` | instalador (NSIS) |
-| `bundle\msi\SSH Remote_<versão>_x64_en-US.msi` | instalador MSI |
-| `ssh-remote.exe` | o executável solto (roda sem instalar) |
+| `src/` | frontend (React + TypeScript): componentes, `lib/` (regras puras e testadas) e estilos |
+| `src-tauri/` | backend em Rust: SSH (`russh`), SFTP, cofre, importadores, túneis, sincronização, temas |
+| `e2e/` | cenários de interface (Playwright) contra o backend simulado |
+| `docs/` | manual (gerado), exemplos de temas e guias; `docs/mock` é o backend simulado |
+| `scripts/` | automações de CI e de versão |
+| `tests/` | dados fictícios (fixtures) dos testes |
 
-- Só o instalador `.exe`: `npm run tauri build -- --bundles nsis`. Para testar sem empacotar: `npm run tauri dev`.
-- A primeira compilação leva de 5 a 15 minutos e baixa WiX e NSIS do GitHub. Não precisa instalar o NASM (a feature `prebuilt-nasm` do `aws-lc-sys` cobre isso).
-- `mise run build` exige o manual em dia (`docs:status`); para pular essa checagem, use `npm run tauri build`.
-- Sem **assinatura de código**, o Windows mostra o aviso do SmartScreen ao instalar. Para distribuir, assine com um certificado (`bundle.windows.certificateThumbprint` no `tauri.conf.json`).
-- No Windows o **agente SSH não é suportado** (use senha ou chave privada). Os dados ficam em `%APPDATA%\ssh-remote\`.
-- Para trocar o ícone: edite `src-tauri/icons/icon-source.svg` (ou use um PNG 1024×1024) e rode `npm run icons`.
+## Contribuindo
 
-## Compilar pelo GitHub Actions
+Contribuições são bem-vindas: relatar um problema, sugerir uma melhoria, corrigir algo ou escrever um tema. Leia o
+**[guia de contribuição](CONTRIBUTING.md)** (como preparar o ambiente, o que rodar antes de abrir um pull request e as
+regras do projeto). Para abrir uma issue, use os [modelos](https://github.com/ElHonda/ssh-remote/issues/new/choose).
 
-O workflow **Compilar instaladores** (`.github/workflows/build.yml`) gera os instaladores de
-Windows, Linux e macOS nos servidores do GitHub. Ele roda **somente por acionamento manual**:
-não dispara em push, pull request nem por agenda.
+## Segurança e privacidade
 
-No GitHub: **Actions → Compilar instaladores → Run workflow** e preencha:
+- O botão **Testar** só autentica e desconecta; nenhum comando é executado no host.
+- O aplicativo **só escreve no servidor por ação sua**: o que você digita no terminal, o script de inicialização que você
+  mesmo escreveu e as operações de SFTP que você aciona (enviar, editar, mover, apagar, permissões).
+- **Arquivos importados nunca trazem scripts**, e **temas são só dados** (cores): nada neles é executado.
+- Senhas ficam **só no cofre** cifrado, nunca em `connections.json`. SSH-1 é importado e marcado, mas não conecta.
+- Os **logs de sessão** e o **histórico de comandos** ficam em texto no seu computador (o log é criado só com acesso do seu usuário); o aviso e as opções de desligar estão nas Preferências.
 
-| Campo | O que é |
+Encontrou uma vulnerabilidade? **Não abra uma issue pública**: siga a [política de segurança](SECURITY.md).
+
+### Onde ficam os dados
+
+| Sistema | Pasta |
 |---|---|
-| `version` | versão no formato `X.Y.Z` (ex.: `1.2.3`). Vai para o nome do instalador e para a tela Sobre. Um `v` inicial é aceito e removido. |
-| `platform` | `all` (Windows, Linux e macOS), `windows`, `linux` ou `macos` |
-| `publish` | marcado, cria um **rascunho de Release** `v<versão>` com os instaladores (só se todas as plataformas pedidas compilarem), ou adiciona aos assets se o release já existir |
+| Linux | `~/.config/ssh-remote/` |
+| Windows | `%APPDATA%\ssh-remote\` |
+| macOS | `~/Library/Application Support/ssh-remote/` |
 
-Saídas (aba do run, em *Artifacts*, guardadas por 14 dias; o resumo do run lista tamanhos):
-
-| Plataforma | Arquivos |
-|---|---|
-| Windows | instalador `.exe` (NSIS), `.msi` e o executável solto `…_portable.exe` |
-| Linux | `.deb`, `.rpm` e `.AppImage` |
-| macOS | `.dmg` e `.app.zip` (sem assinatura Apple) |
-| Cada uma | `SHA256SUMS-<plataforma>.txt` |
-
-Como funciona: um job barato em Linux valida a versão e a plataforma, confere que o manual está em dia e roda os testes do
-frontend **antes** de gastar minutos nas outras plataformas; depois cada plataforma estampa a versão (`npm run version:set -- 1.2.3`,
-que altera `package.json`, `tauri.conf.json` e `Cargo.toml` só no ambiente do workflow), compila e empacota. As entradas
-chegam aos scripts por variáveis de ambiente, e as permissões são só de leitura (escrita apenas no job da Release).
-
-- Repositório **público**: os runners padrão são gratuitos. **Privado** na conta Free: US$ 12 de computação por mês (o Windows
-  custa mais por minuto que o Linux; veja a página de cobrança do GitHub).
-- Os instaladores **não são assinados**: o Windows mostra o aviso do SmartScreen; no macOS o Gatekeeper avisa porque o
-  build sai **sem assinatura Apple** (adequado para teste e distribuição informal).
-- A Release é criada como **rascunho**; revise e publique no GitHub.
-
-## Manual do usuário
-
-O manual com capturas de tela fica em [`docs/manual/`](docs/manual/MANUAL.md) (também em HTML e PDF), é **versionado** com o código e **embutido no aplicativo**: menu **Ajuda** (botão **?** da barra de ferramentas, ou **F1**). Ele é **gerado** por `mise run docs`. Como funciona e como atualizá-lo: [`docs/README.md`](docs/README.md).
-
-## Pastas e herança
-
-- Cada **pasta** pode definir padrões: usuário, porta, autenticação (senha, chave ou agente), jump host e reconexão automática.
-- Cada **conexão** tem, por campo, **Herdar da pasta**. Vale o valor da pasta mais próxima (subindo a partir da pasta que a contém) que define o campo; pastas que não o definem deixam o valor passar. Se nenhuma define, vale o valor da própria conexão.
-- A senha padrão de uma pasta fica no cofre (sob o id da pasta), nunca no `connections.json`.
-- O cálculo é feito só no backend (`src-tauri/src/resolve.rs`), o mesmo que decide as credenciais usadas para conectar.
-- Um jump host herdado nunca aponta para a própria conexão (o bastião dentro da pasta não passa por si).
-
-## Importar do mRemoteNG
-
-Compatibilidade de arquivo com o export do mRemoteNG (projeto independente; veja o início deste README).
-Escolha o arquivo e veja a **prévia** antes de gravar. Os `Id` do mRemoteNG são estáveis, então reimportar o mesmo arquivo reconhece o que já existe:
-
-- **Só adicionar o novo** (padrão): o que já existe aqui não é tocado.
-- **Adicionar e atualizar**: itens existentes recebem nome, endereço, porta, usuário e herança do arquivo; chave, agente, jump host e reconexão automática daqui são mantidos, assim como a posição na árvore.
-- Os `Inherit*` do mRemoteNG (usuário, porta, senha) viram herança de pasta. Valores de pasta que nenhuma conexão herda (o mRemoteNG grava a porta 3389 em toda pasta) são descartados.
+Ali ficam `connections.json`, `known_hosts.json`, `vault.json` (senhas cifradas), `settings.json`, `workspace.json`,
+`history.json`, `snippets.json`, a pasta `themes/` e, por padrão, `logs/`.
 
 ## Licença
 
-Copyright (C) 2026 Ernane Helder Rodrigues.
+Copyright © 2026 Ernane Helder Rodrigues.
 
-Este projeto é software livre sob a **GNU GPL versão 3 apenas** (`GPL-3.0-only`). O texto completo está em [`LICENSE`](LICENSE).
-
-Pull requests e outras contribuições são aceitas sob os mesmos termos da GPL-3.0-only.
-
-## Dados
-
-Em `~/.config/ssh-remote/` (Linux): `connections.json`, `known_hosts.json`, `vault.json`
-(senhas cifradas com Argon2id + XChaCha20-Poly1305). Senhas nunca ficam em `connections.json`.
-
-## Segurança
-
-- O botão **Testar** só autentica e desconecta; nenhum comando é executado no host.
-- Chave de host desconhecida ou alterada aborta a conexão antes de enviar credenciais.
-- SSH-1 é importado e marcado, mas não conecta (removido do OpenSSH 7.6).
+Este projeto é software livre sob a **GNU GPL versão 3 apenas** (`GPL-3.0-only`). O texto completo está em
+[`LICENSE`](LICENSE). Contribuições são aceitas sob os mesmos termos.

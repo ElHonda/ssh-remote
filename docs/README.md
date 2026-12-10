@@ -16,6 +16,8 @@ a interface de verdade e tiram as capturas. Assim ele pode ser refeito a cada mu
 
 **Não edite** esses arquivos: edite os capítulos e gere de novo.
 
+O HTML e o PDF também são publicados no **GitHub Pages** (<https://elhonda.github.io/ssh-remote/>) pelo workflow `.github/workflows/pages.yml`, a cada alteração de `docs/manual/` no `main`.
+
 ## Gerar
 
 ```bash
