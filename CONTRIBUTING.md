@@ -1,0 +1,60 @@
+# Contribuindo com o SSH Remote
+
+Obrigado pelo interesse! Este guia explica como relatar problemas, propor mudanças e preparar um pull request.
+
+## Antes de começar
+
+- **Dúvida ou ideia?** Procure nas [issues](https://github.com/ElHonda/ssh-remote/issues) (há uma lista do que falta). Se não existir, abra uma.
+- **Encontrou um bug?** Use o modelo de *Relato de problema*. Informe o sistema, a versão e os passos para reproduzir. **Nunca cole senhas, chaves, hosts internos ou dados de produção**: troque por valores fictícios.
+- **Vulnerabilidade de segurança?** **Não** abra uma issue pública: veja a [política de segurança](SECURITY.md).
+- **Mudança grande?** Abra uma issue antes, para alinharmos a ideia e evitar trabalho perdido.
+
+## Preparando o ambiente
+
+```bash
+git clone https://github.com/ElHonda/ssh-remote.git && cd ssh-remote
+mise trust && mise install   # Node 22 e Rust stable
+mise run setup-linux         # só Linux (Debian/Ubuntu); outras distros: mise run doctor
+mise run dev                 # app com hot reload
+```
+
+As tarefas (`mise run test`, `check`, `docs`…) estão no [README](README.md#desenvolvimento). No Windows, veja [`docs/COMPILAR.md`](docs/COMPILAR.md).
+
+## Fluxo de trabalho
+
+1. Faça um fork (ou, tendo acesso, um branch) a partir do `main`, com um nome que explique a mudança (ex.: `fix/rolagem-ao-trocar-de-aba`).
+2. Faça commits pequenos e **por contexto** (backend, frontend, testes, documentação), em **mensagens semânticas em português**:
+   `feat(arquivos): …`, `fix(terminal): …`, `docs(manual): …`, `test(e2e): …`, `refactor(…)`, `chore(…)`. Commits **assinados** são bem-vindos.
+3. Abra o pull request contra o `main` e descreva **o que mudou, por quê e como foi verificado**. Use `Closes #N` para as issues que ele resolve.
+
+## O que rodar antes de abrir o pull request
+
+```bash
+npx tsc --noEmit && npx tsc -p docs/tsconfig.json && npx tsc -p scripts/tsconfig.json   # tipos
+npx vitest run                                                                         # testes do frontend
+(cd src-tauri && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test)
+npx vite build && npx tsx e2e/dock-tree.ts                                              # cenários de interface (backend simulado)
+mise run docs                                                                          # se a interface ou os capítulos mudaram
+npx tsx docs/status.ts                                                                 # deve dizer que o manual está em dia
+```
+
+- **Testes novos** acompanham o código novo: regras em `src/lib` (vitest), Rust (`cargo test`) e comportamento de interface (cenário em `e2e/dock-tree.ts`, com o backend simulado em `docs/mock/tauri-mock.js` atualizado quando um comando muda).
+- Os testes de **integração SSH** (`mise run test:ssh`, `mise run test:docker`) usam um sshd local ou contêineres **descartáveis**: nunca aponte testes para servidores reais.
+- O **manual é gerado** (`mise run docs`): edite os capítulos em `docs/chapters/`, não os arquivos de `docs/manual/`, e inclua a saída gerada no commit.
+- O teste `scripts/ci/collect.test.ts` (macOS) exige o comando `zip`; em ambientes sem ele, esse único teste falha (veja a issue #19).
+
+## Regras do projeto
+
+- **Nada é executado no servidor sem ação explícita do usuário.** O aplicativo não roda comandos no host por conta própria: só o que o usuário digita, o script de inicialização que ele escreveu e as operações de SFTP que ele aciona. Uma funcionalidade nova que escreva no host precisa de confirmação clara e dizer o que vai acontecer.
+- **Segredos:** senhas só no cofre; nunca em arquivos de configuração, logs ou mensagens de erro. Importações de terceiros **nunca** trazem scripts, e arquivos de tema são **só dados** (cores validadas).
+- **Dados reais não entram no repositório.** Para exemplos e testes use dados fictícios em `tests/fixtures/` (o `.gitignore` já protege exports do mRemoteNG na raiz).
+- **Rust:** `cargo clippy -D warnings` limpo e sem `unwrap` em dados externos. **Frontend:** regras de negócio em funções puras em `src/lib` com testes.
+- Texto da interface e do manual em **português do Brasil**.
+
+## Temas
+
+Quer criar ou compartilhar um tema? O formato é simples e documentado em [`docs/temas/README.md`](docs/temas/README.md); abra um pull request com o arquivo em `docs/temas/` ou uma issue com o tema anexado.
+
+## Licença
+
+Ao contribuir, você concorda que sua contribuição seja licenciada sob a **GPL-3.0-only**, como o restante do projeto (veja [`LICENSE`](LICENSE)).
