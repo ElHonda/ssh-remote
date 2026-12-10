@@ -14,6 +14,7 @@ pub mod ssh;
 pub mod store;
 pub mod sync;
 pub mod target;
+pub mod themes;
 pub mod vault;
 
 pub fn run() {
@@ -90,6 +91,10 @@ pub fn run() {
             commands::fs_list,
             commands::fs_mkdir,
             commands::fs_rename,
+            commands::themes_list,
+            commands::themes_import,
+            commands::themes_remove,
+            commands::themes_open_folder,
             commands::sftp_edit_open,
             commands::sftp_edit_status,
             commands::sftp_edit_save,
