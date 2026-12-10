@@ -7,8 +7,9 @@ import type { LogFormat } from "../types";
 import { SyncSection } from "./SyncSection";
 import { useSettings } from "../lib/settings-context";
 import { FONT_FAMILIES, MAX_FONT_SIZE, MIN_FONT_SIZE, fontStack } from "../lib/settings";
-import { SCHEMES, resolveScheme } from "../lib/terminal-schemes";
-import type { ThemePref } from "../types";
+import { allSchemes, resolveScheme } from "../lib/terminal-schemes";
+import { ThemePicker } from "./ThemePicker";
+import { subscribeThemes, themesRevision } from "../lib/external-themes";
 import { MOUSE_MODES } from "../lib/terminal-mouse";
 import { commandHistory } from "../lib/history-store";
 import type { CommandAssistMode } from "../types";
@@ -34,11 +35,6 @@ const LOG_FORMATS: { id: LogFormat; label: string; hint: string }[] = [
   { id: "raw", label: "Bruto", hint: "Os bytes exatamente como o terminal recebeu, com os códigos de controle (serve para reproduzir a sessão)." },
 ];
 
-const THEME_OPTIONS: { id: ThemePref; label: string }[] = [
-  { id: "dark", label: "Escuro" },
-  { id: "light", label: "Claro" },
-  { id: "system", label: "Sistema" },
-];
 
 /** Amostra do esquema escolhido: texto, cores ANSI e seleção, como ficaria no terminal. */
 function SchemePreview({ id, size, family }: { id: string; size: number; family: string }) {
@@ -84,6 +80,7 @@ export function PreferencesDialog({ vault, onForgetVault, onClearHistory, onMana
   const refreshLogs = () => void api.logsInfo().then(setLogs).catch(() => setLogs(null));
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(refreshLogs, [settings.log_dir]);
+  useSyncExternalStore(subscribeThemes, themesRevision); // a lista de esquemas do terminal inclui os de temas importados
   const remembered = useSyncExternalStore((cb) => commandHistory.onChange(cb), () => commandHistory.size());
 
   useEffect(() => {
@@ -113,24 +110,12 @@ export function PreferencesDialog({ vault, onForgetVault, onClearHistory, onMana
             <div className="prefs-panel" role="tabpanel" id="prefs-panel-appearance" aria-labelledby="prefs-tab-appearance">
           <section>
             <h4>Tema da interface</h4>
-            <div className="fld">
-              <span className="lbl">Tema</span>
-              <div className="seg" role="radiogroup" aria-label="Tema da interface">
-                {THEME_OPTIONS.map((o) => (
-                  <button
-                    key={o.id} type="button" role="radio" aria-checked={settings.theme === o.id}
-                    className={settings.theme === o.id ? "on" : ""} onClick={() => update({ theme: o.id })}
-                  >
-                    {o.label}
-                  </button>
-                ))}
-              </div>
-              <p className="hint">
-                {settings.theme === "system"
-                  ? "Acompanha o tema do sistema operacional. Vale para a árvore, os menus e o resto da interface — não obriga o esquema do terminal."
-                  : "Vale para a árvore, os menus e o resto da interface. O esquema de cores do terminal é escolhido à parte, abaixo."}
-              </p>
-            </div>
+            <ThemePicker />
+            <p className="hint">
+              {settings.theme === "system"
+                ? "Acompanha o tema do sistema operacional (SSH Remote escuro ou claro). Vale para a árvore, os menus e o resto da interface; não obriga o esquema do terminal."
+                : "Vale para a árvore, os menus e o resto da interface. O esquema de cores do terminal é escolhido à parte, abaixo."}
+            </p>
           </section>
           <section>
             <h4>Cores e fonte do terminal</h4>
@@ -138,7 +123,7 @@ export function PreferencesDialog({ vault, onForgetVault, onClearHistory, onMana
               <label>Esquema de cores
                 <select value={settings.terminal_scheme} onChange={(e) => update({ terminal_scheme: e.target.value })}>
                   <option value="auto">Automático (segue o tema)</option>
-                  {SCHEMES.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
+                  {allSchemes().map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
                 </select>
               </label>
               <label>Tamanho da fonte

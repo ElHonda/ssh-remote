@@ -39,7 +39,7 @@
     exports: {}, // caminho -> conteúdo do arquivo exportado (o "disco" dos cenários de exportar/importar)
     log: [],
     // SFTP: sessões abertas, sistema de arquivos falso por conexão, arquivos "locais", transferências e histórico de operações
-    logFiles: [], logOps: [], opened: [], sftps: new Map(), edits: new Map(), fsByConn: new Map(), sftpLog: [], localFiles: new Map(), localSizes: {}, transfers: new Map(), transferDelay: 30,
+    logFiles: [], logOps: [], opened: [], sftps: new Map(), edits: new Map(), themeOps: [], fsByConn: new Map(), sftpLog: [], localFiles: new Map(), localSizes: {}, transfers: new Map(), transferDelay: 30,
   };
   const sftpFs = (connId) => {
     if (!mem.fsByConn.has(connId)) {
@@ -391,6 +391,40 @@
     import_preview: previewImport,
     export_connections: ({ path, nodeId }) => { const roots = exportNodes(nodeId); mem.exports[path] = JSON.stringify({ format: "ssh-remote-connections", version: 1, roots }); return countNodes(roots); },
     // O «arquivo» do script vem de `__MOCK_SEED__.scriptFile` (texto) para os cenários.
+    // Temas externos: o «arquivo» vem de `__mock.setExport(caminho, texto)`; entende o formato próprio e um esquema do Windows Terminal.
+    themes_list: () => ({ dir: "/home/usuario/.config/ssh-remote/themes", themes: clone(disk.themes ?? []), errors: clone(disk.themeErrors ?? []) }),
+    themes_import: ({ path }) => {
+      if (!(path in mem.exports)) throw typed("message", { message: "No such file or directory (os error 2)" });
+      let v;
+      try { v = JSON.parse(mem.exports[path]); } catch { throw typed("message", { message: "formato de tema não reconhecido (use .json do SSH Remote ou do Windows Terminal, .yaml do Base16 ou .itermcolors)" }); }
+      const slug = (n) => n.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "tema";
+      const hex = (c) => (typeof c === "string" && /^#[0-9a-f]{6}$/i.test(c) ? c.toLowerCase() : null);
+      let theme;
+      if (v.format === "ssh-remote-theme") {
+        if (!v.name || !v.ui || !hex(v.ui.bg) || !hex(v.ui.fg) || !hex(v.ui.accent)) throw typed("message", { message: "falta ui.bg, ui.fg ou ui.accent (cores #rrggbb)" });
+        theme = { name: v.name, author: v.author ?? null, kind: v.kind === "light" ? "light" : "dark", ui: v.ui, terminal: v.terminal ?? null };
+      } else if (v.background && v.foreground) {
+        const t = { background: v.background, foreground: v.foreground, cursor: v.cursorColor ?? v.foreground, selectionBackground: v.selectionBackground ?? v.foreground,
+          black: v.black, red: v.red, green: v.green, yellow: v.yellow, blue: v.blue, magenta: v.purple, cyan: v.cyan, white: v.white,
+          brightBlack: v.brightBlack, brightRed: v.brightRed, brightGreen: v.brightGreen, brightYellow: v.brightYellow, brightBlue: v.brightBlue, brightMagenta: v.brightPurple, brightCyan: v.brightCyan, brightWhite: v.brightWhite };
+        theme = { name: v.name ?? "Tema importado", author: null, kind: "dark", ui: { bg: v.background, fg: v.foreground, accent: v.blue }, terminal: t };
+      } else throw typed("message", { message: "formato de tema não reconhecido (use .json do SSH Remote ou do Windows Terminal, .yaml do Base16 ou .itermcolors)" });
+      const file = slug(theme.name) + ".sshr-theme.json";
+      const list = (disk.themes ?? []).filter((e) => e.file !== file);
+      const warnings = [];
+      if ((disk.themes ?? []).length !== list.length) warnings.push(`«${theme.name}» já existia e foi atualizado`);
+      if (!theme.terminal) warnings.push(`«${theme.name}» não traz cores de terminal: só a interface foi importada`);
+      const entry = { id: "ext:" + slug(theme.name), file, theme };
+      disk.themes = [...list, entry]; save();
+      mem.themeOps.push({ op: "import", file });
+      return { imported: [clone(entry)], warnings };
+    },
+    themes_remove: ({ id }) => {
+      if (!(disk.themes ?? []).some((e) => e.id === id)) throw typed("message", { message: "esse tema não está mais na pasta" });
+      disk.themes = disk.themes.filter((e) => e.id !== id); save();
+      mem.themeOps.push({ op: "remove", id });
+    },
+    themes_open_folder: () => { mem.themeOps.push({ op: "open" }); },
     save_text_file: ({ path, text }) => { mem.exports[path] = text; },
     load_text_file: ({ path }) => { if (!(path in mem.exports)) throw typed("message", { message: "No such file or directory (os error 2)" }); return mem.exports[path]; },
     read_script_file: ({ path }) => { if (/falta|inexistente/.test(path)) throw typed("message", { message: "No such file or directory (os error 2)" }); return (seed.scriptFile ?? "#!/bin/bash\ncd /var/log\nexport AMBIENTE=teste").replace(/\r\n/g, "\n").replace(/^#!.*\n/, ""); },
@@ -753,6 +787,8 @@
       }
     },
     blackout(on) { mem.blackout = !!on; },
+    themeOps: () => clone(mem.themeOps),
+    setThemeErrors(list) { disk.themeErrors = clone(list); save(); },
     touchEdit(name) { for (const e of mem.edits.values()) if (e.name === name) e.changed = true; },
     remoteChange(name) { for (const e of mem.edits.values()) if (e.name === name) { const n = epFs(e.sftpId).get(e.path); if (n) n.modified = (n.modified ?? 0) + 100; } },
     syncIncoming(conns, conflicts = []) { mem.syncIncoming = { conns: clone(conns), conflicts }; },
