@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   DockviewReact, type DockviewApi, type DockviewDidDropEvent, type DockviewDndOverlayEvent, type DockviewReadyEvent,
   type IWatermarkPanelProps,
@@ -56,7 +56,9 @@ import { CommandsDialog } from "./components/CommandsDialog";
 import { snippetNameFor } from "./lib/commands-manage";
 import { SettingsContext, type SettingsApi } from "./lib/settings-context";
 import { DEFAULT_SETTINGS, normalizeSettings } from "./lib/settings";
-import { applyTheme, cacheTheme, decoratePopoutDocument, resolveTheme, toggledTheme } from "./lib/theme";
+import { appliedTheme, applyResolvedTheme, cacheTheme, decoratePopoutDocument, resolveThemeId, type AppliedTheme } from "./lib/theme";
+import { counterpart, setCustomTheme } from "./lib/themes";
+import { reloadExternalThemes, subscribeThemes, themesRevision } from "./lib/external-themes";
 import { resolveScheme } from "./lib/terminal-schemes";
 import type { Connection, Effective, ImportPreview, MergeMode, Node, Settings, Snippet } from "./types";
 
@@ -154,7 +156,14 @@ export default function App() {
     bcastWasActive.current = active;
   }, [bcastMembers]);
   const [systemDark, setSystemDark] = useState(() => window.matchMedia?.("(prefers-color-scheme: dark)").matches ?? true);
-  const theme = resolveTheme(settings.theme, systemDark);
+  // O tema personalizado precisa estar registrado antes de resolver o tipo; os externos chegam depois, de forma assíncrona.
+  setCustomTheme(settings.custom_theme ?? null);
+  const themeId = resolveThemeId(settings.theme, systemDark);
+  // A lista de temas externos (arquivos da pasta de temas) chega de forma assíncrona e muda ao importar/remover.
+  const themesRev = useSyncExternalStore(subscribeThemes, themesRevision);
+  useEffect(() => { void reloadExternalThemes(); }, []);
+  const applied = useMemo(() => appliedTheme(themeId), [themeId, settings.custom_theme, themesRev]); // eslint-disable-line react-hooks/exhaustive-deps
+  const theme = applied.kind;
   const termScheme = resolveScheme(settings.terminal_scheme, theme).colors;
 
   // Segue o tema do sistema enquanto a preferência for "system".
@@ -167,15 +176,20 @@ export default function App() {
     return () => mq.removeEventListener("change", on);
   }, []);
   /** O atributo do tema fica no <html>; cada janela separada tem o seu, então ele é copiado para elas. */
-  const syncPopoutThemes = useCallback((api: DockviewApi | null, t: typeof theme, term: { background: string; foreground: string }) => {
+  const syncPopoutThemes = useCallback((api: DockviewApi | null, t: AppliedTheme, term: { background: string; foreground: string }) => {
     for (const g of api?.groups ?? []) {
       if (g.api.location.type !== "popout") continue;
       try { decoratePopoutDocument(g.api.getWindow().document, t, term); } catch { /* a janela já fechou */ }
     }
   }, []);
-  useEffect(() => { applyTheme(theme); cacheTheme(theme); syncPopoutThemes(dock.current, theme, termScheme); }, [theme, termScheme, syncPopoutThemes]);
-  const themeRef = useRef(theme);
-  themeRef.current = theme;
+  // Só aplica (e guarda no cache) quando o tema escolhido já é conhecido: antes disso vale o cache lido em `main.tsx`.
+  const themeKnown = settingsReady && !(settings.theme.startsWith("ext:") && themesRev === 0);
+  useEffect(() => {
+    if (!themeKnown) return;
+    applyResolvedTheme(applied); cacheTheme(applied); syncPopoutThemes(dock.current, applied, termScheme);
+  }, [applied, termScheme, themeKnown, syncPopoutThemes]);
+  const themeRef = useRef(applied);
+  themeRef.current = applied;
   const termSchemeRef = useRef(termScheme);
   termSchemeRef.current = termScheme;
   /** Tratador dos atalhos (definido mais abaixo); as janelas separadas também o ouvem. */
@@ -202,7 +216,7 @@ export default function App() {
     return () => { alive = false; off(); flush(); window.removeEventListener("beforeunload", flush); };
   }, [settingsReady, settings.command_assist]);
 
-  const settingsApi = useMemo<SettingsApi>(() => ({ settings, theme, update: updateSettings }), [settings, theme, updateSettings]);
+  const settingsApi = useMemo<SettingsApi>(() => ({ settings, theme, themeId, update: updateSettings }), [settings, theme, themeId, updateSettings]);
   const [tabMenu, setTabMenu] = useState<{ panelId: string; x: number; y: number; doc?: Document } | null>(null);
   const [nodeMenu, setNodeMenu] = useState<{ nodeId: string; x: number; y: number } | null>(null);
   const [termMenu, setTermMenu] = useState<{ panelId: string; x: number; y: number; doc?: Document } | null>(null);
@@ -1005,7 +1019,7 @@ export default function App() {
           <button title="Importar do ~/.ssh/config" aria-label="Importar do ~/.ssh/config" onClick={() => void startSshConfigImport()}><Icon name="sshconfig" /></button>
           <button
             title={theme === "dark" ? "Mudar para o tema claro" : "Mudar para o tema escuro"}
-            aria-label="Alternar tema" onClick={() => updateSettings({ theme: toggledTheme(theme) })}
+            aria-label="Alternar tema" onClick={() => updateSettings({ theme: counterpart(themeId) })}
           >
             <Icon name={theme === "dark" ? "sun" : "moon"} />
           </button>

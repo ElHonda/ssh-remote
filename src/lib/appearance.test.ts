@@ -1,7 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_SETTINGS, MAX_FONT_SIZE, MIN_FONT_SIZE, normalizeSettings } from "./settings";
 import { DEFAULT_SCHEME, SCHEMES, contrast, resolveScheme } from "./terminal-schemes";
-import { decoratePopoutDocument, resolveTheme, toggledTheme } from "./theme";
+import { appliedTheme, applyResolvedTheme, cacheTheme, decoratePopoutDocument, readCachedTheme, resolveTheme } from "./theme";
+import { TOKEN_NAMES, counterpart } from "./themes";
 
 const HEX = /^#[0-9a-f]{6}$/i;
 
@@ -58,7 +59,7 @@ describe("normalizeSettings", () => {
   });
   it("aceita valores válidos e rejeita os inválidos campo a campo", () => {
     const s = normalizeSettings({ theme: "light", terminal_scheme: "nord", terminal_font_size: 16, terminal_font_family: "Fira Code", confirm_close_session: false, terminal_mouse: "windows", command_assist: "session", command_scope: "global" });
-    expect(s).toEqual({ theme: "light", terminal_scheme: "nord", terminal_font_size: 16, terminal_font_family: "Fira Code", confirm_close_session: false, terminal_mouse: "windows", command_assist: "session", command_scope: "global", command_sort: "recent", session_log: true, log_format: "text", log_dir: "" });
+    expect(s).toEqual({ theme: "light", custom_theme: null, terminal_scheme: "nord", terminal_font_size: 16, terminal_font_family: "Fira Code", confirm_close_session: false, terminal_mouse: "windows", command_assist: "session", command_scope: "global", command_sort: "recent", session_log: true, log_format: "text", log_dir: "" });
     const bad = normalizeSettings({ theme: "roxo", terminal_scheme: "inexistente", terminal_font_size: "grande", terminal_font_family: "Comic Sans", confirm_close_session: "sim", terminal_mouse: "duplo-clique", command_assist: "tudo", command_scope: "galaxia" });
     expect(bad).toEqual(DEFAULT_SETTINGS);
   });
@@ -82,33 +83,100 @@ describe("tema", () => {
     expect(resolveTheme("light", true)).toBe("light");
   });
   it("alternar parte do que está na tela e vira escolha explícita", () => {
-    expect(toggledTheme("dark")).toBe("light");
-    expect(toggledTheme("light")).toBe("dark");
+    expect(counterpart("dark")).toBe("light");
+    expect(counterpart("light")).toBe("dark");
   });
 });
 
+const fakeDoc = (withBox = true) => {
+  const classes = new Set<string>(["dockview-theme-dark"]);
+  const vars = new Map<string, string>();
+  const box = { classList: { add: (...c: string[]) => c.forEach((x) => classes.add(x)), remove: (...c: string[]) => c.forEach((x) => classes.delete(x)) }, style: { setProperty: (k: string, v: string) => vars.set(k, v) } };
+  const rootVars = new Map<string, string>();
+  const doc = {
+    documentElement: { dataset: {} as Record<string, string>, style: { setProperty: (k: string, v: string) => rootVars.set(k, v), removeProperty: (k: string) => rootVars.delete(k) } },
+    getElementById: () => (withBox ? box : null),
+  } as unknown as Document;
+  return { doc, classes, vars, rootVars };
+};
+const fakeDocForTheme = () => fakeDoc(false);
+
 describe("janela separada: tema e fundo do terminal", () => {
-  const fakeDoc = (withBox = true) => {
-    const classes = new Set<string>(["dockview-theme-dark"]);
-    const vars = new Map<string, string>();
-    const box = { classList: { add: (...c: string[]) => c.forEach((x) => classes.add(x)), remove: (...c: string[]) => c.forEach((x) => classes.delete(x)) }, style: { setProperty: (k: string, v: string) => vars.set(k, v) } };
-    const doc = { documentElement: { dataset: {} as Record<string, string> }, getElementById: () => (withBox ? box : null) } as unknown as Document;
-    return { doc, classes, vars };
-  };
   it("põe o tema e o fundo/primeiro plano do esquema do terminal no contêiner", () => {
     const { doc, classes, vars } = fakeDoc();
-    decoratePopoutDocument(doc, "light", { background: "#112233", foreground: "#ddeeff" });
+    decoratePopoutDocument(doc, appliedTheme("light"), { background: "#112233", foreground: "#ddeeff" });
     expect(doc.documentElement.dataset.theme).toBe("light");
     expect([...classes].sort()).toEqual(["dockview-theme-light", "dockview-theme-sshr"]);
     expect(Object.fromEntries(vars)).toEqual({ "--term-bg": "#112233", "--term-fg": "#ddeeff" });
   });
   it("sem o esquema não mexe nas variáveis, e sem o contêiner só põe o tema", () => {
     const a = fakeDoc();
-    decoratePopoutDocument(a.doc, "dark");
+    decoratePopoutDocument(a.doc, appliedTheme("dark"));
     expect(a.vars.size).toBe(0);
     const b = fakeDoc(false);
-    decoratePopoutDocument(b.doc, "dark", { background: "#000000", foreground: "#ffffff" });
+    decoratePopoutDocument(b.doc, appliedTheme("dark"), { background: "#000000", foreground: "#ffffff" });
     expect(b.doc.documentElement.dataset.theme).toBe("dark");
+  });
+});
+
+describe("aplicar o tema ao documento", () => {
+  it("tema embutido do CSS: só tipo e id, sem variáveis inline", () => {
+    const { doc, rootVars } = fakeDocForTheme();
+    applyResolvedTheme(appliedTheme("dark"), doc);
+    expect([doc.documentElement.dataset.theme, doc.documentElement.dataset.uiTheme]).toEqual(["dark", "dark"]);
+    expect(rootVars.size).toBe(0);
+  });
+  it("tema derivado põe todos os tokens (e a janela separada recebe os mesmos)", () => {
+    const { doc, rootVars } = fakeDocForTheme();
+    applyResolvedTheme(appliedTheme("nord"), doc);
+    expect(doc.documentElement.dataset.uiTheme).toBe("nord");
+    expect([...rootVars.keys()].sort()).toEqual(TOKEN_NAMES.map((n) => `--${n}`).sort());
+    expect(rootVars.get("--bg")).toBe("#2e3440");
+    const pop = fakeDoc();
+    decoratePopoutDocument(pop.doc, appliedTheme("nord"));
+    expect(pop.rootVars.get("--bg")).toBe("#2e3440");
+    expect([...pop.classes]).toContain("dockview-theme-dark");
+  });
+  it("trocar para um tema do CSS remove as variáveis do anterior", () => {
+    const { doc, rootVars } = fakeDocForTheme();
+    applyResolvedTheme(appliedTheme("nord"), doc);
+    applyResolvedTheme(appliedTheme("light"), doc);
+    expect(rootVars.size).toBe(0);
+    expect(doc.documentElement.dataset.theme).toBe("light");
+  });
+});
+
+describe("cache do tema (localStorage)", () => {
+  const store = new Map<string, string>();
+  const stub = () => vi.stubGlobal("localStorage", { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v), removeItem: (k: string) => store.delete(k) });
+  afterEach(() => { vi.unstubAllGlobals(); store.clear(); });
+  it("guarda e devolve o tema resolvido (com as variáveis)", () => {
+    stub();
+    const t = appliedTheme("dracula");
+    cacheTheme(t);
+    expect(readCachedTheme()).toEqual(t);
+    cacheTheme(appliedTheme("light"));
+    expect(readCachedTheme()).toEqual({ id: "light", kind: "light", tokens: null });
+  });
+  it("entende o cache antigo (só «dark» ou «light») e ignora lixo", () => {
+    stub();
+    store.set("sshr.theme", "light");
+    expect(readCachedTheme()).toEqual({ id: "light", kind: "light", tokens: null });
+    for (const bad of ["", "{", "[]", '{"id":"x","kind":"roxo"}', '{"id":3,"kind":"dark"}', JSON.stringify({ id: "x", kind: "dark", tokens: { bg: "red" } })]) {
+      store.set("sshr.theme", bad);
+      expect(readCachedTheme(), bad).toBeNull();
+    }
+  });
+  it("recusa variáveis que não sejam cores (nada de texto livre vira CSS)", () => {
+    stub();
+    const t = appliedTheme("nord");
+    store.set("sshr.theme", JSON.stringify({ ...t, tokens: { ...t.tokens, bg: "#000; background: url(x)" } }));
+    expect(readCachedTheme()).toBeNull();
+  });
+  it("sem localStorage não quebra", () => {
+    vi.stubGlobal("localStorage", { getItem: () => { throw new Error("bloqueado"); }, setItem: () => { throw new Error("bloqueado"); } });
+    expect(readCachedTheme()).toBeNull();
+    expect(() => cacheTheme(appliedTheme("dark"))).not.toThrow();
   });
 });
 
