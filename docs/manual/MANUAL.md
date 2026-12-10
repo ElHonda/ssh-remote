@@ -1582,7 +1582,7 @@ Precisa acessar um banco de dados, um painel web ou outro serviço que só o ser
 
 ### 26.1 Criando túneis
 
-No formulário da conexão, abra a aba **Túneis** e use **Adicionar túnel**. O tipo **Local** leva uma **porta local** até um **host e porta** como o **servidor** os enxerga (por exemplo, o banco `db.interno:5432` aparece em `127.0.0.1:5433`). O tipo **SOCKS5** cria um **proxy local**: configure o navegador para usá-lo e o tráfego sai pelo servidor.
+No formulário da conexão, abra a aba **Túneis** e use **Adicionar túnel**. Em **Local**, preencha o **endereço do serviço** (como o **servidor** o enxerga, por exemplo `db.interno`, ou `127.0.0.1` para algo que roda no próprio servidor), a **porta neste computador** e a **porta do serviço**: o banco `db.interno:5432` passa a aparecer em `127.0.0.1:5433`. Um resumo embaixo de cada túnel confirma o caminho. O tipo **SOCKS5** cria um **proxy local**: configure o navegador para usá-lo e o tráfego sai pelo servidor.
 
 ![Criando túneis](img/26-criar.png)
 
