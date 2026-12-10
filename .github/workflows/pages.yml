@@ -1,0 +1,45 @@
+# Publica o manual do usuário (docs/manual) no GitHub Pages.
+#
+# O manual é gerado por `mise run docs` e versionado no repositório; este workflow só o publica. Roda quando o
+# manual muda no `main` e também por acionamento manual (Actions > "Publicar o manual" > Run workflow).
+# Requer Settings > Pages > Source: "GitHub Actions" (já configurado neste repositório).
+name: Publicar o manual
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "docs/manual/**"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+# Só leitura por padrão; o job de publicação pede o que precisa para si.
+permissions:
+  contents: read
+
+# Uma publicação por vez; uma em andamento termina antes da próxima começar.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Publicar no GitHub Pages
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    permissions:
+      pages: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Conferir que o manual existe
+        run: test -f docs/manual/index.html
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs/manual
+      - id: deployment
+        uses: actions/deploy-pages@v4
