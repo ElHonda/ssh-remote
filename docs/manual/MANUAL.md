@@ -31,6 +31,7 @@ Versão 0.1.0. Este manual é gerado automaticamente (`mise run docs`): não edi
 25. [Script de inicialização do terminal](#25-script-de-inicializacao-do-terminal)
 26. [Túneis (port forwarding)](#26-tuneis-port-forwarding)
 27. [Sincronizar entre computadores](#27-sincronizar-entre-computadores)
+28. [Temas da interface (e temas externos)](#28-temas-da-interface-e-temas-externos)
 
 ## 1. Conhecendo a tela
 
@@ -309,7 +310,7 @@ Clique com o **botão direito** numa conexão ou pasta para ver as ações mais 
 
 ### 5.6 Colorindo para achar mais rápido
 
-Escolha uma **cor** no menu de contexto (ou no campo **Cor** do diálogo de edição). Uma faixa colorida aparece na árvore e uma **bolinha** na aba da sessão. A cor de uma **pasta** vale para as conexões de dentro que não têm cor própria (a faixa fica mais fina); uma cor **própria** sempre vence. **Nenhuma** remove a cor.
+Escolha uma **cor** no menu de contexto (ou no campo **Cor** do diálogo de edição). Uma faixa colorida aparece na árvore, uma **bolinha** na aba e uma **faixa** no painel do terminal. A cor de uma **pasta** vale para as conexões de dentro em **Herdar** (faixa mais fina); uma cor **própria** sempre vence. **Nenhuma** deixa o item sem cor, mesmo dentro de pasta colorida; **Herdar** volta a usar a da pasta.
 
 ![Colorindo para achar mais rápido](img/05-cores.png)
 
@@ -900,11 +901,15 @@ Crie um **túnel** na aba **Túneis** da conexão: uma **porta local** vira o **
 
 Em **Preferências > Sincronização**, escolha uma **pasta compartilhada** (Dropbox, OneDrive, Syncthing…) e uma **senha de sincronização**, a mesma nos dois computadores. O aplicativo grava ali um arquivo **cifrado** com as conexões e as senhas. Veja o capítulo *Sincronizar entre computadores*.
 
-### 13.22 O aplicativo lembra o que eu digito? E as senhas?
+### 13.22 Posso usar outros temas além de claro e escuro? E importar um tema?
+
+Sim. Em **Preferências > Aparência**, escolha entre os temas prontos (Dracula, Nord, Solarized…), o **Personalizado** (você escolhe as cores) ou **Importe** um arquivo de tema (formato do SSH Remote, Windows Terminal, Base16 ou iTerm2). Um tema é só um arquivo de cores: nada é executado. Veja o capítulo *Temas da interface*.
+
+### 13.23 O aplicativo lembra o que eu digito? E as senhas?
 
 Lembra **os comandos que deram certo** (para sugerir e repetir; os que mostram erro, como *command not found*, ficam de fora), só **neste computador**, e nunca grava **senhas**: o que se digita depois de um pedido de senha, comandos com tokens ou senhas e linhas que começam com espaço ficam de fora. Dá para desligar, guardar só na memória ou apagar tudo em **Preferências > Assistente de comandos**. Veja o capítulo *Lembrar e sugerir comandos*.
 
-### 13.23 Atalhos e gestos úteis
+### 13.24 Atalhos e gestos úteis
 
 | Quero… | Faça |
 |---|---|
@@ -925,7 +930,7 @@ Lembra **os comandos que deram certo** (para sugerir e repetir; os que mostram e
 | Mover conexões entre pastas | **Arraste** e solte na pasta |
 | Ver o que vale numa conexão que herda | **Editar** na conexão |
 
-### 13.24 Atalhos de teclado
+### 13.25 Atalhos de teclado
 
 Os atalhos do aplicativo usam **Ctrl+Shift+…** para **não tomar** as teclas que os programas de terminal usam (Ctrl+C, Ctrl+D, Ctrl+W, Ctrl+F…).
 
@@ -947,7 +952,7 @@ Os atalhos do aplicativo usam **Ctrl+Shift+…** para **não tomar** as teclas q
 
 Com uma caixa de diálogo aberta, os atalhos ficam desativados.
 
-### 13.25 O que este aplicativo ainda não faz
+### 13.26 O que este aplicativo ainda não faz
 
 Hoje ele **não** faz transferência de arquivos (SFTP) nem redirecionamento de portas. Também não abre RDP ou VNC: é só SSH.
 
@@ -1016,11 +1021,11 @@ A tela **Sobre** mostra a **versão** do aplicativo e a versão para a qual este
 
 ## 15. Tema, cores do terminal e preferências
 
-Deixe o aplicativo com a sua cara: **tema claro ou escuro**, **esquema de cores do terminal**, **tamanho da fonte** e o aviso ao fechar sessões. As mudanças valem **na hora**, inclusive para as sessões abertas, e ficam guardadas para a próxima vez.
+Deixe o aplicativo com a sua cara: **tema da interface** (claro ou escuro), **esquema e fonte do terminal** (independentes do tema) e o aviso ao fechar sessões. As mudanças valem **na hora**, inclusive para as sessões abertas, e ficam guardadas para a próxima vez.
 
 ### 15.1 Alternando entre tema claro e escuro
 
-O botão **Alternar tema** (o sol ou a lua, na barra de ferramentas) troca entre o tema **escuro** e o **claro** com um clique. O terminal acompanha o tema, a menos que você escolha um esquema de cores próprio (veja adiante).
+O botão **Alternar tema** (o sol ou a lua, na barra de ferramentas) troca o **tema da interface** entre **escuro** e **claro** com um clique. O terminal só acompanha se o esquema estiver em **Automático**; um esquema fixo (Nord, Dracula…) continua independente.
 
 ![Alternando entre tema claro e escuro](img/15-tema-claro.png)
 
@@ -1037,23 +1042,24 @@ Clique em **Preferências** (a engrenagem) para ajustar o aplicativo. As opçõe
 
 **Na imagem:**
 
-1. **Tema**: Escuro, Claro ou **Sistema** (acompanha o tema do computador, inclusive quando ele muda).
-2. **Esquema de cores** do terminal.
-3. **Tamanho da fonte** do terminal (de 8 a 32).
+1. **Tema da interface**: SSH Remote, Dracula, Nord… ou **Sistema** (acompanha o computador). Veja o capítulo *Temas*.
+2. **Esquema de cores** do terminal (independente do tema).
+3. **Família** e tamanho da fonte do terminal.
 4. As **abas** das Preferências: Terminal (mouse e aviso ao fechar), Assistente, Logs e **Segurança** (senha mestra).
 
 > **Dica:** Escolheu **Não perguntar novamente** ao fechar uma aba e mudou de ideia? O aviso volta na aba **Terminal** (opção *Perguntar antes de fechar uma sessão ativa*).
 
 ### 15.3 Esquemas de cores do terminal
 
-Há **dez esquemas** prontos: SSH Remote (escuro e claro), Dracula, Nord, Gruvbox, One Dark, Monokai, Solarized (escuro e claro) e GitHub (claro). A **amostra** mostra como ficam o texto, as cores do `ls` e a seleção. O padrão, **Automático**, usa o esquema do tema atual; se você escolher um esquema, ele vale em qualquer tema.
+Há **dez esquemas** prontos: SSH Remote (escuro e claro), Dracula, Nord, Gruvbox, One Dark, Monokai, Solarized (escuro e claro) e GitHub (claro). A **amostra** mostra texto, cores do `ls` e seleção. **Automático** segue o tema da interface; um esquema fixo vale em qualquer tema. A **família da fonte** (JetBrains Mono, Fira Code, Cascadia Code…) também é configurável.
 
 ![Esquemas de cores do terminal](img/15-esquemas.png)
 
 **Na imagem:**
 
 1. Esquema escolhido: **Dracula**.
-2. **Amostra** do esquema, com o tamanho da fonte.
+2. **Família da fonte** do terminal.
+3. **Amostra** do esquema e da fonte.
 
 ### 15.4 Valendo na sessão aberta
 
@@ -1066,7 +1072,7 @@ Ao fechar as Preferências, o terminal que já estava aberto aparece com o esque
 1. O terminal **já está** com o esquema e a fonte novos.
 2. As conexões e suas cores continuam como estavam.
 
-> **Dica:** Quer que a interface acompanhe o computador? Em **Tema**, escolha **Sistema**: ao mudar do claro para o escuro no sistema, o aplicativo muda junto.
+> **Dica:** Quer que a interface acompanhe o computador? Em **Tema da interface**, escolha **Sistema**. O esquema do terminal só acompanha se estiver em **Automático**.
 
 ### 15.5 Mouse no terminal: menu, mRemoteNG ou Windows Terminal
 
@@ -1637,3 +1643,45 @@ Em **Preferências > Sincronização**, escolha a **pasta compartilhada** e digi
 > **Dica:** A sincronização é **manual**: clique em **Sincronizar agora** quando quiser (por exemplo, ao abrir o aplicativo).
 
 > **Atenção:** Só **conexões, pastas e senhas** são sincronizadas. **Preferências, histórico de comandos, snippets e logs** ficam em cada computador. Os **scripts de inicialização** são sincronizados e o aplicativo **avisa** quando um vem de outra máquina, porque ele os digitará nos servidores.
+
+## 28. Temas da interface (e temas externos)
+
+Além de claro e escuro, o aplicativo tem **temas completos** (Dracula, Nord, Solarized, Gruvbox, One Dark, Monokai, GitHub…), um **tema personalizado** em que você escolhe as cores e a possibilidade de **importar temas** de arquivos. O tema muda **a interface inteira** (árvore, menus, diálogos, abas). O **esquema de cores do terminal** continua sendo uma escolha à parte.
+
+### 28.1 Escolhendo um tema
+
+Em **Preferências > Aparência**, a lista **Tema da interface** mostra uma **amostra** de cada tema (fundo, painel, destaque e texto). Clique para aplicar: vale **na hora**, em todas as janelas, e fica guardado. **Sistema** segue o tema do computador (SSH Remote escuro ou claro). O botão **sol/lua** da barra alterna para o **par claro/escuro** da família (por exemplo, Solarized escuro ⇄ claro); um tema que só existe escuro alterna para o SSH Remote claro.
+
+![Escolhendo um tema](img/28-escolher.png)
+
+**Na imagem:**
+
+1. O tema escolhido: a interface toda muda.
+
+> **Dica:** O esquema **Automático** do terminal segue só o **tipo** do tema (claro ou escuro): escolher Nord na interface não troca as cores do terminal. Para um terminal igual, escolha o esquema de mesmo nome em **Esquema de cores**.
+
+### 28.2 Tema personalizado
+
+**Personalizado** deixa você escolher o **tipo** (claro ou escuro) e três cores: **fundo**, **texto** e **destaque**. O aplicativo **deriva o resto** da paleta (painéis, bordas, estados de sucesso/aviso/erro). Se as cores escolhidas deixariam algo **ilegível** (aqui, texto quase da cor do fundo), ele **ajusta sozinho** e avisa o que mudou. **Restaurar** volta às cores iniciais.
+
+![Tema personalizado](img/28-personalizado.png)
+
+**Na imagem:**
+
+1. Três cores e o tipo; o resto é derivado e fica sempre legível.
+
+### 28.3 Importando um tema
+
+**Importar tema…** lê um arquivo de cores e o coloca na **pasta de temas** (**Abrir pasta de temas** mostra onde fica; você também pode copiar arquivos para lá). Os temas importados aparecem na lista com o selo **externo** e têm o botão **Remover**. Se o arquivo trouxer as **cores do terminal**, elas viram um **esquema extra** em *Esquema de cores* (só é usado se você escolher). Formatos aceitos: **.json do SSH Remote**, esquemas do **Windows Terminal** (.json), **Base16** (.yaml) e **iTerm2** (.itermcolors).
+
+![Importando um tema](img/28-importar.png)
+
+**Na imagem:**
+
+1. Escolha o arquivo do tema.
+
+> **Atenção:** Um tema é **só um arquivo de cores**: nada nele é executado, e o aplicativo só usa cores validadas (arquivos acima de 256 KB ou com cores inválidas são recusados com o motivo).
+
+> **Dica:** **Formato próprio:** um `.json` com `format: "ssh-remote-theme"`, `version: 1`, `name`, `kind` (`dark` ou `light`), `ui` (`bg`, `fg` e `accent` obrigatórios; `surface`, `elevated`, `hover`, `line`, `muted`, `ok`, `err`, `warn` e `folder` opcionais) e, se quiser, `terminal` com as 20 cores (`background`, `foreground`, `cursor`, `selectionBackground`, as oito normais e as oito `bright*`). Cores em `#rgb` ou `#rrggbb`. Há exemplos prontos e a descrição completa na pasta `docs/temas` do repositório.
+
+> **Dica:** Se o texto ou o destaque do tema não tiverem **contraste** suficiente com o fundo, o aplicativo os ajusta para o tema continuar legível.

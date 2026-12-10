@@ -6,9 +6,10 @@ import { formatSize } from "../lib/sftp";
 import type { LogFormat } from "../types";
 import { SyncSection } from "./SyncSection";
 import { useSettings } from "../lib/settings-context";
-import { MAX_FONT_SIZE, MIN_FONT_SIZE } from "../lib/settings";
-import { SCHEMES, resolveScheme } from "../lib/terminal-schemes";
-import type { ThemePref } from "../types";
+import { FONT_FAMILIES, MAX_FONT_SIZE, MIN_FONT_SIZE, fontStack } from "../lib/settings";
+import { allSchemes, resolveScheme } from "../lib/terminal-schemes";
+import { ThemePicker } from "./ThemePicker";
+import { subscribeThemes, themesRevision } from "../lib/external-themes";
 import { MOUSE_MODES } from "../lib/terminal-mouse";
 import { commandHistory } from "../lib/history-store";
 import type { CommandAssistMode } from "../types";
@@ -34,19 +35,17 @@ const LOG_FORMATS: { id: LogFormat; label: string; hint: string }[] = [
   { id: "raw", label: "Bruto", hint: "Os bytes exatamente como o terminal recebeu, com os códigos de controle (serve para reproduzir a sessão)." },
 ];
 
-const THEME_OPTIONS: { id: ThemePref; label: string }[] = [
-  { id: "dark", label: "Escuro" },
-  { id: "light", label: "Claro" },
-  { id: "system", label: "Sistema" },
-];
 
 /** Amostra do esquema escolhido: texto, cores ANSI e seleção, como ficaria no terminal. */
-function SchemePreview({ id, size }: { id: string; size: number }) {
+function SchemePreview({ id, size, family }: { id: string; size: number; family: string }) {
   const { theme } = useSettings();
   const c = resolveScheme(id, theme).colors;
   const sample = [c.red, c.green, c.yellow, c.blue, c.magenta, c.cyan];
   return (
-    <div className="scheme-preview" data-testid="scheme-preview" style={{ background: c.background, color: c.foreground, fontSize: Math.min(size, 16) }}>
+    <div
+      className="scheme-preview" data-testid="scheme-preview"
+      style={{ background: c.background, color: c.foreground, fontSize: Math.min(size, 16), fontFamily: fontStack(family) }}
+    >
       <div><span style={{ color: c.green }}>deploy@web-01</span>:<span style={{ color: c.blue }}>~</span>$ ls -la</div>
       <div>
         <span style={{ color: c.blue }}>logs/</span>{"  "}
@@ -81,6 +80,7 @@ export function PreferencesDialog({ vault, onForgetVault, onClearHistory, onMana
   const refreshLogs = () => void api.logsInfo().then(setLogs).catch(() => setLogs(null));
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(refreshLogs, [settings.log_dir]);
+  useSyncExternalStore(subscribeThemes, themesRevision); // a lista de esquemas do terminal inclui os de temas importados
   const remembered = useSyncExternalStore((cb) => commandHistory.onChange(cb), () => commandHistory.size());
 
   useEffect(() => {
@@ -109,29 +109,21 @@ export function PreferencesDialog({ vault, onForgetVault, onClearHistory, onMana
           {tab === "appearance" && (
             <div className="prefs-panel" role="tabpanel" id="prefs-panel-appearance" aria-labelledby="prefs-tab-appearance">
           <section>
-            <h4>Aparência</h4>
-            <div className="fld">
-              <span className="lbl">Tema</span>
-              <div className="seg" role="radiogroup" aria-label="Tema">
-                {THEME_OPTIONS.map((o) => (
-                  <button
-                    key={o.id} type="button" role="radio" aria-checked={settings.theme === o.id}
-                    className={settings.theme === o.id ? "on" : ""} onClick={() => update({ theme: o.id })}
-                  >
-                    {o.label}
-                  </button>
-                ))}
-              </div>
-              {settings.theme === "system" && <p className="hint">Acompanha o tema do sistema operacional.</p>}
-            </div>
+            <h4>Tema da interface</h4>
+            <ThemePicker />
+            <p className="hint">
+              {settings.theme === "system"
+                ? "Acompanha o tema do sistema operacional (SSH Remote escuro ou claro). Vale para a árvore, os menus e o resto da interface; não obriga o esquema do terminal."
+                : "Vale para a árvore, os menus e o resto da interface. O esquema de cores do terminal é escolhido à parte, abaixo."}
+            </p>
           </section>
           <section>
-            <h4>Terminal: cores e fonte</h4>
+            <h4>Cores e fonte do terminal</h4>
             <div className="grid-eq">
               <label>Esquema de cores
                 <select value={settings.terminal_scheme} onChange={(e) => update({ terminal_scheme: e.target.value })}>
                   <option value="auto">Automático (segue o tema)</option>
-                  {SCHEMES.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
+                  {allSchemes().map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
                 </select>
               </label>
               <label>Tamanho da fonte
@@ -141,7 +133,16 @@ export function PreferencesDialog({ vault, onForgetVault, onClearHistory, onMana
                 />
               </label>
             </div>
-            <SchemePreview id={settings.terminal_scheme} size={settings.terminal_font_size} />
+            <label>Família da fonte
+              <select value={settings.terminal_font_family} onChange={(e) => update({ terminal_font_family: e.target.value })}>
+                {FONT_FAMILIES.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
+              </select>
+            </label>
+            <p className="hint">
+              <b>Automático</b> usa o esquema claro ou escuro do SSH Remote conforme o tema da interface.
+              Um esquema fixo (ex.: Nord) mantém o terminal independente do tema da interface.
+            </p>
+            <SchemePreview id={settings.terminal_scheme} size={settings.terminal_font_size} family={settings.terminal_font_family} />
           </section>
             </div>
           )}

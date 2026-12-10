@@ -21,7 +21,7 @@ const disk = (page: Page) =>
     roots: N[]; secrets: Record<string, string>;
     /** Sincronização por pasta compartilhada (null/ausente = desligada). */
     sync?: { dir?: string; last_sync?: string | null } | null;
-    settings?: { confirm_close_session: boolean; theme?: string; terminal_scheme?: string; terminal_font_size?: number; terminal_mouse?: string; session_log?: boolean; log_format?: string; log_dir?: string };
+    settings?: { confirm_close_session: boolean; theme?: string; terminal_scheme?: string; terminal_font_size?: number; terminal_font_family?: string; terminal_mouse?: string; session_log?: boolean; log_format?: string; log_dir?: string };
   });
 const find = (ns: N[], f: (n: N) => boolean): N | undefined => {
   for (const n of ns) { if (f(n)) return n; const r = n.children && find(n.children, f); if (r) return r; }
@@ -292,7 +292,7 @@ try {
   await scenario("botão direito numa conexão: menu com as ações e a paleta (U7)", async (page) => {
     await rowMenu(page, "web-01");
     await expect(page.getByRole("menuitem")).toHaveText(["Conectar", "Abrir arquivos (SFTP)", "Testar (só autentica)", "Duplicar", "Editar", "Exportar…", "Excluir"]);
-    await expect(page.getByRole("menu").getByRole("radio")).toHaveCount(11); // Nenhuma + 10 cores
+    await expect(page.getByRole("menu").getByRole("radio")).toHaveCount(12); // Herdar + Nenhuma + 10 cores
     await page.getByRole("menuitem", { name: "Conectar" }).click();
     await expect(tabs(page, "web-01")).toHaveCount(1);
     await page.keyboard.press("Escape");
@@ -324,7 +324,7 @@ try {
     await expect(page.locator(".dv-tab")).toHaveCount(3);
   });
 
-  await scenario("colorir pelo menu: a conexão ganha a cor, a aba mostra a bolinha, e Nenhuma tira (U8)", async (page) => {
+  await scenario("colorir pelo menu: a conexão ganha a cor, a aba e o painel mostram a faixa, e Herdar tira (U8)", async (page) => {
     await rowMenu(page, "web-01");
     await pickColor(page, "Verde");
     await expect(page.getByRole("menu")).toBeHidden();
@@ -335,13 +335,15 @@ try {
     await expect(tabs(page, "web-01").first().locator(".tab-dot")).toHaveCount(1);
     const dot = await tabs(page, "web-01").first().locator(".tab-dot").evaluate((e) => getComputedStyle(e).backgroundColor);
     expect(dot).toBe("rgb(74, 222, 128)"); // #4ade80
+    await expect(page.locator(".pane.colored").first()).toBeVisible();
     await rowMenu(page, "web-01");
-    await pickColor(page, "Nenhuma");
+    await pickColor(page, "Herdar");
     await expect(colored(page, "web-01")).not.toHaveClass(/colored/);
     await expect(tabs(page, "web-01").first().locator(".tab-dot")).toHaveCount(0);
+    await expect(page.locator(".pane.colored")).toHaveCount(0);
   });
 
-  await scenario("a cor da pasta vale para as conexões de dentro; a própria cor vence (U8)", async (page) => {
+  await scenario("a cor da pasta vale para as conexões em Herdar; Nenhuma bloqueia a herança (U8)", async (page) => {
     await rowMenu(page, "Produção");
     await pickColor(page, "Vermelho");
     await expect(colored(page, "web-02")).toHaveClass(/inherited/);
@@ -356,6 +358,14 @@ try {
     await openSession(page, "web-02");
     const dot = await tabs(page, "web-02").first().locator(".tab-dot").evaluate((e) => getComputedStyle(e).backgroundColor);
     expect(dot).toBe("rgb(248, 113, 113)"); // #f87171
+    await expect(page.locator(".pane.colored").first()).toBeVisible();
+    // Nenhuma: sem cor mesmo dentro da pasta vermelha.
+    await rowMenu(page, "web-02");
+    await pickColor(page, "Nenhuma");
+    await expect(colored(page, "web-02")).not.toHaveClass(/colored/);
+    await expect.poll(async () => find((await disk(page)).roots, (n) => n.id === "web-02")?.color).toBe("none");
+    await expect(tabs(page, "web-02").first().locator(".tab-dot")).toHaveCount(0);
+    await expect(page.locator(".pane.colored")).toHaveCount(0);
   });
 
   await scenario("colorir pelo diálogo de edição e a cor sobrevive a reiniciar (U8)", async (page) => {
@@ -501,16 +511,16 @@ try {
     await expect.poll(() => themeOf(page)).toBe("dark");
   });
 
-  await scenario("Preferências: Escuro, Claro e Sistema (que acompanha o sistema ao vivo) (U13)", async (page) => {
+  await scenario("Preferências: SSH Remote escuro e claro e Sistema (que acompanha o sistema ao vivo) (U13)", async (page) => {
     await openPrefs(page);
-    await prefs(page).getByRole("radio", { name: "Claro" }).click();
+    await prefs(page).getByRole("radio", { name: "SSH Remote (claro)", exact: true }).click();
     await expect.poll(() => themeOf(page)).toBe("light");
-    await prefs(page).getByRole("radio", { name: "Sistema" }).click();
+    await prefs(page).getByRole("radio", { name: "Sistema", exact: true }).click();
     await page.emulateMedia({ colorScheme: "dark" });
     await expect.poll(() => themeOf(page)).toBe("dark");
     await page.emulateMedia({ colorScheme: "light" });
     await expect.poll(() => themeOf(page)).toBe("light"); // mudou o sistema, mudou o app
-    await prefs(page).getByRole("radio", { name: "Escuro" }).click();
+    await prefs(page).getByRole("radio", { name: "SSH Remote (escuro)", exact: true }).click();
     await expect.poll(() => themeOf(page)).toBe("dark");
     await page.emulateMedia({ colorScheme: "light" });
     await page.waitForTimeout(200);
@@ -587,6 +597,16 @@ try {
     // A sessão nova já nasce com o tamanho escolhido.
     await openSession(page, "web-02");
     await expect.poll(size).toBe("18px");
+  });
+
+  await scenario("família da fonte do terminal: vale ao vivo e persiste", async (page) => {
+    await openSession(page, "web-01");
+    const family = () => page.locator(".xterm-rows").last().evaluate((e) => getComputedStyle(e).fontFamily);
+    await openPrefs(page);
+    await prefs(page).getByLabel("Família da fonte").selectOption("Consolas");
+    await expect.poll(async () => (await family()).toLowerCase()).toContain("consolas");
+    await expect.poll(async () => (await disk(page)).settings?.terminal_font_family).toBe("Consolas");
+    await page.keyboard.press("Escape");
   });
 
   await scenario("Preferências reativa o aviso de fechar sessão (U9)", async (page) => {
@@ -3605,6 +3625,138 @@ try {
     await syncDlg(page).getByRole("button", { name: "Copiar 2 arquivos" }).click();
     await expect(ptransfer(page, "Sincronização de pastas")).toHaveAttribute("data-status", "done");
     await expect(prow(page, "left", "access.log")).toBeVisible();
+  });
+
+  // ---- temas completos da interface, personalizado e temas externos ----
+  const uiThemeOf = (page: Page) => page.evaluate(() => document.documentElement.dataset.uiTheme);
+  const cssVar = (page: Page, name: string) => page.evaluate((n) => document.documentElement.style.getPropertyValue(n).trim(), name);
+  const themeCard = (page: Page, name: string) => prefs(page).getByRole("radiogroup", { name: "Tema da interface" }).getByRole("radio", { name, exact: true });
+  const TOKYO = JSON.stringify({ format: "ssh-remote-theme", version: 1, name: "Tokyo Night", author: "Alguém", kind: "dark", ui: { bg: "#1a1b26", fg: "#c0caf5", accent: "#7aa2f7" } });
+  const CAMPBELL = JSON.stringify({ name: "Campbell", foreground: "#cccccc", background: "#0c0c0c", cursorColor: "#ffffff", black: "#0c0c0c", red: "#c50f1f", green: "#13a10e", yellow: "#c19c00", blue: "#0037da", purple: "#881798", cyan: "#3a96dd", white: "#cccccc", brightBlack: "#767676", brightRed: "#e74856", brightGreen: "#16c60c", brightYellow: "#f9f1a5", brightBlue: "#3b78ff", brightPurple: "#b4009e", brightCyan: "#61d6d6", brightWhite: "#f2f2f2" });
+  const importFile = async (page: Page, path: string, text: string) => {
+    await page.evaluate(([p, t]) => { const m = (window as unknown as { __mock: { setExport(p: string, t: string): void; setOpenPath(p: string): void } }).__mock; m.setExport(p, t); m.setOpenPath(p); }, [path, text]);
+    await prefs(page).getByRole("button", { name: "Importar tema…" }).click();
+  };
+
+  await scenario("tema da interface: escolher Nord muda o aplicativo todo, persiste e não mexe no esquema do terminal", async (page) => {
+    await openSession(page, "web-01");
+    const termBefore = await bgOf(page, ".term-host");
+    await openPrefs(page);
+    await themeCard(page, "Nord").click();
+    await expect.poll(() => uiThemeOf(page)).toBe("nord");
+    expect(await themeOf(page)).toBe("dark"); // o tipo continua escuro
+    expect(await cssVar(page, "--bg")).toBe("#2e3440");
+    expect(await bgOf(page, "body")).toBe("rgb(46, 52, 64)");
+    expect(await bgOf(page, ".term-host")).toBe(termBefore); // o terminal é independente (Automático = SSH Remote escuro)
+    await expect(themeCard(page, "Nord")).toHaveAttribute("aria-checked", "true");
+    await expect.poll(async () => (await disk(page)).settings?.theme).toBe("nord");
+    await page.keyboard.press("Escape");
+    await page.reload();
+    await ready(page);
+    expect(await uiThemeOf(page)).toBe("nord");
+    expect(await cssVar(page, "--bg")).toBe("#2e3440");
+  });
+
+  await scenario("tema da interface: o sol/lua troca para o par da família (e para o SSH Remote quando não há par)", async (page) => {
+    await openPrefs(page);
+    await themeCard(page, "Solarized (escuro)").click();
+    await page.keyboard.press("Escape");
+    const toggle = page.getByRole("button", { name: "Alternar tema" });
+    await toggle.click();
+    await expect.poll(() => uiThemeOf(page)).toBe("solarized-light");
+    expect(await themeOf(page)).toBe("light");
+    await toggle.click();
+    await expect.poll(() => uiThemeOf(page)).toBe("solarized-dark");
+    await openPrefs(page);
+    await themeCard(page, "Dracula").click();
+    await page.keyboard.press("Escape");
+    await toggle.click(); // só há versão escura: vai ao SSH Remote claro
+    await expect.poll(() => uiThemeOf(page)).toBe("light");
+    await toggle.click();
+    await expect.poll(() => uiThemeOf(page)).toBe("dark");
+    expect(await cssVar(page, "--bg")).toBe(""); // dark/light vêm do CSS, sem variáveis por cima
+  });
+
+  await scenario("tema da interface: o personalizado usa as cores escolhidas e corrige o que ficaria ilegível", async (page) => {
+    await openPrefs(page);
+    await themeCard(page, "Personalizado").click();
+    const box = prefs(page).getByRole("group", { name: "Tema personalizado" });
+    await expect(box).toBeVisible();
+    await box.getByLabel("Tipo do tema personalizado").selectOption("light");
+    await box.getByLabel("Cor de fundo").fill("#fffbe6");
+    await box.getByLabel("Cor do texto").fill("#222222");
+    await box.getByLabel("Cor de destaque").fill("#0b5fff");
+    await expect.poll(() => uiThemeOf(page)).toBe("custom");
+    expect(await themeOf(page)).toBe("light");
+    expect(await cssVar(page, "--bg")).toBe("#fffbe6");
+    expect(await cssVar(page, "--fg")).toBe("#222222");
+    await expect(box.getByRole("status")).toHaveCount(0); // as cores servem: nada foi ajustado
+    // texto quase igual ao fundo: o app corrige para continuar legível e avisa
+    await box.getByLabel("Cor do texto").fill("#f4f0dc");
+    await expect(box.getByRole("status")).toContainText("Ajustamos o texto");
+    expect(await cssVar(page, "--fg")).not.toBe("#f4f0dc");
+    await expect.poll(async () => (await disk(page)).settings?.theme).toBe("custom");
+    const saved = (await disk(page)).settings as { custom_theme?: { kind: string; bg: string } };
+    expect([saved.custom_theme?.kind, saved.custom_theme?.bg]).toEqual(["light", "#fffbe6"]);
+    await box.getByRole("button", { name: "Restaurar" }).click();
+    expect(await cssVar(page, "--bg")).toBe("#1a1b26");
+  });
+
+  await scenario("tema da interface: importar um tema externo (formato próprio), usá-lo e removê-lo", async (page) => {
+    await openPrefs(page);
+    await importFile(page, "/home/usuario/tokyo.sshr-theme.json", TOKYO);
+    await expect(prefs(page).getByRole("status").first()).toContainText("Importado: Tokyo Night");
+    await expect(prefs(page).getByRole("status").filter({ hasText: "não traz cores de terminal" })).toBeVisible();
+    await expect(themeCard(page, "Tokyo Night")).toBeVisible();
+    await expect(prefs(page).getByRole("radiogroup", { name: "Tema da interface" }).getByText("externo")).toBeVisible();
+    await themeCard(page, "Tokyo Night").click();
+    await expect.poll(() => uiThemeOf(page)).toBe("ext:tokyo-night");
+    expect(await cssVar(page, "--bg")).toBe("#1a1b26");
+    expect((await mock<{ op: string }[]>(page, "themeOps")).map((o) => o.op)).toEqual(["import"]);
+    // sobrevive a recarregar (o tema vem da pasta de temas)
+    await page.keyboard.press("Escape");
+    await page.reload();
+    await ready(page);
+    await expect.poll(() => uiThemeOf(page)).toBe("ext:tokyo-night");
+    // remover pede confirmação e volta ao tema padrão
+    await openPrefs(page);
+    await prefs(page).getByRole("button", { name: "Remover tema Tokyo Night" }).click();
+    await dialog(page).getByRole("button", { name: "Cancelar" }).click();
+    await expect(themeCard(page, "Tokyo Night")).toBeVisible();
+    await prefs(page).getByRole("button", { name: "Remover tema Tokyo Night" }).click();
+    await dialog(page).getByRole("button", { name: "Remover" }).click();
+    await expect(themeCard(page, "Tokyo Night")).toHaveCount(0);
+    await expect.poll(() => uiThemeOf(page)).toBe("dark");
+    await expect.poll(async () => (await disk(page)).settings?.theme).toBe("dark");
+  });
+
+  await scenario("tema da interface: um esquema do Windows Terminal vira tema e esquema de terminal à parte (sem mexer no terminal)", async (page) => {
+    await openSession(page, "web-01");
+    const termBefore = await bgOf(page, ".term-host");
+    await openPrefs(page);
+    await importFile(page, "/home/usuario/campbell.json", CAMPBELL);
+    await expect(themeCard(page, "Campbell")).toBeVisible();
+    await themeCard(page, "Campbell").click();
+    await expect.poll(() => uiThemeOf(page)).toBe("ext:campbell");
+    expect(await bgOf(page, ".term-host")).toBe(termBefore); // escolher o tema não troca o esquema do terminal
+    const scheme = prefs(page).getByLabel("Esquema de cores");
+    await expect(scheme.locator("option", { hasText: "Campbell (externo)" })).toHaveCount(1);
+    await scheme.selectOption({ label: "Campbell (externo)" });
+    await expect.poll(() => bgOf(page, ".term-host")).toBe("rgb(12, 12, 12)"); // agora sim, por escolha explícita
+    await expect.poll(async () => (await disk(page)).settings?.terminal_scheme).toBe("ext:campbell");
+  });
+
+  await scenario("tema da interface: arquivo inválido mostra o motivo e arquivos ruins da pasta são listados sem derrubar nada", async (page) => {
+    await page.evaluate(() => (window as unknown as { __mock: { setThemeErrors(l: unknown[]): void } }).__mock.setThemeErrors([{ file: "quebrado.json", message: "JSON inválido: expected value at line 1 column 1" }]));
+    await page.reload();
+    await ready(page);
+    await openPrefs(page);
+    await expect(prefs(page).getByRole("alert")).toContainText("quebrado.json");
+    await importFile(page, "/home/usuario/lixo.json", JSON.stringify({ qualquer: "coisa" }));
+    await expect(prefs(page).getByRole("alert").filter({ hasText: "formato de tema não reconhecido" })).toBeVisible();
+    await importFile(page, "/home/usuario/incompleto.sshr-theme.json", JSON.stringify({ format: "ssh-remote-theme", version: 1, name: "X", kind: "dark", ui: { bg: "#000000" } }));
+    await expect(prefs(page).getByRole("alert").filter({ hasText: "ui.fg" })).toBeVisible();
+    await expect(prefs(page).getByRole("radiogroup", { name: "Tema da interface" }).getByRole("radio")).toHaveCount(12); // Sistema + 10 embutidos + Personalizado (o arquivo inválido não virou tema)
   });
 
 } finally {

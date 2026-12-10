@@ -95,7 +95,7 @@ const chapter: Chapter = {
     await expect(treeRow(page, "web-02").locator(".row.inherited")).toHaveCount(1);
     await m.step(page, {
       title: "Colorindo para achar mais rápido",
-      text: `Escolha uma **cor** no menu de contexto (ou no campo **Cor** do diálogo de edição). Uma faixa colorida aparece na árvore e uma **bolinha** na aba da sessão. A cor de uma **pasta** vale para as conexões de dentro que não têm cor própria (a faixa fica mais fina); uma cor **própria** sempre vence. **Nenhuma** remove a cor.`,
+      text: `Escolha uma **cor** no menu de contexto (ou no campo **Cor** do diálogo de edição). Uma faixa colorida aparece na árvore, uma **bolinha** na aba e uma **faixa** no painel do terminal. A cor de uma **pasta** vale para as conexões de dentro em **Herdar** (faixa mais fina); uma cor **própria** sempre vence. **Nenhuma** deixa o item sem cor, mesmo dentro de pasta colorida; **Herdar** volta a usar a da pasta.`,
       shot: "cores",
       crop: [treeRow(page, "Produção"), treeRow(page, "Homologação")],
       callouts: [

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PALETTE, colorHex, displayColors } from "./colors";
+import { COLOR_NONE, PALETTE, colorHex, displayColors } from "./colors";
 import type { Connection, Folder, Node } from "../types";
 
 const c = (id: string, color?: string | null): Connection => ({
@@ -12,10 +12,11 @@ describe("paleta", () => {
     expect(new Set(PALETTE.map((p) => p.id)).size).toBe(PALETTE.length);
     for (const p of PALETTE) expect(p.hex).toMatch(/^#[0-9a-f]{6}$/);
   });
-  it("ignora id vazio ou desconhecido", () => {
+  it("ignora id vazio, none ou desconhecido", () => {
     expect(colorHex("blue")).toBe("#60a5fa");
     expect(colorHex(null)).toBeUndefined();
     expect(colorHex("")).toBeUndefined();
+    expect(colorHex(COLOR_NONE)).toBeUndefined();
     expect(colorHex("magenta-do-futuro")).toBeUndefined();
   });
 });
@@ -34,5 +35,13 @@ describe("displayColors", () => {
   it("cor desconhecida no item cai para a herdada", () => {
     const out = displayColors([f("p", [c("a", "xyz")], "teal")]);
     expect(out.a).toEqual({ hex: colorHex("teal"), inherited: true });
+  });
+  it('"none" bloqueia a herança no próprio item; filhos com Herdar ainda veem a pasta de cima', () => {
+    const tree: Node[] = [f("prod", [c("sem", COLOR_NONE), c("herda"), f("sub", [c("neto")], COLOR_NONE)], "red")];
+    const out = displayColors(tree);
+    expect(out.sem).toBeUndefined();
+    expect(out.herda).toEqual({ hex: colorHex("red"), inherited: true });
+    expect(out.sub).toBeUndefined();
+    expect(out.neto).toEqual({ hex: colorHex("red"), inherited: true });
   });
 });

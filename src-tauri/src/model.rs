@@ -236,6 +236,17 @@ mod color_tests {
     }
 
     #[test]
+    fn color_none_sentinel_roundtrips() {
+        let c: Connection = serde_json::from_str(
+            r#"{"id":"a","name":"a","host":"h","port":22,"user":"u","protocol":"ssh2","color":"none"}"#,
+        )
+        .unwrap();
+        assert_eq!(c.color.as_deref(), Some("none"));
+        let again: Connection = serde_json::from_str(&serde_json::to_string(&c).unwrap()).unwrap();
+        assert_eq!(again.color.as_deref(), Some("none"));
+    }
+
+    #[test]
     fn log_fields_are_optional_and_omitted_when_unset() {
         let c: Connection = serde_json::from_str(
             r#"{"id":"a","name":"a","host":"h","port":22,"user":"u","protocol":"ssh2"}"#,

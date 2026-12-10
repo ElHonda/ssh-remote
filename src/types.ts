@@ -176,7 +176,8 @@ import type { TerminalMouseMode } from "./lib/terminal-mouse";
 /** Log legível (texto sem escapes) ou bruto (os bytes do terminal). */
 export type LogFormat = "text" | "raw";
 
-export type ThemePref = "dark" | "light" | "system";
+/** Tema da interface: id do catálogo (`dark`, `nord`…), `ext:<nome>` (arquivo importado), `custom` ou `system`. */
+export type ThemePref = string;
 export type CommandAssistMode = "off" | "session" | "saved";
 export type CommandScope = "connection" | "global";
 export type CommandSort = "recent" | "frequent";
@@ -187,10 +188,14 @@ export interface Settings {
   confirm_close_session: boolean;
   /** Tema da interface; "system" segue o do sistema operacional. */
   theme: ThemePref;
+  /** Cores do tema «personalizado» (usado quando `theme` é "custom"). */
+  custom_theme?: { kind: "dark" | "light"; bg: string; fg: string; accent: string } | null;
   /** Id do esquema de cores do terminal, ou "auto" (o padrão do tema atual). */
   terminal_scheme: string;
   /** Tamanho da fonte do terminal, em pontos. */
   terminal_font_size: number;
+  /** Família tipográfica do terminal (id em FONT_FAMILIES). */
+  terminal_font_family: string;
   /** Mouse no terminal: menu, estilo PuTTY ou estilo Windows Terminal. */
   terminal_mouse: TerminalMouseMode;
   /** Assistente de comandos: desligado, só em memória ou guardado neste computador. */

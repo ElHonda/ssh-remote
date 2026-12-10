@@ -1,0 +1,7 @@
+{
+  "format": "ssh-remote-theme",
+  "version": 1,
+  "name": "Papel",
+  "kind": "light",
+  "ui": { "bg": "#fbf7ef", "fg": "#2b2b2b", "accent": "#1d4ed8" }
+}

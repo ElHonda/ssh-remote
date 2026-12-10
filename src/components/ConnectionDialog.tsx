@@ -153,7 +153,7 @@ function FolderForm({ target, onSave, onCancel, connections }: Props & { target:
         <label>Nome<input autoFocus value={name} onChange={(e) => setName(e.target.value)} /></label>
         <FolderSelect value={parentId} folders={target.folders} onChange={setParentId} />
         <div className="fld-color">
-          <span className="lbl">Cor (as conexões de dentro sem cor própria a herdam)</span>
+          <span className="lbl">Cor (Herdar = pasta de cima; Nenhuma = sem cor; conexões de dentro herdam se também estiverem em Herdar)</span>
           <ColorSwatches value={color} onPick={setColor} />
         </div>
 
@@ -361,7 +361,7 @@ function ConnectionForm({ target, onSave, onCancel, connections }: Props & { tar
             )}
             <label>Descrição<input value={c.description} onChange={(e) => set("description", e.target.value)} /></label>
             <div className="fld-color">
-              <span className="lbl">Cor (sem cor própria, usa a da pasta)</span>
+              <span className="lbl">Cor (Herdar = pasta; Nenhuma = sem cor, mesmo dentro de pasta colorida)</span>
               <ColorSwatches value={c.color} onPick={(id) => set("color", id)} />
             </div>
               </div>

@@ -145,12 +145,19 @@ pub fn save_snippets(list: &[crate::snippets::Snippet]) -> std::io::Result<()> {
 pub struct Settings {
     /// Pergunta antes de fechar uma aba com sessão conectada.
     pub confirm_close_session: bool,
-    /// "dark", "light" ou "system" (segue o sistema). Valores desconhecidos são tratados pelo frontend.
+    /// Tema da interface: id do catálogo («dark», «nord»…), «ext:<nome>» (arquivo importado), «custom» ou «system»
+    /// (segue o sistema). Valores desconhecidos são tratados pelo frontend.
     pub theme: String,
+    /// Cores do tema «personalizado» (só vale quando `theme` é «custom»).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub custom_theme: Option<CustomTheme>,
     /// Id do esquema de cores do terminal, ou "auto" (o padrão do tema atual).
     pub terminal_scheme: String,
     /// Tamanho da fonte do terminal, em pontos (limitado a 8–32 ao ler).
     pub terminal_font_size: u8,
+    /// Família tipográfica do terminal (id conhecido pelo frontend). Valores desconhecidos
+    /// são tratados pelo frontend.
+    pub terminal_font_family: String,
     /// Mouse no terminal: "menu" (botão direito abre o menu), "putty" (selecionar copia, botão
     /// direito cola) ou "windows" (botão direito copia com seleção, senão cola). Valores
     /// desconhecidos são tratados pelo frontend.
@@ -170,16 +177,47 @@ pub struct Settings {
     pub log_dir: String,
 }
 
+/// Cores escolhidas pelo usuário para o tema «personalizado»; o resto da paleta é derivado no frontend.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
+pub struct CustomTheme {
+    /// «dark» ou «light».
+    pub kind: String,
+    pub bg: String,
+    pub fg: String,
+    pub accent: String,
+}
+
+/// `#rrggbb` (minúsculo ou maiúsculo)?
+pub fn is_hex_color(s: &str) -> bool {
+    s.len() == 7 && s.starts_with('#') && s[1..].chars().all(|c| c.is_ascii_hexdigit())
+}
+
+impl CustomTheme {
+    /// Só vale com tipo conhecido e as três cores em `#rrggbb`.
+    fn valid(&self) -> bool {
+        (self.kind == "dark" || self.kind == "light")
+            && [&self.bg, &self.fg, &self.accent]
+                .iter()
+                .all(|c| is_hex_color(c))
+    }
+}
+
 pub const MIN_FONT_SIZE: u8 = 8;
 pub const MAX_FONT_SIZE: u8 = 32;
+
+fn default_font_family() -> String {
+    "JetBrains Mono".into()
+}
 
 impl Default for Settings {
     fn default() -> Self {
         Self {
             confirm_close_session: true,
             theme: "dark".into(),
+            custom_theme: None,
             terminal_scheme: "auto".into(),
             terminal_font_size: 13,
+            terminal_font_family: default_font_family(),
             terminal_mouse: "menu".into(),
             command_assist: "saved".into(),
             command_scope: "connection".into(),
@@ -194,6 +232,9 @@ impl Default for Settings {
 fn parse_settings(bytes: &[u8]) -> Settings {
     let mut s: Settings = serde_json::from_slice(bytes).unwrap_or_default();
     s.terminal_font_size = s.terminal_font_size.clamp(MIN_FONT_SIZE, MAX_FONT_SIZE);
+    if s.custom_theme.as_ref().is_some_and(|c| !c.valid()) {
+        s.custom_theme = None; // lixo no disco nunca vira CSS
+    }
     s
 }
 
@@ -245,9 +286,10 @@ mod settings_tests {
             (
                 d.theme.as_str(),
                 d.terminal_scheme.as_str(),
-                d.terminal_font_size
+                d.terminal_font_size,
+                d.terminal_font_family.as_str()
             ),
-            ("dark", "auto", 13)
+            ("dark", "auto", 13, "JetBrains Mono")
         );
     }
 
@@ -255,7 +297,14 @@ mod settings_tests {
     fn old_files_get_the_new_fields_from_defaults() {
         let s = parse_settings(br#"{"confirm_close_session":false}"#);
         assert!(!s.confirm_close_session);
-        assert_eq!((s.theme.as_str(), s.terminal_font_size), ("dark", 13));
+        assert_eq!(
+            (
+                s.theme.as_str(),
+                s.terminal_font_size,
+                s.terminal_font_family.as_str()
+            ),
+            ("dark", 13, "JetBrains Mono")
+        );
     }
 
     #[test]
@@ -339,5 +388,30 @@ mod settings_tests {
             (off.command_assist.as_str(), off.command_scope.as_str()),
             ("off", "global")
         );
+    }
+
+    #[test]
+    fn custom_theme_is_optional_validated_and_omitted_when_unset() {
+        let d = Settings::default();
+        assert_eq!(d.custom_theme, None);
+        assert!(!serde_json::to_string(&d).unwrap().contains("custom_theme"));
+        let ok = parse_settings(
+            br##"{"theme":"custom","custom_theme":{"kind":"light","bg":"#FFFBE6","fg":"#222222","accent":"#2563eb"}}"##,
+        );
+        assert_eq!(ok.theme, "custom");
+        assert_eq!(
+            ok.custom_theme.as_ref().map(|c| c.kind.as_str()),
+            Some("light")
+        );
+        let again: Settings = serde_json::from_str(&serde_json::to_string(&ok).unwrap()).unwrap();
+        assert_eq!(again, ok);
+        for bad in [
+            r##"{"custom_theme":{"kind":"roxo","bg":"#000000","fg":"#ffffff","accent":"#ffffff"}}"##,
+            r##"{"custom_theme":{"kind":"dark","bg":"red","fg":"#ffffff","accent":"#ffffff"}}"##,
+            r##"{"custom_theme":{"kind":"dark","bg":"#000000; x:y","fg":"#ffffff","accent":"#ffffff"}}"##,
+            r##"{"custom_theme":{"kind":"dark","bg":"#000","fg":"#fff","accent":"#fff"}}"##,
+        ] {
+            assert_eq!(parse_settings(bad.as_bytes()).custom_theme, None, "{bad}");
+        }
     }
 }

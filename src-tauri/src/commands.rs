@@ -1011,6 +1011,114 @@ pub async fn fs_rename(
     Ok(e.rename(&e.join(&dir, &from), &e.join(&dir, &to)).await?)
 }
 
+// ---------------------------------------------------------------------------------------------
+// Temas externos da interface (arquivos de dados na pasta `themes/`).
+// ---------------------------------------------------------------------------------------------
+
+/// Os temas da pasta (e os arquivos que não serviram, com o motivo).
+#[tauri::command]
+pub fn themes_list() -> crate::themes::ThemeListing {
+    let dir = crate::themes::dir();
+    let _ = std::fs::create_dir_all(&dir);
+    crate::themes::list_dir(&dir)
+}
+
+#[derive(Serialize)]
+pub struct ThemeImport {
+    imported: Vec<crate::themes::ThemeEntry>,
+    warnings: Vec<String>,
+}
+
+/// Importa um arquivo de tema (formato próprio, Windows Terminal, Base16 ou iTerm2): valida, converte para o
+/// formato próprio e grava na pasta de temas. Só lê o arquivo escolhido; nada é executado.
+#[tauri::command]
+pub fn themes_import(path: String) -> Result<ThemeImport, CmdError> {
+    use crate::themes;
+    let p = std::path::Path::new(&path);
+    let meta = std::fs::metadata(p).map_err(msg)?;
+    if !meta.is_file() {
+        return Err(msg("Escolha um arquivo"));
+    }
+    if meta.len() > themes::MAX_BYTES {
+        return Err(msg(themes::ThemeError::TooBig));
+    }
+    let bytes = std::fs::read(p).map_err(msg)?;
+    let file_name = p
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let parsed = themes::parse_any(&bytes, &file_name).map_err(msg)?;
+    let dir = themes::dir();
+    std::fs::create_dir_all(&dir).map_err(msg)?;
+    let mut warnings = Vec::new();
+    let mut written = Vec::new();
+    for t in &parsed {
+        let name = themes::stored_file_name(t);
+        let target = dir.join(&name);
+        if target.exists() {
+            warnings.push(format!("«{}» já existia e foi atualizado", t.name));
+        }
+        let text = serde_json::to_vec_pretty(&themes::to_native_json(t)).map_err(msg)?;
+        std::fs::write(&target, text).map_err(msg)?;
+        if t.terminal.is_none() {
+            warnings.push(format!(
+                "«{}» não traz cores de terminal: só a interface foi importada",
+                t.name
+            ));
+        }
+        written.push(name);
+    }
+    let imported = themes::list_dir(&dir)
+        .themes
+        .into_iter()
+        .filter(|e| written.contains(&e.file))
+        .collect();
+    Ok(ThemeImport { imported, warnings })
+}
+
+/// Remove o arquivo de um tema externo (`ext:<nome>`). Arquivo com vários temas só se apaga na própria pasta.
+#[tauri::command]
+pub fn themes_remove(id: String) -> Result<(), CmdError> {
+    let dir = crate::themes::dir();
+    let listing = crate::themes::list_dir(&dir);
+    let entry = listing
+        .themes
+        .iter()
+        .find(|e| e.id == id)
+        .ok_or_else(|| msg("esse tema não está mais na pasta"))?;
+    if listing
+        .themes
+        .iter()
+        .filter(|e| e.file == entry.file)
+        .count()
+        > 1
+    {
+        return Err(msg(format!(
+            "o arquivo {} tem vários temas: apague-o direto na pasta de temas",
+            entry.file
+        )));
+    }
+    std::fs::remove_file(dir.join(&entry.file)).map_err(msg)
+}
+
+/// Abre a pasta de temas no gerenciador de arquivos do sistema.
+#[tauri::command]
+pub fn themes_open_folder() -> Result<(), CmdError> {
+    let dir = crate::themes::dir();
+    std::fs::create_dir_all(&dir).map_err(msg)?;
+    #[cfg(target_os = "windows")]
+    let opener = "explorer";
+    #[cfg(target_os = "macos")]
+    let opener = "open";
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+    let opener = "xdg-open";
+    std::process::Command::new(opener)
+        .arg(&dir)
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| msg(format!("não consegui abrir a pasta: {e}")))
+}
+
 /// Abre o arquivo no programa padrão do sistema (nunca executáveis: `edit::prepare` já os recusa).
 fn open_with_system(path: &std::path::Path) -> Result<(), CmdError> {
     #[cfg(target_os = "windows")]

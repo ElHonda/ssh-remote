@@ -6,7 +6,7 @@ import { openSession, ready, treeRow } from "../lib/actions";
 const chapter: Chapter = {
   id: "preferencias",
   title: "Tema, cores do terminal e preferências",
-  intro: `Deixe o aplicativo com a sua cara: **tema claro ou escuro**, **esquema de cores do terminal**, **tamanho da fonte** e o aviso ao fechar sessões. As mudanças valem **na hora**, inclusive para as sessões abertas, e ficam guardadas para a próxima vez.`,
+  intro: `Deixe o aplicativo com a sua cara: **tema da interface** (claro ou escuro), **esquema e fonte do terminal** (independentes do tema) e o aviso ao fechar sessões. As mudanças valem **na hora**, inclusive para as sessões abertas, e ficam guardadas para a próxima vez.`,
   async run(m) {
     const page = await m.open(labSeed());
     await ready(page);
@@ -17,7 +17,7 @@ const chapter: Chapter = {
     await openSession(page, "web-01");
     await m.step(page, {
       title: "Alternando entre tema claro e escuro",
-      text: `O botão **Alternar tema** (o sol ou a lua, na barra de ferramentas) troca entre o tema **escuro** e o **claro** com um clique. O terminal acompanha o tema, a menos que você escolha um esquema de cores próprio (veja adiante).`,
+      text: `O botão **Alternar tema** (o sol ou a lua, na barra de ferramentas) troca o **tema da interface** entre **escuro** e **claro** com um clique. O terminal só acompanha se o esquema estiver em **Automático**; um esquema fixo (Nord, Dracula…) continua independente.`,
       shot: "tema-claro",
       callouts: [
         { target: toggle, at: "bl", label: "**Alternar tema**: claro ⇄ escuro." },
@@ -36,9 +36,9 @@ const chapter: Chapter = {
       shot: "preferencias",
       crop: prefs,
       callouts: [
-        { target: prefs.getByRole("radiogroup", { name: "Tema" }), at: "tl", label: "**Tema**: Escuro, Claro ou **Sistema** (acompanha o tema do computador, inclusive quando ele muda)." },
-        { target: prefs.getByLabel("Esquema de cores"), at: "tl", label: "**Esquema de cores** do terminal." },
-        { target: prefs.getByLabel("Tamanho da fonte"), at: "tl", label: "**Tamanho da fonte** do terminal (de 8 a 32)." },
+        { target: prefs.getByRole("radiogroup", { name: "Tema da interface" }), at: "tl", label: "**Tema da interface**: SSH Remote, Dracula, Nord… ou **Sistema** (acompanha o computador). Veja o capítulo *Temas*." },
+        { target: prefs.getByLabel("Esquema de cores"), at: "tl", label: "**Esquema de cores** do terminal (independente do tema)." },
+        { target: prefs.getByLabel("Família da fonte"), at: "tl", label: "**Família** e tamanho da fonte do terminal." },
         { target: prefs.getByRole("tablist"), at: "tr", label: "As **abas** das Preferências: Terminal (mouse e aviso ao fechar), Assistente, Logs e **Segurança** (senha mestra)." },
       ],
       notes: [{ kind: "dica", text: "Escolheu **Não perguntar novamente** ao fechar uma aba e mudou de ideia? O aviso volta na aba **Terminal** (opção *Perguntar antes de fechar uma sessão ativa*)." }],
@@ -49,11 +49,12 @@ const chapter: Chapter = {
     await expect.poll(() => page.locator(".term-host").first().evaluate((e) => getComputedStyle(e).backgroundColor)).toBe("rgb(40, 42, 54)");
     await m.step(page, {
       title: "Esquemas de cores do terminal",
-      text: `Há **dez esquemas** prontos: SSH Remote (escuro e claro), Dracula, Nord, Gruvbox, One Dark, Monokai, Solarized (escuro e claro) e GitHub (claro). A **amostra** mostra como ficam o texto, as cores do \`ls\` e a seleção. O padrão, **Automático**, usa o esquema do tema atual; se você escolher um esquema, ele vale em qualquer tema.`,
+      text: `Há **dez esquemas** prontos: SSH Remote (escuro e claro), Dracula, Nord, Gruvbox, One Dark, Monokai, Solarized (escuro e claro) e GitHub (claro). A **amostra** mostra texto, cores do \`ls\` e seleção. **Automático** segue o tema da interface; um esquema fixo vale em qualquer tema. A **família da fonte** (JetBrains Mono, Fira Code, Cascadia Code…) também é configurável.`,
       shot: "esquemas",
       callouts: [
         { target: prefs.getByLabel("Esquema de cores"), at: "tl", label: "Esquema escolhido: **Dracula**." },
-        { target: prefs.getByTestId("scheme-preview"), at: "tl", label: "**Amostra** do esquema, com o tamanho da fonte." },
+        { target: prefs.getByLabel("Família da fonte"), at: "tl", label: "**Família da fonte** do terminal." },
+        { target: prefs.getByTestId("scheme-preview"), at: "tl", label: "**Amostra** do esquema e da fonte." },
       ],
     });
     await page.keyboard.press("Escape");
@@ -66,7 +67,7 @@ const chapter: Chapter = {
         { target: page.locator(".term-host").first(), at: "tr", label: "O terminal **já está** com o esquema e a fonte novos." },
         { target: treeRow(page, "web-01"), at: "tr", label: "As conexões e suas cores continuam como estavam." },
       ],
-      notes: [{ kind: "dica", text: "Quer que a interface acompanhe o computador? Em **Tema**, escolha **Sistema**: ao mudar do claro para o escuro no sistema, o aplicativo muda junto." }],
+      notes: [{ kind: "dica", text: "Quer que a interface acompanhe o computador? Em **Tema da interface**, escolha **Sistema**. O esquema do terminal só acompanha se estiver em **Automático**." }],
     });
 
     // Mouse no terminal.

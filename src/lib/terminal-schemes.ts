@@ -100,14 +100,29 @@ export const SCHEMES: TerminalScheme[] = [
   },
 ];
 
-const BY_ID = new Map(SCHEMES.map((s) => [s.id, s]));
+/** Esquemas vindos de temas externos (id `ext:<nome>`), registrados ao abrir o app e ao importar. */
+let extra: TerminalScheme[] = [];
+const EXT_SCHEME_ID = /^ext:[a-z0-9][a-z0-9-]{0,63}$/;
+
+export function setExternalSchemes(list: readonly TerminalScheme[]): void {
+  extra = list.filter((s) => EXT_SCHEME_ID.test(s.id));
+}
+
+/** Embutidos e externos, nessa ordem. */
+export const allSchemes = (): TerminalScheme[] => [...SCHEMES, ...extra];
+export const externalSchemes = (): readonly TerminalScheme[] => extra;
+
+/** O id pode ser guardado como esquema do terminal (embutido, `auto` ou `ext:` bem formado, mesmo antes de carregar)? */
+export const isSchemeId = (v: unknown): v is string =>
+  v === "auto" || (typeof v === "string" && (SCHEMES.some((s) => s.id === v) || EXT_SCHEME_ID.test(v)));
 
 /** Esquema padrão de cada tema da interface. */
 export const DEFAULT_SCHEME = { dark: "sshr-dark", light: "sshr-light" } as const;
 
 /** "auto" (ou um id desconhecido, de uma versão futura) usa o esquema padrão do tema atual. */
 export function resolveScheme(id: string, theme: "dark" | "light"): TerminalScheme {
-  return (id !== "auto" ? BY_ID.get(id) : undefined) ?? BY_ID.get(DEFAULT_SCHEME[theme])!;
+  const all = allSchemes();
+  return (id !== "auto" ? all.find((s) => s.id === id) : undefined) ?? all.find((s) => s.id === DEFAULT_SCHEME[theme])!;
 }
 
 const lum = (hex: string): number => {

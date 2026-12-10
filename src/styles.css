@@ -128,8 +128,9 @@ button:disabled { opacity: .45; cursor: default; }
 
 /* Área de sessões */
 .dock { min-width: 0; height: 100%; }
-.pane { position: relative; width: 100%; height: 100%; }
-.term-host { width: 100%; height: 100%; padding: 8px 4px 4px 10px; background: var(--bg); }
+.pane { position: relative; width: 100%; height: 100%; background: var(--term-bg, var(--bg)); }
+.pane.colored { box-shadow: inset 3px 0 0 var(--node-color); }
+.term-host { width: 100%; height: 100%; padding: 8px 4px 4px 10px; background: var(--term-bg, var(--bg)); }
 .term-host .xterm-viewport { background: transparent !important; }
 
 .empty { height: 100%; display: grid; align-content: center; justify-items: center; gap: 6px; color: var(--muted); text-align: center; padding: 24px; }
@@ -139,13 +140,14 @@ button:disabled { opacity: .45; cursor: default; }
 .empty .tip { font-size: 12px; opacity: .75; }
 
 .dockview-theme-sshr {
-  --dv-group-view-background-color: var(--bg);
+  /* Conteúdo do grupo (e flutuante) acompanha o esquema do terminal; abas inativas ficam no chrome da UI. */
+  --dv-group-view-background-color: var(--term-bg, var(--bg));
   --dv-tabs-and-actions-container-background-color: var(--surface);
   --dv-tabs-and-actions-container-height: 36px;
   --dv-tabs-and-actions-container-font-size: 12.5px;
-  --dv-activegroup-visiblepanel-tab-background-color: var(--bg);
+  --dv-activegroup-visiblepanel-tab-background-color: var(--term-bg, var(--bg));
   --dv-activegroup-hiddenpanel-tab-background-color: var(--surface);
-  --dv-inactivegroup-visiblepanel-tab-background-color: var(--bg);
+  --dv-inactivegroup-visiblepanel-tab-background-color: var(--term-bg, var(--bg));
   --dv-inactivegroup-hiddenpanel-tab-background-color: var(--surface);
   --dv-activegroup-visiblepanel-tab-color: var(--fg);
   --dv-activegroup-hiddenpanel-tab-color: var(--muted);
@@ -328,6 +330,7 @@ button.primary.danger-solid { background: var(--err); color: var(--on-err); bord
 .swatch { width: 18px; height: 18px; border-radius: 50%; border: 2px solid transparent; box-shadow: inset 0 0 0 1px rgba(0,0,0,.25); padding: 0; }
 .swatch:hover { transform: scale(1.15); }
 .swatch.on { border-color: var(--fg); }
+.swatch.inherit { background: transparent; box-shadow: inset 0 0 0 1px var(--muted); border-style: dashed; }
 .swatch.none { background: transparent; box-shadow: inset 0 0 0 1px var(--muted); position: relative; overflow: hidden; }
 .swatch.none::after { content: ""; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1.5px; background: var(--muted); transform: rotate(45deg); }
 .ctx-menu .ctx-colors { display: grid; gap: 6px; padding: 6px 10px 8px; border-top: 1px solid var(--line); margin-top: 3px; font-size: 12px; color: var(--muted); }
@@ -635,3 +638,21 @@ button.primary.warn-solid { background: var(--warn); color: var(--on-warn); }
 .sync-list li:last-child { border-bottom: 0; }
 .sync-list li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sync-list small { color: var(--muted); white-space: nowrap; }
+
+/* ---- Temas da interface ---- */
+.theme-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 6px 0; }
+.theme-card { flex-direction: column; align-items: stretch; gap: 6px; padding: 8px; border: 1px solid var(--line); border-radius: 8px; text-align: left; justify-content: flex-start; position: relative; }
+.theme-card:hover { background: var(--hover); }
+.theme-card.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.theme-swatch { display: flex; gap: 4px; align-items: center; height: 28px; padding: 0 6px; border-radius: 5px; border: 1px solid var(--line); }
+.theme-swatch i { width: 14px; height: 14px; border-radius: 50%; border: 1px solid rgba(128, 128, 128, .4); }
+.theme-name { font-size: 12px; }
+.theme-tag { position: absolute; top: 6px; right: 8px; color: var(--muted); font-size: 10px; }
+.theme-custom { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; margin: 8px 0; padding: 10px; border: 1px solid var(--line); border-radius: 8px; }
+.theme-custom label { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
+.theme-custom input[type="color"] { width: 52px; height: 30px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: transparent; }
+.theme-custom .hint { flex-basis: 100%; margin: 0; }
+.theme-import { display: grid; gap: 6px; margin-top: 10px; }
+.theme-list { margin: 4px 0; padding: 0; list-style: none; border: 1px solid var(--line); border-radius: 8px; }
+.theme-list li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 4px 10px; border-bottom: 1px solid var(--line); }
+.theme-list li:last-child { border-bottom: 0; }

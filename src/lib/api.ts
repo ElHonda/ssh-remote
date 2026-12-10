@@ -2,6 +2,7 @@ import { Channel, invoke } from "@tauri-apps/api/core";
 import type { CmdError, Effective, ForwardStatus, FolderView, ImportPreview, MergeMode, Node, PromptRequest, Settings, Snippet, SyncReport, SyncStatus } from "../types";
 import type { CloseInfo, SessionApi } from "./session";
 import type { SftpEntry } from "./sftp";
+import type { ThemeImportResult, ThemeListing } from "./external-themes";
 
 export interface VaultStatus {
   exists: boolean;
@@ -129,6 +130,11 @@ export const api = {
   /** Fecha de verdade uma janela separada (o `window.close()` da página não basta em todos os sistemas). */
   /** Lê um arquivo .sh para o campo do script de inicialização (só devolve o texto; nada é executado). */
   readScriptFile: (path: string) => invoke<string>("read_script_file", { path }),
+  /** Temas externos da interface: listar a pasta, importar um arquivo, remover e abrir a pasta. */
+  themesList: () => invoke<ThemeListing>("themes_list"),
+  themesImport: (path: string) => invoke<ThemeImportResult>("themes_import", { path }),
+  themesRemove: (id: string) => invoke<void>("themes_remove", { id }),
+  themesOpenFolder: () => invoke<void>("themes_open_folder"),
   saveTextFile: (path: string, text: string) => invoke<void>("save_text_file", { path, text }),
   loadTextFile: (path: string) => invoke<string>("load_text_file", { path }),
   closePopout: (id: string) => invoke<void>("close_popout", { id }),
