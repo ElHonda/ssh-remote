@@ -3019,7 +3019,7 @@ try {
   const addTunnel = async (dlg: ReturnType<Page["locator"]>, i: number, kind: "Local" | "SOCKS5", port: string, host = "", dest = "") => {
     await dlg.getByRole("button", { name: "Adicionar túnel" }).click();
     const row = dlg.getByRole("group", { name: `Túnel ${i}` });
-    await row.getByLabel("Tipo do túnel").selectOption({ label: kind });
+    await row.getByLabel("Tipo do túnel").selectOption(kind === "Local" ? "local" : "dynamic");
     await row.getByLabel("Porta local").fill(port);
     if (kind === "Local") { await row.getByLabel("Host de destino").fill(host); await row.getByLabel("Porta de destino").fill(dest); }
   };
@@ -3038,6 +3038,23 @@ try {
     await expect(badge).toHaveClass(/bad/);
     await expect(badge).toHaveAttribute("title", /8080 → db\.interno:5432/);
     await expect(badge).toHaveAttribute("title", /Address already in use/);
+  });
+
+  await scenario("túneis: os campos têm rótulo claro, o endereço cabe o que se digita e o resumo mostra o caminho", async (page) => {
+    const dlg = await editConn(page, "web-01", "Túneis");
+    await addTunnel(dlg, 1, "Local", "5433", "banco-de-dados.interno.empresa.com.br", "5432");
+    const card = dlg.getByRole("group", { name: "Túnel 1" });
+    await expect(card).toContainText("Endereço do serviço, como o servidor o enxerga");
+    await expect(card).toContainText("Porta neste computador");
+    await expect(card).toContainText("Porta do serviço");
+    const host = card.getByLabel("Host de destino");
+    expect((await host.boundingBox())!.width).toBeGreaterThan(250); // largura inteira do cartão, não um campo minúsculo
+    expect(await host.evaluate((e) => (e as HTMLInputElement).scrollWidth <= (e as HTMLInputElement).clientWidth + 1)).toBe(true); // o texto digitado aparece inteiro
+    await expect(card.locator(".fwd-sum")).toContainText("127.0.0.1:5433");
+    await expect(card.locator(".fwd-sum")).toContainText("banco-de-dados.interno.empresa.com.br:5432");
+    await card.getByLabel("Tipo do túnel").selectOption("dynamic");
+    await expect(card.getByLabel("Host de destino")).toHaveCount(0);
+    await expect(card.locator(".fwd-sum")).toContainText("proxy SOCKS5");
   });
 
   await scenario("túneis: sem túneis não há selo; remover tira da conexão", async (page) => {
