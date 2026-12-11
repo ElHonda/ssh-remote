@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { open as openDialog } from "@tauri-apps/plugin-dialog";
+import { usePicker } from "../lib/picker-context";
 import { api } from "../lib/api";
 import { useConfirm } from "../lib/confirm-context";
 import { formatSize } from "../lib/sftp";
@@ -74,6 +74,7 @@ interface PrefsProps {
 export function PreferencesDialog({ vault, onForgetVault, onClearHistory, onManageCommands, ensureVault, onSynced, onClose }: PrefsProps) {
   const { settings, update } = useSettings();
   const confirm = useConfirm();
+  const pick = usePicker();
   const [tab, setTab] = useState<PrefsTab>("appearance");
   const [logs, setLogs] = useState<{ dir: string; files: number; bytes: number } | null>(null);
   const [logsError, setLogsError] = useState<string | null>(null);
@@ -245,8 +246,8 @@ export function PreferencesDialog({ vault, onForgetVault, onClearHistory, onMana
                   <div className="grid2 keyrow">
                     <input readOnly aria-label="Pasta dos logs" value={logs?.dir ?? ""} />
                     <button type="button" onClick={async () => {
-                      const p = await openDialog({ directory: true, multiple: false, title: "Pasta dos logs" });
-                      if (typeof p === "string") update({ log_dir: p });
+                      const p = await pick.openDir({ title: "Pasta dos logs", defaultPath: logs?.dir, purpose: "logs" });
+                      if (p) update({ log_dir: p });
                     }}>Escolher…</button>
                   </div>
                   {settings.log_dir !== "" && <div><button type="button" onClick={() => update({ log_dir: "" })}>Usar a pasta padrão</button></div>}

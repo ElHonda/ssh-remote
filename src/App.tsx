@@ -4,7 +4,7 @@ import {
   type IWatermarkPanelProps,
 } from "dockview";
 import "dockview/dist/styles/dockview.css";
-import { open as openFile, save as saveFile } from "@tauri-apps/plugin-dialog";
+import { usePicker } from "./lib/picker-context";
 import { emit, listen } from "@tauri-apps/api/event";
 import { useConfirm } from "./lib/confirm-context";
 import { useAskPrompt } from "./lib/prompt-context";
@@ -140,6 +140,7 @@ export default function App() {
   const popouts = useRef(new Map<Window, { id: string; seenOwned: boolean }>());
   const reapTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const confirm = useConfirm();
+  const pick = usePicker();
   const [snippets, setSnippets] = useState<Snippet[]>([]);
   const bcastMembers = useBroadcastMembers();
   const bcastWasActive = useRef(false);
@@ -759,8 +760,8 @@ export default function App() {
   /** Exporta todas as conexões (ou só `n`, com o que há dentro) num arquivo JSON, sem senhas. */
   const exportNode = async (n: Node | null) => {
     const base = n ? n.name.replace(/[^\w.-]+/g, "-").replace(/^-+|-+$/g, "") || "conexoes" : "ssh-remote-conexoes";
-    const path = await saveFile({ defaultPath: `${base}.json`, filters: [{ name: "SSH Remote (JSON)", extensions: ["json"] }], title: "Exportar conexões" });
-    if (typeof path !== "string") return;
+    const path = await pick.saveFile({ defaultName: `${base}.json`, filters: [{ name: "SSH Remote (JSON)", extensions: ["json"] }], title: "Exportar conexões", purpose: "exportar" });
+    if (!path) return;
     try {
       const c = await api.exportConnections(path, n?.id ?? null);
       setStatus(`Exportado: ${plural(c.connections, "conexão", "conexões")}${c.folders ? ` em ${plural(c.folders, "pasta", "pastas")}` : ""}, sem senhas`, "ok");
@@ -773,8 +774,8 @@ export default function App() {
   /** Importar o ~/.ssh/config: o seletor já abre nele, se existir (dá para escolher outro arquivo). */
   const startSshConfigImport = async () => {
     const def = await api.defaultSshConfigPath().catch(() => null);
-    const p = await openFile({ defaultPath: def ?? undefined, title: "Escolha o arquivo ssh_config" });
-    if (typeof p === "string") await startImportPreview(p, undefined, "add_only", "sshconfig");
+    const p = await pick.openFile({ defaultPath: def ?? "~/.ssh", title: "Escolha o arquivo ssh_config", purpose: "ssh-config" });
+    if (p) await startImportPreview(p, undefined, "add_only", "sshconfig");
   };
 
   const confirmImport = async (m: Extract<Modal, { kind: "importPreview" }>) => {
@@ -1025,8 +1026,8 @@ export default function App() {
           <button title={`Nova conexão (${shortcutKeys("newConnection")})`} onClick={() => startNew("connection")}><Icon name="plus" /></button>
           <button title="Nova pasta" onClick={() => startNew("folder")}><Icon name="folderPlus" /></button>
           <button title="Importar do mRemoteNG" onClick={async () => {
-            const p = await openFile({ filters: [{ name: "mRemoteNG (XML) ou SSH Remote (JSON)", extensions: ["xml", "json"] }] });
-            if (typeof p !== "string") return;
+            const p = await pick.openFile({ title: "Importar conexões", filters: [{ name: "mRemoteNG (XML) ou SSH Remote (JSON)", extensions: ["xml", "json"] }, { name: "Todos os arquivos", extensions: [] }], purpose: "importar" });
+            if (!p) return;
             // O arquivo exportado pelo próprio app (.json) não tem senha mestra para perguntar: vai direto à prévia.
             if (p.toLowerCase().endsWith(".json")) void startImportPreview(p, undefined, "add_only", "native");
             else setModal({ kind: "import", path: p, error: null });

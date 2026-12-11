@@ -659,3 +659,20 @@ button.primary.warn-solid { background: var(--warn); color: var(--on-warn); }
 
 /* ---- Renomear a aba no próprio título ---- */
 .tab-rename { width: 14ch; min-width: 8ch; max-width: 28ch; font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--accent); border-radius: 4px; padding: 0 4px; outline: 0; }
+
+/* ---- Seletor de arquivos do aplicativo ---- */
+.file-picker { display: grid; gap: 8px; max-height: 86vh; grid-template-rows: auto auto minmax(0, 1fr) auto auto auto auto; }
+.picker-bar { display: flex; align-items: center; gap: 6px; }
+.picker-path { flex: 1; min-width: 0; }
+.picker-path input { width: 100%; }
+.picker-hidden { white-space: nowrap; font-size: 12px; color: var(--muted); }
+.picker-body { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 10px; min-height: 260px; max-height: 46vh; }
+.picker-places { display: grid; gap: 2px; align-content: start; border-right: 1px solid var(--line); padding-right: 8px; }
+.picker-places button { justify-content: flex-start; padding: 6px 8px; border-radius: 6px; color: var(--muted); }
+.picker-places button:hover { background: var(--hover); color: var(--fg); }
+.picker-list { border: 1px solid var(--line); border-radius: 8px; }
+.picker-row, .file-picker .sftp-row { grid-template-columns: minmax(160px, 1fr) 90px 140px; }
+.picker-name, .picker-filter { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
+.picker-name input, .picker-filter select { color: var(--fg); }
+.picker-actions { align-items: center; }
+.picker-summary { margin-right: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 60%; }

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ColorSwatches } from "./ColorSwatches";
 import { MOUSE_MODES, isMouseMode } from "../lib/terminal-mouse";
-import { open as openFile } from "@tauri-apps/plugin-dialog";
+import { usePicker } from "../lib/picker-context";
 import { NO_INHERIT, type AuthMethod, type Connection, type Folder, type Forward, type FolderView, type Inherit } from "../types";
 import type { FolderOption } from "../lib/tree";
 import { api, asCmdError } from "../lib/api";
@@ -72,12 +72,13 @@ export function newFolder(): Folder {
 
 /** Escolher um arquivo .sh e entregar o texto ao campo (para o usuário revisar antes de salvar). */
 function useScriptLoader() {
+  const pick = usePicker();
   const [scriptError, setScriptError] = useState<string | null>(null);
   const loadScript = async (apply: (text: string) => void) => {
     setScriptError(null);
     try {
-      const p = await openFile({ multiple: false, directory: false, title: "Arquivo de script (.sh)", filters: [{ name: "Scripts", extensions: ["sh", "bash", "txt"] }] });
-      if (typeof p !== "string") return;
+      const p = await pick.openFile({ title: "Arquivo de script (.sh)", filters: [{ name: "Scripts", extensions: ["sh", "bash", "txt"] }, { name: "Todos os arquivos", extensions: [] }], purpose: "script" });
+      if (!p) return;
       const text = await api.readScriptFile(p);
       const err = validateScript(text);
       if (err) { setScriptError(err); return; }
@@ -126,6 +127,7 @@ export function ConnectionDialog({ target, onSave, onCancel, connections }: Prop
 // ---------------------------------------------------------------------------------------------
 
 function FolderForm({ target, onSave, onCancel, connections }: Props & { target: Extract<DialogTarget, { kind: "folder" }> }) {
+  const pick = usePicker();
   const [name, setName] = useState(target.value.name);
   const [parentId, setParentId] = useState(target.parentId);
   const [f, setF] = useState<DefaultsForm>(() => formFromDefaults(target.value.defaults));
@@ -195,8 +197,8 @@ function FolderForm({ target, onSave, onCancel, connections }: Props & { target:
                 <div className="grid2 keyrow">
                   <input readOnly value={f.keyPath} placeholder="~/.ssh/id_ed25519" />
                   <button type="button" onClick={async () => {
-                    const p = await openFile({ multiple: false });
-                    if (typeof p === "string") set("keyPath", p);
+                    const p = await pick.openFile({ title: "Chave privada", defaultPath: "~/.ssh", purpose: "chave" });
+                    if (p) set("keyPath", p);
                   }}>Escolher…</button>
                 </div>
               )}
@@ -259,6 +261,7 @@ function FolderForm({ target, onSave, onCancel, connections }: Props & { target:
 // ---------------------------------------------------------------------------------------------
 
 function ConnectionForm({ target, onSave, onCancel, connections }: Props & { target: Extract<DialogTarget, { kind: "connection" }> }) {
+  const pick = usePicker();
   const [c, setC] = useState<Connection>(target.value);
   const [parentId, setParentId] = useState(target.parentId);
   const [connectAfter, setConnectAfter] = useState(target.connectAfter ?? false);
@@ -407,8 +410,8 @@ function ConnectionForm({ target, onSave, onCancel, connections }: Props & { tar
               <div className="grid2 keyrow">
                 <input readOnly disabled={inh.auth} value={(inh.auth ? inheritedAuth?.key_path : c.key_path) ?? ""} placeholder="~/.ssh/id_ed25519" />
                 <button type="button" disabled={inh.auth} onClick={async () => {
-                  const p = await openFile({ multiple: false });
-                  if (typeof p === "string") set("key_path", p);
+                  const p = await pick.openFile({ title: "Chave privada", defaultPath: "~/.ssh", purpose: "chave" });
+                  if (p) set("key_path", p);
                 }}>Escolher…</button>
               </div>
             ) : (
