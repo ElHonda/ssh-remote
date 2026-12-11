@@ -3759,6 +3759,56 @@ try {
     await expect(prefs(page).getByRole("radiogroup", { name: "Tema da interface" }).getByRole("radio")).toHaveCount(12); // Sistema + 10 embutidos + Personalizado (o arquivo inválido não virou tema)
   });
 
+  // ---- esquema de cores do terminal por conexão e por pasta ----
+  const termBg = (page: Page) => page.locator(".term-host").last().evaluate((e) => getComputedStyle(e).backgroundColor);
+
+  await scenario("esquema por conexão: só aquela conexão usa o esquema escolhido; as outras seguem o das Preferências", async (page) => {
+    const dlg = await editConn(page, "web-01", "Terminal");
+    await dlg.getByLabel("Esquema de cores do terminal", { exact: true }).selectOption({ label: "Dracula" });
+    await dlg.getByRole("button", { name: "Salvar" }).click();
+    await expect.poll(async () => (find((await disk(page)).roots, (n) => n.id === "web-01") as { terminal_scheme?: string | null }).terminal_scheme).toBe("dracula");
+    await openSession(page, "web-01");
+    await expect.poll(() => termBg(page)).toBe("rgb(40, 42, 54)"); // fundo do Dracula
+    await openSession(page, "web-02");
+    await expect.poll(() => termBg(page)).toBe("rgb(10, 15, 28)"); // sem esquema próprio: o padrão do tema (SSH Remote escuro)
+    // mudar o esquema da conexão vale ao vivo, na sessão aberta
+    await tabs(page, "web-01").first().click();
+    const again = await editConn(page, "web-01", "Terminal");
+    await again.getByLabel("Esquema de cores do terminal", { exact: true }).selectOption({ label: "Nord" });
+    await again.getByRole("button", { name: "Salvar" }).click();
+    await expect.poll(() => termBg(page)).toBe("rgb(46, 52, 64)");
+    // «Usar o das Preferências» volta ao global
+    const last = await editConn(page, "web-01", "Terminal");
+    await last.getByLabel("Esquema de cores do terminal", { exact: true }).selectOption({ label: "Usar o das Preferências" });
+    await last.getByRole("button", { name: "Salvar" }).click();
+    await expect.poll(() => termBg(page)).toBe("rgb(10, 15, 28)");
+    await expect.poll(async () => (find((await disk(page)).roots, (n) => n.id === "web-01") as { terminal_scheme?: string | null }).terminal_scheme ?? null).toBeNull();
+  });
+
+  await scenario("esquema por pasta: a pasta define, a conexão em «Herdar da pasta» usa e a própria escolha vence", async (page) => {
+    await treeRow(page, "Produção").hover();
+    await treeRow(page, "Produção").getByTitle("Editar").click();
+    const fdlg = page.locator(".modal").first();
+    await fdlg.getByRole("checkbox", { name: "Esquema do terminal" }).check();
+    await fdlg.getByLabel("Esquema do terminal padrão").selectOption({ label: "Gruvbox (escuro)" });
+    await fdlg.getByRole("button", { name: "Salvar" }).click();
+    const dlg = await editConn(page, "web-02", "Terminal");
+    const field = dlg.getByLabel("Esquema de cores do terminal", { exact: true });
+    await dlg.locator(".fld", { hasText: "Esquema de cores do terminal" }).getByLabel("Herdar da pasta").check();
+    await expect(field).toBeDisabled();
+    await expect(field).toHaveValue("gruvbox-dark");
+    await expect(field).toHaveAttribute("title", /Produção/);
+    await dlg.getByRole("button", { name: "Salvar" }).click();
+    await openSession(page, "web-02");
+    await expect.poll(() => termBg(page)).toBe("rgb(40, 40, 40)"); // fundo do Gruvbox (escuro): #282828
+    // escolha própria, sem herdar, vence a da pasta
+    const own = await editConn(page, "web-02", "Terminal");
+    await own.locator(".fld", { hasText: "Esquema de cores do terminal" }).getByLabel("Herdar da pasta").uncheck();
+    await own.getByLabel("Esquema de cores do terminal", { exact: true }).selectOption({ label: "Monokai" });
+    await own.getByRole("button", { name: "Salvar" }).click();
+    await expect.poll(() => termBg(page)).toBe("rgb(39, 40, 34)"); // #272822
+  });
+
 } finally {
   await browser.close();
   await server.close();
