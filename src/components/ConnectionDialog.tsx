@@ -11,6 +11,7 @@ import {
   validateConnection, validateDefaultsForm, viewField, type DefaultsForm,
 } from "../lib/inherit";
 import { InheritToggle } from "./InheritToggle";
+import { allSchemes } from "../lib/terminal-schemes";
 import { useHelp } from "../lib/help-context";
 
 type ConnTab = "general" | "access" | "terminal" | "tunnels" | "logs";
@@ -214,6 +215,13 @@ function FolderForm({ target, onSave, onCancel, connections }: Props & { target:
             </label>
           </div>
           <div className="defrow">
+            <label className="check"><input type="checkbox" checked={f.schemeOn} onChange={(e) => set("schemeOn", e.target.checked)} /> Esquema do terminal</label>
+            <select aria-label="Esquema do terminal padrão" disabled={!f.schemeOn} value={f.scheme} onChange={(e) => set("scheme", e.target.value)}>
+              <option value="">Escolha o esquema…</option>
+              {allSchemes().map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
+            </select>
+          </div>
+          <div className="defrow">
             <label className="check"><input type="checkbox" checked={f.prefixOn} onChange={(e) => set("prefixOn", e.target.checked)} /> Prefixo do host</label>
             <input aria-label="Prefixo do host" disabled={!f.prefixOn} value={f.prefix} onChange={(e) => set("prefix", e.target.value)} placeholder="10.51.10." spellCheck={false} />
           </div>
@@ -286,6 +294,7 @@ function ConnectionForm({ target, onSave, onCancel, connections }: Props & { tar
       ...c, name: c.name.trim(), host: c.host.trim(), user: c.user.trim(), inherit: inh,
       key_path: useKey ? c.key_path || null : null, use_agent: method === "agent", interactive: method === "interactive", jump_host: c.jump_host || null,
       startup_script: (c.startup_script ?? "").trim() ? c.startup_script : null,
+      terminal_scheme: c.terminal_scheme || null,
       forwards: (c.forwards ?? []).length ? c.forwards : undefined,
     };
     // O erro leva o usuário até a aba do campo (o formulário tem abas).
@@ -456,6 +465,20 @@ function ConnectionForm({ target, onSave, onCancel, connections }: Props & { tar
                 Reconectar automaticamente se a conexão cair
               </label>
               <InheritToggle checked={inh.auto_reconnect} onChange={(v) => setInh("auto_reconnect", v)} />
+            </div>
+
+            <div className="fld">
+              <div className="fld-head"><span>Esquema de cores do terminal</span><InheritToggle checked={inh.terminal_scheme} onChange={(v) => setInh("terminal_scheme", v)} /></div>
+              <select
+                aria-label="Esquema de cores do terminal" disabled={inh.terminal_scheme}
+                value={inh.terminal_scheme ? viewField(view, "terminal_scheme")?.value ?? "" : c.terminal_scheme ?? ""}
+                onChange={(e) => set("terminal_scheme", e.target.value || null)}
+                title={inh.terminal_scheme ? inheritedTitle(viewField(view, "terminal_scheme")) : undefined}
+              >
+                <option value="">Usar o das Preferências</option>
+                {allSchemes().map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
+              </select>
+              <p className="hint">Útil para destacar um ambiente (por exemplo, produção com fundo avermelhado). Com «Herdar da pasta», vale o esquema da pasta mais próxima que define um.</p>
             </div>
 
             <div className="fld">

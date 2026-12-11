@@ -233,7 +233,7 @@ export default function App() {
   const lookup = useCallback((id: string) => {
     const c = findConnection(nodesRef.current, id);
     const e = effectiveRef.current[id];
-    return c && e ? { ...c, auto_reconnect: e.auto_reconnect.value, startup_script: e.startup_script?.value ?? c.startup_script, host: e.host?.value ?? c.host } : c;
+    return c && e ? { ...c, auto_reconnect: e.auto_reconnect.value, startup_script: e.startup_script?.value ?? c.startup_script, terminal_scheme: e.terminal_scheme?.value ?? c.terminal_scheme, host: e.host?.value ?? c.host } : c;
   }, []);
   const refreshEffective = useCallback(async () => setEffective(await api.resolveConnections()), []);
   /** Todas as conexões, com o host EFETIVO (completado pelo prefixo/sufixo da pasta) para exibir. */
@@ -437,8 +437,9 @@ export default function App() {
       w.addEventListener("keydown", (e) => shortcutKeyHandler.current?.(e), true);
     },
     colorOf: (connId) => colors[connId]?.hex,
+    schemeOf: (connId) => effective[connId]?.terminal_scheme?.value ?? findConnection(nodes, connId)?.terminal_scheme ?? "",
     prepareConnection: (connId) => prepareRef.current(connId),
-  }), [lookup, openNode, closeTab, colors]);
+  }), [lookup, openNode, closeTab, colors, effective, nodes]);
 
   const tabMenuItems = (panelId: string): MenuItem[] => {
     const panel = dock.current?.getPanel(panelId);
