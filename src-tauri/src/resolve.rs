@@ -33,6 +33,8 @@ pub struct Effective {
     pub auto_reconnect: Resolved<bool>,
     /// Texto do script de inicialização (vazio = nenhum).
     pub startup_script: Resolved<String>,
+    /// Esquema de cores do terminal (vazio = o das Preferências).
+    pub terminal_scheme: Resolved<String>,
     /// Host completo (prefixo da pasta + host da conexão + sufixo da pasta) usado para conectar.
     pub host: Resolved<String>,
 }
@@ -46,6 +48,7 @@ pub struct FolderView {
     pub jump_host: Option<Resolved<String>>,
     pub auto_reconnect: Option<Resolved<bool>>,
     pub startup_script: Option<Resolved<String>>,
+    pub terminal_scheme: Option<Resolved<String>>,
     pub host_prefix: Option<Resolved<String>>,
     pub host_suffix: Option<Resolved<String>>,
 }
@@ -124,6 +127,12 @@ pub fn resolve(c: &Connection, ancestors: &[&Folder]) -> Effective {
     );
     let (script_v, script_s) =
         script.unwrap_or_else(|| (c.startup_script.clone().unwrap_or_default(), Source::Own));
+    let scheme = pick_or_own(
+        c.inherit.terminal_scheme,
+        nearest(ancestors, |d| d.terminal_scheme.clone()),
+    );
+    let (scheme_v, scheme_s) =
+        scheme.unwrap_or_else(|| (c.terminal_scheme.clone().unwrap_or_default(), Source::Own));
     let (host_v, host_s) = complete_host(c, ancestors);
 
     Effective {
@@ -150,6 +159,10 @@ pub fn resolve(c: &Connection, ancestors: &[&Folder]) -> Effective {
         startup_script: Resolved {
             value: script_v,
             source: script_s,
+        },
+        terminal_scheme: Resolved {
+            value: scheme_v,
+            source: scheme_s,
         },
         host: Resolved {
             value: host_v,
@@ -262,6 +275,7 @@ pub fn folder_view(roots: &[Node], parent: Option<&str>) -> Option<FolderView> {
         jump_host: wrap(nearest(&path, |d| d.jump_host.clone())),
         auto_reconnect: wrap(nearest(&path, |d| d.auto_reconnect)),
         startup_script: wrap(nearest(&path, |d| d.startup_script.clone())),
+        terminal_scheme: wrap(nearest(&path, |d| d.terminal_scheme.clone())),
         host_prefix: wrap(nearest(&path, |d| d.host_prefix.clone())),
         host_suffix: wrap(nearest(&path, |d| d.host_suffix.clone())),
     })
@@ -367,6 +381,7 @@ pub(crate) mod testkit {
             log_format: None,
             log_cleanup: false,
             startup_script: None,
+            terminal_scheme: None,
             forwards: vec![],
         }
     }
@@ -389,6 +404,7 @@ pub(crate) mod testkit {
             jump_host: true,
             auto_reconnect: true,
             startup_script: true,
+            terminal_scheme: true,
             host: true,
         }
     }
@@ -440,6 +456,7 @@ pub(crate) mod testkit {
             jump_host: r.chance(30).then(|| format!("j{}", r.below(8))),
             auto_reconnect: r.chance(40).then(|| r.chance(50)),
             startup_script: r.chance(40).then(|| format!("echo f{n}")),
+            terminal_scheme: r.chance(40).then(|| format!("nord{n}")),
             host_prefix: r.chance(35).then(|| format!("p{n}.")),
             host_suffix: r.chance(35).then(|| format!(".s{n}")),
         }
@@ -452,6 +469,7 @@ pub(crate) mod testkit {
         c.port = 2000 + (*n as u16);
         c.auto_reconnect = r.chance(50);
         c.startup_script = r.chance(50).then(|| format!("echo own{n}"));
+        c.terminal_scheme = r.chance(40).then(|| format!("own-scheme{n}"));
         c.jump_host = r.chance(30).then(|| format!("j{}", r.below(8)));
         match r.below(3) {
             0 => c.secret_ref = Some(format!("cs{n}")),
@@ -465,6 +483,7 @@ pub(crate) mod testkit {
             jump_host: r.chance(50),
             auto_reconnect: r.chance(50),
             startup_script: r.chance(50),
+            terminal_scheme: r.chance(50),
             host: r.chance(50),
         };
         c
@@ -533,6 +552,7 @@ mod tests {
             jump_host: Some("pj".into()),
             auto_reconnect: Some(false),
             startup_script: None,
+            terminal_scheme: None,
             host_prefix: None,
             host_suffix: None,
         };
@@ -991,6 +1011,19 @@ mod tests {
                 source: Source::Own,
             },
         };
+        let terminal_scheme = match (
+            c.inherit.terminal_scheme,
+            climb(&|d| d.terminal_scheme.is_some()),
+        ) {
+            (true, Some(f)) => Resolved {
+                value: f.defaults.terminal_scheme.clone().unwrap(),
+                source: src(f),
+            },
+            _ => Resolved {
+                value: c.terminal_scheme.clone().unwrap_or_default(),
+                source: Source::Own,
+            },
+        };
         // Oráculo: prefixo e sufixo vêm, cada um, da pasta mais próxima que o define.
         let host = if c.inherit.host {
             let pf = climb(&|d| d.host_prefix.is_some());
@@ -1023,6 +1056,7 @@ mod tests {
             jump_host,
             auto_reconnect,
             startup_script,
+            terminal_scheme,
             host,
         }
     }
@@ -1356,8 +1390,83 @@ mod tests {
                 jump_host: false,
                 auto_reconnect: false,
                 startup_script: false,
+                terminal_scheme: false,
                 host: false
             }
         );
+    }
+}
+
+#[cfg(test)]
+mod terminal_scheme_tests {
+    use super::testkit::*;
+    use super::*;
+
+    fn eff(roots: &[Node], id: &str) -> Effective {
+        effective(roots, id).expect("conexão")
+    }
+
+    fn dir(scheme: Option<&str>) -> FolderDefaults {
+        FolderDefaults {
+            terminal_scheme: scheme.map(str::to_string),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn scheme_is_inherited_from_the_nearest_folder_and_empty_means_the_global_one() {
+        let mut c = conn("c");
+        // Sem herdar e sem esquema próprio: vazio = o das Preferências.
+        let tree = vec![folder(
+            "f",
+            dir(Some("nord")),
+            vec![Node::Connection(c.clone())],
+        )];
+        let e = eff(&tree, "c");
+        assert_eq!(e.terminal_scheme.value, "");
+        assert_eq!(e.terminal_scheme.source, Source::Own);
+        // Esquema próprio vence a pasta quando não herda.
+        c.terminal_scheme = Some("dracula".into());
+        let tree = vec![folder(
+            "f",
+            dir(Some("nord")),
+            vec![Node::Connection(c.clone())],
+        )];
+        assert_eq!(eff(&tree, "c").terminal_scheme.value, "dracula");
+        // Herdando: vale a pasta mais próxima que define; pastas que não definem deixam passar.
+        c.inherit.terminal_scheme = true;
+        let inner = folder("inner", dir(None), vec![Node::Connection(c.clone())]);
+        let tree = vec![folder("outer", dir(Some("solarized-dark")), vec![inner])];
+        let e = eff(&tree, "c");
+        assert_eq!(e.terminal_scheme.value, "solarized-dark");
+        assert!(matches!(e.terminal_scheme.source, Source::Folder { .. }));
+        // Pasta mais próxima define: vence a de cima.
+        let inner = folder(
+            "inner",
+            dir(Some("gruvbox-dark")),
+            vec![Node::Connection(c.clone())],
+        );
+        let tree = vec![folder("outer", dir(Some("solarized-dark")), vec![inner])];
+        assert_eq!(eff(&tree, "c").terminal_scheme.value, "gruvbox-dark");
+        // Herdar sem nenhuma pasta definindo cai no valor próprio (aqui, o global).
+        c.terminal_scheme = None;
+        let tree = vec![folder("f", dir(None), vec![Node::Connection(c)])];
+        assert_eq!(eff(&tree, "c").terminal_scheme.value, "");
+    }
+
+    #[test]
+    fn old_files_without_the_field_still_load_and_none_is_not_written() {
+        let c: Connection = serde_json::from_str(
+            r#"{"id":"a","name":"a","host":"h","port":22,"user":"u","protocol":"ssh2"}"#,
+        )
+        .unwrap();
+        assert_eq!(c.terminal_scheme, None);
+        assert!(!c.inherit.terminal_scheme);
+        assert!(!serde_json::to_string(&c)
+            .unwrap()
+            .contains("terminal_scheme\":\""));
+        let f: FolderDefaults = serde_json::from_str(r#"{"terminal_scheme":"nord"}"#).unwrap();
+        assert_eq!(f.terminal_scheme.as_deref(), Some("nord"));
+        assert!(!FolderDefaults::default().terminal_scheme.is_some());
     }
 }

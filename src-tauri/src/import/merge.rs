@@ -546,6 +546,7 @@ mod tests {
             jump_host: false,
             auto_reconnect: false,
             startup_script: false,
+            terminal_scheme: false,
             host: false,
         };
 
@@ -764,6 +765,7 @@ mod tests {
                 jump_host: Some("bastiao".into()),
                 auto_reconnect: Some(true),
                 startup_script: None,
+                terminal_scheme: None,
                 host_prefix: None,
                 host_suffix: None,
             },
@@ -866,6 +868,7 @@ mod tests {
                         jump_host: c.inherit.jump_host,
                         auto_reconnect: c.inherit.auto_reconnect,
                         startup_script: c.inherit.startup_script,
+                        terminal_scheme: c.inherit.terminal_scheme,
                         host: c.inherit.host,
                     };
                     out.push(Node::Connection(c));
