@@ -35,7 +35,6 @@
     sessions: new Map(),
     blackout: false,
     behavior: clone(seed.behavior) ?? {}, // connId -> { authFail, unknownHost, refuse }
-    dialogs: { dir: seed.openDir ?? "/home/usuario/Downloads", ask: seed.askAnswer ?? "Yes", open: seed.openPath ?? "/home/usuario/exportacao-mremoteng.xml", save: seed.savePath ?? "/home/usuario/conexoes.json" },
     exports: {}, // caminho -> conteúdo do arquivo exportado (o "disco" dos cenários de exportar/importar)
     log: [],
     // SFTP: sessões abertas, sistema de arquivos falso por conexão, arquivos "locais", transferências e histórico de operações
@@ -69,7 +68,18 @@
     ["/home/usuario/Downloads", { kind: "dir", modified: 1_731_100_300 }],
     ["/home/usuario/foto.png", { kind: "file", size: 358_400, modified: 1_731_100_400 }],
     ["/home/usuario/notas-local.txt", { kind: "file", size: 800, modified: 1_731_100_500 }],
+    ["/home/usuario/exportacao-mremoteng.xml", { kind: "file", size: 20_480, modified: 1_731_100_600 }],
+    ["/home/usuario/.ssh", { kind: "dir", modified: 1_731_100_700 }],
+    ["/home/usuario/.ssh/id_ed25519", { kind: "file", size: 411, modified: 1_731_100_700 }],
+    ["/home/usuario/.ssh/id_ed25519.pub", { kind: "file", size: 96, modified: 1_731_100_700 }],
+    ["/home/usuario/.ssh/config", { kind: "file", size: 640, modified: 1_731_100_700 }],
   ]);
+  // Arquivos que o app «grava» (exportações) ou que o teste «põe» no computador passam a existir para o seletor de arquivos.
+  const addLocal = (path, size) => {
+    const parts = path.split("/").filter(Boolean);
+    for (let i = 1; i < parts.length; i++) { const d = "/" + parts.slice(0, i).join("/"); if (!mem.localFs.has(d)) mem.localFs.set(d, { kind: "dir", modified: 1_731_100_000 }); }
+    mem.localFs.set(path, { kind: "file", size: size ?? 1024, modified: Math.floor(Date.now() / 1000) });
+  };
   const epFs = (ep) => (ep === "local" ? mem.localFs : sftpOf(ep).fs);
   const epName = (ep) => (ep === "local" ? "local" : mem.sftps.get(ep)?.connId ?? ep);
   const listMap = (fs, path) => [...fs.entries()]
@@ -391,7 +401,7 @@
     resolve_connections: () => { const out = {}; walk(disk.roots, (n, p) => { if (n.kind === "connection") out[n.id] = resolve(n, p); }); return out; },
     folder_view: ({ parent }) => folderView(parent),
     import_preview: previewImport,
-    export_connections: ({ path, nodeId }) => { const roots = exportNodes(nodeId); mem.exports[path] = JSON.stringify({ format: "ssh-remote-connections", version: 1, roots }); return countNodes(roots); },
+    export_connections: ({ path, nodeId }) => { const roots = exportNodes(nodeId); mem.exports[path] = JSON.stringify({ format: "ssh-remote-connections", version: 1, roots }); addLocal(path); return countNodes(roots); },
     // O «arquivo» do script vem de `__MOCK_SEED__.scriptFile` (texto) para os cenários.
     // Temas externos: o «arquivo» vem de `__mock.setExport(caminho, texto)`; entende o formato próprio e um esquema do Windows Terminal.
     themes_list: () => ({ dir: "/home/usuario/.config/ssh-remote/themes", themes: clone(disk.themes ?? []), errors: clone(disk.themeErrors ?? []) }),
@@ -427,7 +437,7 @@
       mem.themeOps.push({ op: "remove", id });
     },
     themes_open_folder: () => { mem.themeOps.push({ op: "open" }); },
-    save_text_file: ({ path, text }) => { mem.exports[path] = text; },
+    save_text_file: ({ path, text }) => { mem.exports[path] = text; addLocal(path, text.length); },
     load_text_file: ({ path }) => { if (!(path in mem.exports)) throw typed("message", { message: "No such file or directory (os error 2)" }); return mem.exports[path]; },
     read_script_file: ({ path }) => { if (/falta|inexistente/.test(path)) throw typed("message", { message: "No such file or directory (os error 2)" }); return (seed.scriptFile ?? "#!/bin/bash\ncd /var/log\nexport AMBIENTE=teste").replace(/\r\n/g, "\n").replace(/^#!.*\n/, ""); },
     import_native_preview: previewNative,
@@ -716,14 +726,6 @@
     session_write: writeSession,
     session_resize: () => {},
     session_close: ({ sessionId }) => { const s = mem.sessions.get(sessionId); if (s) { s.alive = false; mem.sessions.delete(sessionId); } },
-    // Plugin de diálogo: `ask` vira `message` com YesNo e espera "Yes"/"No".
-    "plugin:dialog|message": () => mem.dialogs.ask,
-    "plugin:dialog|open": (a) => {
-      const o = (a && a.options) || {};
-      if (o.directory) return mem.dialogs.dir;
-      return o.multiple ? (Array.isArray(mem.dialogs.open) ? mem.dialogs.open : [mem.dialogs.open]) : mem.dialogs.open;
-    },
-    "plugin:dialog|save": () => mem.dialogs.save,
     // Área de transferência (plugin do Tauri): guardada em memória para os cenários lerem.
     "plugin:clipboard-manager|write_text": ({ text }) => { mem.clipboard = text; },
     "plugin:clipboard-manager|read_text": () => mem.clipboard ?? "",
@@ -795,12 +797,9 @@
     remoteChange(name) { for (const e of mem.edits.values()) if (e.name === name) { const n = epFs(e.sftpId).get(e.path); if (n) n.modified = (n.modified ?? 0) + 100; } },
     syncIncoming(conns, conflicts = []) { mem.syncIncoming = { conns: clone(conns), conflicts }; },
     behavior(connId, b) { mem.behavior[connId] = { ...(mem.behavior[connId] || {}), ...b }; },
-    answerAsk(a) { mem.dialogs.ask = a; },
     clipboard: () => mem.clipboard ?? "",
     exported: (path) => (path ? mem.exports[path] : { ...mem.exports }),
-    setOpenPath(p) { mem.dialogs.open = p; },
-    setExport(path, text) { mem.exports[path] = text; },
-    setSavePath(p) { mem.dialogs.save = p; },
+    setExport(path, text) { mem.exports[path] = text; addLocal(path, text.length); },
     setClipboard(t) { mem.clipboard = t; },
     log: () => clone(mem.log),
     sftpLog: () => clone(mem.sftpLog),
@@ -809,7 +808,6 @@
     logOps: () => clone(mem.logOps),
     seedLogs(list) { mem.logFiles.push(...list); },
     sftpFs: (connId) => [...sftpFs(connId).keys()],
-    setOpenDir(p) { mem.dialogs.dir = p; },
     setLocalSize(path, size) { mem.localSizes[path] = size; },
     setLocalFile(path, size = 1) { mem.localFiles.set(path, size); },
     setTransferDelay(ms) { mem.transferDelay = ms; },

@@ -23,6 +23,32 @@ const disk = (page: Page) =>
     sync?: { dir?: string; last_sync?: string | null } | null;
     settings?: { confirm_close_session: boolean; theme?: string; terminal_scheme?: string; terminal_font_size?: number; terminal_font_family?: string; terminal_mouse?: string; session_log?: boolean; log_format?: string; log_dir?: string };
   });
+/**
+ * Responde ao seletor de arquivos do aplicativo (`.file-picker`): digita o caminho no campo «Caminho» e confirma.
+ * Arquivo: o Enter já escolhe; pasta: o Enter vai até ela e «Escolher pasta» a escolhe; gravar: preenche o nome e «Salvar»
+ * (aceitando substituir, se o arquivo já existe).
+ */
+async function answerPicker(page: Page, path: string): Promise<void> {
+  const picker = page.locator(".file-picker");
+  await expect(picker).toBeVisible();
+  const kind = await picker.getAttribute("data-kind");
+  const field = picker.getByLabel("Caminho");
+  await expect(field).not.toHaveValue(""); // o seletor já abriu a pasta inicial (senão ela sobrescreveria o que digitamos)
+  await field.fill(path);
+  await field.press("Enter");
+  if (kind === "dir") {
+    await expect(field).toHaveValue(path);
+    await picker.getByRole("button", { name: "Escolher pasta" }).click();
+  } else if (kind === "save") {
+    await expect(picker.getByLabel("Nome do arquivo")).toHaveValue(path.slice(path.lastIndexOf("/") + 1));
+    await picker.getByRole("button", { name: "Salvar" }).click();
+    const overwrite = page.getByRole("alertdialog", { name: "Substituir o arquivo?" });
+    await page.waitForTimeout(150);
+    if (await overwrite.count()) await overwrite.getByRole("button", { name: "Substituir" }).click();
+  }
+  await expect(picker).toHaveCount(0);
+}
+
 const find = (ns: N[], f: (n: N) => boolean): N | undefined => {
   for (const n of ns) { if (f(n)) return n; const r = n.children && find(n.children, f); if (r) return r; }
 };
@@ -966,6 +992,7 @@ try {
 
   await scenario("importar o ~/.ssh/config: prévia com avisos, sem pedir senha mestra, e grava a pasta com as conexões", async (page) => {
     await importBtn(page).click();
+    await answerPicker(page, "/home/usuario/.ssh/config");
     const dlg = importDialog(page);
     await expect(dlg).toBeVisible();
     await expect(page.getByRole("heading", { name: "Senha mestra do mRemoteNG" })).toHaveCount(0); // ssh_config não tem senhas
@@ -989,9 +1016,11 @@ try {
 
   await scenario("reimportar o ~/.ssh/config não duplica: 'nada a importar'", async (page) => {
     await importBtn(page).click();
+    await answerPicker(page, "/home/usuario/.ssh/config");
     await importDialog(page).getByRole("button", { name: "Importar", exact: true }).click();
     await expect(treeRow(page, "bastion")).toBeVisible();
     await importBtn(page).click();
+    await answerPicker(page, "/home/usuario/.ssh/config");
     const dlg = importDialog(page);
     await expect(dlg).toContainText("Nada a importar");
     await expect(dlg.getByRole("button", { name: "Importar", exact: true })).toBeDisabled();
@@ -1002,6 +1031,7 @@ try {
   await scenario("cancelar a prévia do ~/.ssh/config não muda nada", async (page) => {
     const before = JSON.stringify((await disk(page)).roots);
     await importBtn(page).click();
+    await answerPicker(page, "/home/usuario/.ssh/config");
     await importDialog(page).getByRole("button", { name: "Cancelar" }).click();
     await expect(importDialog(page)).toHaveCount(0);
     expect(JSON.stringify((await disk(page)).roots)).toBe(before);
@@ -1062,6 +1092,7 @@ try {
 
   await scenario("exportar todas as conexões grava um arquivo sem senhas e avisa", async (page) => {
     await page.getByRole("button", { name: "Exportar conexões" }).click();
+    await answerPicker(page, "/home/usuario/conexoes.json");
     await expect(statusText(page)).toContainText("Exportado: 6 conexões em 2 pastas, sem senhas");
     const raw = await page.evaluate(() => (window as unknown as { __mock: { exported(p: string): string } }).__mock.exported("/home/usuario/conexoes.json"));
     const file = JSON.parse(raw) as { format: string; version: number; roots: N[] };
@@ -1077,9 +1108,9 @@ try {
   });
 
   await scenario("exportar só uma pasta, pelo menu de contexto", async (page) => {
-    await page.evaluate(() => (window as unknown as { __mock: { setSavePath(p: string): void } }).__mock.setSavePath("/home/usuario/producao.json"));
     await treeRow(page, "Produção").click({ button: "right" });
     await page.getByRole("menuitem", { name: "Exportar…" }).click();
+    await answerPicker(page, "/home/usuario/producao.json");
     await expect(statusText(page)).toContainText("Exportado: 3 conexões em 1 pasta, sem senhas");
     const raw = await page.evaluate(() => (window as unknown as { __mock: { exported(p: string): string } }).__mock.exported("/home/usuario/producao.json"));
     const file = JSON.parse(raw) as { roots: N[] };
@@ -1088,6 +1119,7 @@ try {
 
   await scenario("ida e volta: excluir, importar o arquivo exportado e a conexão volta (sem a senha)", async (page) => {
     await page.getByRole("button", { name: "Exportar conexões" }).click();
+    await answerPicker(page, "/home/usuario/conexoes.json");
     await expect(statusText(page)).toContainText("Exportado");
     // Exclui a conexão `bastiao` (que tem senha no cofre).
     await treeRow(page, "bastiao").hover();
@@ -1095,8 +1127,8 @@ try {
     await page.getByRole("alertdialog").getByRole("button", { name: "Excluir" }).click();
     await expect(treeRow(page, "bastiao")).toBeHidden();
     // Importa o arquivo (o botão de importar aceita .json e vai direto à prévia, sem senha mestra).
-    await page.evaluate(() => (window as unknown as { __mock: { setOpenPath(p: string): void } }).__mock.setOpenPath("/home/usuario/conexoes.json"));
     await page.getByRole("button", { name: "Importar do mRemoteNG" }).click().catch(async () => { await page.getByTitle("Importar do mRemoteNG").click(); });
+    await answerPicker(page, "/home/usuario/conexoes.json");
     const dlg = page.getByRole("dialog", { name: "Importar conexões do SSH Remote" });
     await expect(dlg).toBeVisible();
     await expect(page.getByRole("heading", { name: "Senha mestra do mRemoteNG" })).toHaveCount(0);
@@ -1110,12 +1142,9 @@ try {
   });
 
   await scenario("importar um .json que não é uma exportação do SSH Remote falha com mensagem clara", async (page) => {
-    await page.evaluate(() => {
-      const m = (window as unknown as { __mock: { setExport(p: string, t: string): void; setOpenPath(p: string): void } }).__mock;
-      m.setExport("/home/usuario/outro.json", '{"qualquer":"coisa"}');
-      m.setOpenPath("/home/usuario/outro.json");
-    });
+    await page.evaluate(() => (window as unknown as { __mock: { setExport(p: string, t: string): void } }).__mock.setExport("/home/usuario/outro.json", '{"qualquer":"coisa"}'));
     await page.getByTitle("Importar do mRemoteNG").click();
+    await answerPicker(page, "/home/usuario/outro.json");
     await expect(page.getByRole("heading", { name: "Senha mestra do mRemoteNG" })).toHaveCount(0);
     await expect(statusText(page)).toContainText("Não foi possível importar: este arquivo não é uma exportação do SSH Remote");
   });
@@ -1652,35 +1681,38 @@ try {
   });
 
   await scenario("arquivos: enviar mostra o progresso e o arquivo aparece; existente pede para substituir", async (page) => {
-    await mock(page, "setOpenPath", "/home/usuario/relatorio.pdf");
-    await mock(page, "setLocalSize", "/home/usuario/relatorio.pdf", 90112);
+    await mock(page, "setLocalSize", "/home/usuario/Documentos/relatorio.pdf", 90112);
     await openFiles(page);
     await page.getByRole("button", { name: "Enviar arquivos" }).click();
+    await answerPicker(page, "/home/usuario/Documentos/relatorio.pdf");
     await expect(transfer(page, "relatorio.pdf")).toHaveAttribute("data-status", "done");
     await expect(transfer(page, "relatorio.pdf")).toContainText("Concluído");
     await expect(fileRow(page, "relatorio.pdf")).toContainText("88 KB");
     // de novo: já existe → pergunta; recusar não substitui
     await page.getByRole("button", { name: "Enviar arquivos" }).click();
+    await answerPicker(page, "/home/usuario/Documentos/relatorio.pdf");
     await expect(dialog(page)).toContainText("Já existe");
     await dialog(page).getByRole("button", { name: "Cancelar" }).click();
     await expect(page.getByLabel("Transferências").locator(".sftp-transfer").nth(1)).toHaveAttribute("data-status", "cancelled");
     // e aceitando, substitui
     await page.getByRole("button", { name: "Enviar arquivos" }).click();
+    await answerPicker(page, "/home/usuario/Documentos/relatorio.pdf");
     await dialog(page).getByRole("button", { name: "Substituir" }).click();
     await expect(page.getByLabel("Transferências").locator(".sftp-transfer").nth(2)).toHaveAttribute("data-status", "done");
     expect((await sftpLog(page)).map((l) => l.op)).toEqual(["upload", "upload"]);
   });
 
   await scenario("arquivos: baixar escolhe a pasta de destino; existente pede para substituir", async (page) => {
-    await mock(page, "setOpenDir", "/home/usuario/Downloads");
     await openFiles(page);
     await fileRow(page, "notas.txt").click();
     await fileRow(page, "backup.tar.gz").click({ modifiers: ["Control"] });
     await page.getByRole("button", { name: "Baixar" }).click();
+    await answerPicker(page, "/home/usuario/Downloads");
     await expect(transfer(page, "notas.txt")).toHaveAttribute("data-status", "done");
     await expect(transfer(page, "backup.tar.gz")).toHaveAttribute("data-status", "done");
     await fileRow(page, "notas.txt").click();
     await page.getByRole("button", { name: "Baixar" }).click();
+    await answerPicker(page, "/home/usuario/Downloads");
     await dialog(page).getByRole("button", { name: "Substituir" }).click();
     await expect(page.getByLabel("Transferências").locator(".sftp-transfer").nth(2)).toHaveAttribute("data-status", "done");
     const log = (await sftpLog(page)) as { op: string; to?: string; overwrite?: boolean }[];
@@ -1693,22 +1725,23 @@ try {
 
   await scenario("arquivos: baixar uma pasta inteira (e arquivos juntos) e enviar uma pasta, com a mesma pergunta de substituir", async (page) => {
     await mock(page, "setTransferDelay", 5);
-    await mock(page, "setOpenDir", "/home/usuario/Downloads");
     await openFiles(page);
     await fileRow(page, "logs").click();
     await expect(page.getByRole("button", { name: "Baixar" })).toBeEnabled(); // pasta também baixa
     await page.getByRole("button", { name: "Baixar" }).click();
+    await answerPicker(page, "/home/usuario/Downloads");
     await expect(transfer(page, "logs")).toHaveAttribute("data-status", "done");
     await expect(transfer(page, "logs")).toContainText("Concluído");
     expect((await sftpLog(page)).map((l) => l)).toEqual([{ op: "copy", from: "web-01:/home/deploy/logs", to: "local:/home/usuario/Downloads/logs", existing: "fail" }]);
     // de novo: a pasta já existe no destino → pergunta
     await fileRow(page, "logs").click();
     await page.getByRole("button", { name: "Baixar" }).click();
+    await answerPicker(page, "/home/usuario/Downloads");
     await expect(dialog(page)).toContainText("Já existe");
     await dialog(page).getByRole("button", { name: "Cancelar" }).click();
     // enviar uma pasta deste computador
-    await mock(page, "setOpenDir", "/home/usuario/Documentos");
     await page.getByRole("button", { name: "Enviar pasta" }).click();
+    await answerPicker(page, "/home/usuario/Documentos");
     await expect(transfer(page, "Documentos")).toHaveAttribute("data-status", "done");
     await expect(fileRow(page, "Documentos")).toBeVisible();
     const copies = (await sftpLog(page)) as { op: string; from?: string; to?: string }[];
@@ -1720,6 +1753,7 @@ try {
     await openFiles(page);
     await fileRow(page, "backup.tar.gz").click();
     await page.getByRole("button", { name: "Baixar" }).click();
+    await answerPicker(page, "/home/usuario/Downloads");
     await expect(transfer(page, "backup.tar.gz")).toHaveAttribute("data-status", "running");
     await page.getByRole("button", { name: "Cancelar backup.tar.gz" }).click();
     await expect(transfer(page, "backup.tar.gz")).toHaveAttribute("data-status", "cancelled");
@@ -1767,7 +1801,7 @@ try {
     await expect(sourceOf(page, "right")).toHaveValue("web-01");
     await expect(pane(page, "left").getByLabel("Caminho")).toHaveValue("/home/usuario");
     await expect(pane(page, "right").getByLabel("Caminho")).toHaveValue("/home/deploy");
-    expect(await pnames(page, "left")).toEqual(["Documentos", "Downloads", "foto.png", "notas-local.txt"]);
+    expect(await pnames(page, "left")).toEqual([".ssh", "Documentos", "Downloads", "exportacao-mremoteng.xml", "foto.png", "notas-local.txt"]);
     expect(await pnames(page, "right")).toContain("backup.tar.gz");
     expect(await mock<unknown[]>(page, "sftpLog")).toEqual([]); // abrir e listar não altera nada
     // uma só entrada (SFTP) e uma só aba: voltar para a lista reabre a mesma conexão
@@ -2290,9 +2324,9 @@ try {
     await expect(prefs.getByRole("radio", { name: "Legível" })).toHaveAttribute("aria-checked", "true");
     await prefs.getByRole("radio", { name: "Bruto" }).click();
     await expect.poll(async () => (await disk(page)).settings).toMatchObject({ log_format: "raw" });
-    await mock(page, "setOpenDir", "D:/meus-logs");
     await prefs.getByRole("button", { name: "Escolher…" }).click();
-    await expect(prefs.getByLabel("Pasta dos logs")).toHaveValue("D:/meus-logs");
+    await answerPicker(page, "/home/usuario/Documentos");
+    await expect(prefs.getByLabel("Pasta dos logs")).toHaveValue("/home/usuario/Documentos");
     await prefs.getByRole("button", { name: "Usar a pasta padrão" }).click();
     await expect(prefs.getByLabel("Pasta dos logs")).toHaveValue(/ssh-remote\/logs/);
     await page.keyboard.press("Escape");
@@ -3112,6 +3146,7 @@ try {
     const enable = dlg.getByRole("button", { name: "Ligar sincronização" });
     await expect(enable).toBeDisabled();
     await dlg.getByRole("button", { name: "Escolher…" }).click();
+    await answerPicker(page, "/home/usuario/Downloads");
     await expect(dlg.getByLabel("Pasta de sincronização")).toHaveValue("/home/usuario/Downloads");
     await expect(enable).toBeDisabled(); // falta a senha
     await dlg.getByLabel("Senha de sincronização").fill("segredo-sync");
@@ -3127,6 +3162,7 @@ try {
     await syncTab(page);
     const dlg = prefs(page);
     await dlg.getByRole("button", { name: "Escolher…" }).click();
+    await answerPicker(page, "/home/usuario/Downloads");
     await dlg.getByLabel("Senha de sincronização").fill("segredo-sync");
     await dlg.getByRole("button", { name: "Ligar sincronização" }).click();
     await expect(dlg.getByRole("button", { name: "Sincronizar agora" })).toBeVisible();
@@ -3149,6 +3185,7 @@ try {
     await syncTab(page);
     const dlg = prefs(page);
     await dlg.getByRole("button", { name: "Escolher…" }).click();
+    await answerPicker(page, "/home/usuario/Downloads");
     await dlg.getByLabel("Senha de sincronização").fill("segredo-sync");
     await dlg.getByRole("button", { name: "Ligar sincronização" }).click();
     await dlg.getByRole("button", { name: "Sincronizar agora" }).click();
@@ -3194,24 +3231,27 @@ try {
   });
 
   // ---- script de inicialização a partir de um arquivo .sh ----
-  const setOpen = (page: Page, p: string) => page.evaluate((x) => (window as unknown as { __mock: { setOpenPath(p: string): void } }).__mock.setOpenPath(x), p);
+  /** Põe um arquivo (qualquer conteúdo) neste computador simulado, para o seletor de arquivos enxergar. */
+  const putFile = (page: Page, p: string) => page.evaluate((x) => (window as unknown as { __mock: { setExport(p: string, t: string): void } }).__mock.setExport(x, "x"), p);
 
   await scenario("script de inicialização: carregar de um arquivo .sh preenche o campo (sem a linha #!) e vale ao salvar", async (page) => {
-    await setOpen(page, "/home/usuario/inicio.sh");
+    await putFile(page, "/home/usuario/inicio.sh");
     const dlg = await editConn(page, "web-01", "Terminal");
     await dlg.locator(".fld", { hasText: "Script de inicialização" }).getByLabel("Herdar da pasta").uncheck().catch(() => undefined);
     await dlg.getByRole("button", { name: "Carregar de um arquivo .sh…" }).click();
+    await answerPicker(page, "/home/usuario/inicio.sh");
     await expect(scriptField(dlg)).toHaveValue("cd /var/log\nexport AMBIENTE=teste");
     await dlg.getByRole("button", { name: "Salvar" }).click();
     await expect.poll(() => savedScript(page, "web-01")).toBe("cd /var/log\nexport AMBIENTE=teste");
   });
 
   await scenario("script de inicialização: arquivo ilegível mostra o erro e não mexe no campo", async (page) => {
-    await setOpen(page, "/home/usuario/falta.sh");
+    await putFile(page, "/home/usuario/falta.sh");
     const dlg = await editConn(page, "web-01", "Terminal");
     await dlg.locator(".fld", { hasText: "Script de inicialização" }).getByLabel("Herdar da pasta").uncheck().catch(() => undefined);
     await scriptField(dlg).fill("echo antes");
     await dlg.getByRole("button", { name: "Carregar de um arquivo .sh…" }).click();
+    await answerPicker(page, "/home/usuario/falta.sh");
     await expect(dlg.getByRole("alert")).toContainText("No such file");
     await expect(scriptField(dlg)).toHaveValue("echo antes");
   });
@@ -3219,8 +3259,8 @@ try {
   // ---- exportar/importar os comandos lembrados ----
   await scenario("comandos lembrados: exportar leva só conexões que existem; importar soma, casa por nome e ignora o resto", async (page) => {
     const d = await openManager(page);
-    await page.evaluate(() => (window as unknown as { __mock: { setSavePath(p: string): void } }).__mock.setSavePath("/home/usuario/comandos.json"));
     await d.getByRole("button", { name: "Exportar…" }).click();
+    await answerPicker(page, "/home/usuario/comandos.json");
     await expect(d).toContainText("5 comandos exportados"); // o da conexão removida não vai
     const file = JSON.parse((await page.evaluate(() => (window as unknown as { __mock: { exported(p: string): string } }).__mock.exported("/home/usuario/comandos.json"))));
     expect(file.format).toBe("ssh-remote-commands");
@@ -3228,9 +3268,9 @@ try {
     // Outra máquina: o mesmo nome com outro id, um comando novo e um segredo que o filtro deve recusar.
     const other = { format: "ssh-remote-commands", version: 1, names: { "id-de-la": "web-01", "id-sem-par": "banco-fantasma" },
       history: { "id-de-la": [{ c: "journalctl -xe", n: 2, t: NOWMS }, { c: "export API_TOKEN=abc123", n: 1, t: NOWMS }], "id-sem-par": [{ c: "ls /fantasma", n: 1, t: NOWMS }] } };
-    await page.evaluate((t) => (window as unknown as { __mock: { setExport(p: string, t: string): void; setOpenPath(p: string): void } }).__mock.setExport("/home/usuario/de-fora.json", t), JSON.stringify(other));
-    await page.evaluate(() => (window as unknown as { __mock: { setOpenPath(p: string): void } }).__mock.setOpenPath("/home/usuario/de-fora.json"));
+    await page.evaluate((t) => (window as unknown as { __mock: { setExport(p: string, t: string): void } }).__mock.setExport("/home/usuario/de-fora.json", t), JSON.stringify(other));
     await d.getByRole("button", { name: "Importar…" }).click();
+    await answerPicker(page, "/home/usuario/de-fora.json");
     await expect(d).toContainText("1 comando novo importados");
     await expect(d).toContainText("banco-fantasma");
     expect(await cmdRows(page)).toContain("journalctl -xe");
@@ -3240,9 +3280,9 @@ try {
 
   await scenario("comandos lembrados: importar um arquivo que não é do app explica e não muda nada", async (page) => {
     const d = await openManager(page);
-    await page.evaluate(() => (window as unknown as { __mock: { setExport(p: string, t: string): void; setOpenPath(p: string): void } }).__mock.setExport("/home/usuario/lixo.json", "{\"format\":\"outra-coisa\"}"));
-    await page.evaluate(() => (window as unknown as { __mock: { setOpenPath(p: string): void } }).__mock.setOpenPath("/home/usuario/lixo.json"));
+    await page.evaluate(() => (window as unknown as { __mock: { setExport(p: string, t: string): void } }).__mock.setExport("/home/usuario/lixo.json", "{\"format\":\"outra-coisa\"}"));
     await d.getByRole("button", { name: "Importar…" }).click();
+    await answerPicker(page, "/home/usuario/lixo.json");
     await expect(d).toContainText("não é uma exportação de comandos");
     await expect(d).toContainText("6 comandos");
   }, withHistory);
@@ -3341,7 +3381,7 @@ try {
   await scenario("dois painéis: cada lado ordena pelas colunas e busca digitando", async (page) => {
     await openCommander(page);
     await pane(page, "left").getByRole("columnheader", { name: "Nome" }).getByRole("button").click(); // decrescente
-    expect(await pnames(page, "left")).toEqual(["Downloads", "Documentos", "notas-local.txt", "foto.png"]);
+    expect(await pnames(page, "left")).toEqual(["Downloads", "Documentos", ".ssh", "notas-local.txt", "foto.png", "exportacao-mremoteng.xml"]);
     await pane(page, "right").getByRole("columnheader", { name: "Tamanho" }).getByRole("button").click();
     expect((await pnames(page, "right")).slice(-1)).toEqual(["backup.tar.gz"]);
     await prow(page, "left", "Downloads").click();
@@ -3634,8 +3674,9 @@ try {
   const TOKYO = JSON.stringify({ format: "ssh-remote-theme", version: 1, name: "Tokyo Night", author: "Alguém", kind: "dark", ui: { bg: "#1a1b26", fg: "#c0caf5", accent: "#7aa2f7" } });
   const CAMPBELL = JSON.stringify({ name: "Campbell", foreground: "#cccccc", background: "#0c0c0c", cursorColor: "#ffffff", black: "#0c0c0c", red: "#c50f1f", green: "#13a10e", yellow: "#c19c00", blue: "#0037da", purple: "#881798", cyan: "#3a96dd", white: "#cccccc", brightBlack: "#767676", brightRed: "#e74856", brightGreen: "#16c60c", brightYellow: "#f9f1a5", brightBlue: "#3b78ff", brightPurple: "#b4009e", brightCyan: "#61d6d6", brightWhite: "#f2f2f2" });
   const importFile = async (page: Page, path: string, text: string) => {
-    await page.evaluate(([p, t]) => { const m = (window as unknown as { __mock: { setExport(p: string, t: string): void; setOpenPath(p: string): void } }).__mock; m.setExport(p, t); m.setOpenPath(p); }, [path, text]);
+    await page.evaluate(([p, t]) => (window as unknown as { __mock: { setExport(p: string, t: string): void } }).__mock.setExport(p, t), [path, text]);
     await prefs(page).getByRole("button", { name: "Importar tema…" }).click();
+    await answerPicker(page, path);
   };
 
   await scenario("tema da interface: escolher Nord muda o aplicativo todo, persiste e não mexe no esquema do terminal", async (page) => {
@@ -3871,6 +3912,128 @@ try {
     await page.keyboard.press("F2");
     await expect(page.getByRole("dialog", { name: "Renomear" })).toBeVisible(); // o painel de arquivos renomeia o arquivo
     await expect(page.getByLabel("Nome da aba")).toHaveCount(0);
+  });
+
+  // ---- seletor de arquivos do aplicativo ----
+  const picker = (page: Page) => page.locator(".file-picker");
+  const pickerNames = (page: Page) => picker(page).locator("[data-name]").evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.name));
+  const pickerRow = (page: Page, name: string) => picker(page).locator(`[data-name="${name}"]`);
+
+  await scenario("seletor de arquivos: navega pelas pastas, filtra por tipo, mostra ocultos e escolhe o arquivo", async (page) => {
+    // o arquivo que será escolhido precisa ter conteúdo para o importador do simulador (800 bytes, como no computador simulado)
+    await page.evaluate(() => (window as unknown as { __mock: { setExport(p: string, t: string): void } }).__mock.setExport("/home/usuario/notas-local.txt", "x".repeat(800)));
+    await openPrefs(page);
+    await prefs(page).getByRole("button", { name: "Importar tema…" }).click();
+    const p = picker(page);
+    await expect(p).toBeVisible();
+    await expect(p.getByLabel("Caminho")).toHaveValue("/home/usuario"); // sem última pasta: a pasta pessoal
+    // filtro «Temas»: só pastas (nenhum arquivo .json/.yaml/.itermcolors aqui); ocultos escondidos
+    await expect.poll(() => pickerNames(page)).toEqual(["Documentos", "Downloads"]);
+    await p.getByLabel("Tipo de arquivo").selectOption({ label: "Todos os arquivos" });
+    expect(await pickerNames(page)).toEqual(["Documentos", "Downloads", "exportacao-mremoteng.xml", "foto.png", "notas-local.txt"]);
+    await p.getByLabel("ocultos").check();
+    expect(await pickerNames(page)).toEqual([".ssh", "Documentos", "Downloads", "exportacao-mremoteng.xml", "foto.png", "notas-local.txt"]);
+    await p.getByLabel("ocultos").uncheck();
+    // ordenar por tamanho (pastas continuam primeiro)
+    await p.getByRole("columnheader", { name: "Tamanho" }).getByRole("button").click();
+    expect((await pickerNames(page)).slice(2)).toEqual(["notas-local.txt", "exportacao-mremoteng.xml", "foto.png"]); // 800 B, 20 KB, 350 KB
+    // navegar: duplo clique em pasta, pasta acima, Backspace
+    await pickerRow(page, "Documentos").dblclick();
+    await expect(p.getByLabel("Caminho")).toHaveValue("/home/usuario/Documentos");
+    await p.getByRole("button", { name: "Pasta acima" }).click();
+    await expect(p.getByLabel("Caminho")).toHaveValue("/home/usuario");
+    await pickerRow(page, "Downloads").click();
+    await page.keyboard.press("Enter"); // Enter numa pasta selecionada entra nela
+    await expect(p.getByLabel("Caminho")).toHaveValue("/home/usuario/Downloads");
+    await page.keyboard.press("Backspace");
+    await expect(p.getByLabel("Caminho")).toHaveValue("/home/usuario");
+    // digitar o começo do nome seleciona
+    await page.keyboard.type("fo");
+    await expect(pickerRow(page, "foto.png")).toHaveAttribute("aria-selected", "true");
+    // escolher: o arquivo vai ao importador (que o recusa por não ser um tema)
+    await pickerRow(page, "notas-local.txt").click();
+    await expect(p.getByRole("status")).toContainText("notas-local.txt");
+    await p.getByRole("button", { name: "Abrir" }).click();
+    await expect(p).toHaveCount(0);
+    await expect(prefs(page).getByRole("alert")).toContainText("formato de tema não reconhecido");
+  });
+
+  await scenario("seletor de arquivos: pede um arquivo (aviso se nada foi selecionado), Esc cancela e caminho inexistente é explicado", async (page) => {
+    await openPrefs(page);
+    await prefs(page).getByRole("button", { name: "Importar tema…" }).click();
+    const p = picker(page);
+    await p.getByRole("button", { name: "Abrir" }).click();
+    await expect(p.getByRole("alert")).toContainText("Selecione um arquivo");
+    await p.getByLabel("Caminho").fill("/nao/existe");
+    await p.getByLabel("Caminho").press("Enter");
+    await expect(p.getByRole("alert")).toContainText("não existe");
+    await p.getByLabel("Caminho").fill("~/Documentos"); // «~» é a pasta pessoal
+    await p.getByLabel("Caminho").press("Enter");
+    await expect(p.getByLabel("Caminho")).toHaveValue("/home/usuario/Documentos");
+    await page.keyboard.press("Escape");
+    await expect(p).toHaveCount(0);
+    await expect(prefs(page).getByRole("alert")).toHaveCount(0); // cancelar não importa nada
+    expect((await mock<{ op: string }[]>(page, "themeOps")).length).toBe(0);
+  });
+
+  await scenario("seletor de arquivos: gravar recusa nome inválido, acrescenta a extensão e pergunta antes de substituir", async (page) => {
+    await page.getByRole("button", { name: "Exportar conexões" }).click();
+    const p = picker(page);
+    await expect(p.getByLabel("Nome do arquivo")).toHaveValue("ssh-remote-conexoes.json");
+    await p.getByLabel("Nome do arquivo").fill("a/b");
+    await p.getByRole("button", { name: "Salvar" }).click();
+    await expect(p.getByRole("alert")).toContainText("não pode conter");
+    await p.getByLabel("Nome do arquivo").fill("backup");
+    await p.getByRole("button", { name: "Salvar" }).click(); // sem extensão: vira backup.json
+    await expect(statusText(page)).toContainText("Exportado");
+    expect(await page.evaluate(() => (window as unknown as { __mock: { exported(p: string): string | undefined } }).__mock.exported("/home/usuario/backup.json"))).toBeTruthy();
+    // de novo, no mesmo nome: pergunta antes de substituir; recusar mantém o seletor aberto
+    await page.getByRole("button", { name: "Exportar conexões" }).click();
+    await expect(p.getByLabel("Caminho")).toHaveValue("/home/usuario"); // lembra a última pasta
+    await pickerRow(page, "backup.json").click(); // clicar num arquivo existente copia o nome
+    await expect(p.getByLabel("Nome do arquivo")).toHaveValue("backup.json");
+    await p.getByRole("button", { name: "Salvar" }).click();
+    await expect(page.getByRole("alertdialog", { name: "Substituir o arquivo?" })).toBeVisible();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Cancelar" }).click();
+    await expect(p).toBeVisible();
+    await p.getByRole("button", { name: "Salvar" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Substituir" }).click();
+    await expect(p).toHaveCount(0);
+  });
+
+  await scenario("seletor de arquivos: escolhe uma pasta (a aberta ou a selecionada), cria pasta nova e lembra a última por tipo de escolha", async (page) => {
+    await openPrefs(page);
+    await prefs(page).getByRole("tab", { name: "Logs das sessões" }).click();
+    await prefs(page).getByRole("button", { name: "Escolher…" }).click();
+    const p = picker(page);
+    await expect.poll(() => pickerNames(page)).toEqual(["Documentos", "Downloads"]); // pasta: só mostra pastas
+    await p.getByRole("button", { name: "Nova pasta" }).click();
+    await page.getByLabel("Nome da pasta").fill("meus-logs");
+    await page.getByRole("button", { name: "Criar" }).click();
+    await expect(p.getByLabel("Caminho")).toHaveValue("/home/usuario/meus-logs"); // já entra na pasta criada
+    await p.getByRole("button", { name: "Escolher pasta" }).click(); // sem seleção: escolhe a pasta aberta
+    await expect(prefs(page).getByLabel("Pasta dos logs")).toHaveValue("/home/usuario/meus-logs");
+    // lembra: a próxima escolha de logs abre na última pasta
+    await prefs(page).getByRole("button", { name: "Escolher…" }).click();
+    await expect(p.getByLabel("Caminho")).toHaveValue("/home/usuario/meus-logs");
+    await p.getByRole("button", { name: "Pasta acima" }).click();
+    await pickerRow(page, "Documentos").click(); // com uma subpasta selecionada, escolhe ela
+    await p.getByRole("button", { name: "Escolher pasta" }).click();
+    await expect(prefs(page).getByLabel("Pasta dos logs")).toHaveValue("/home/usuario/Documentos");
+  });
+
+  await scenario("seletor de arquivos: «Enviar arquivos» escolhe vários de uma vez (Ctrl/Shift)", async (page) => {
+    await mock(page, "setTransferDelay", 5);
+    await openFiles(page);
+    await page.getByRole("button", { name: "Enviar arquivos" }).click();
+    const p = picker(page);
+    await pickerRow(page, "foto.png").click();
+    await pickerRow(page, "notas-local.txt").click({ modifiers: ["Control"] });
+    await expect(p.getByRole("status")).toContainText("2 arquivos selecionados");
+    await p.getByRole("button", { name: "Abrir" }).click();
+    await expect(transfer(page, "foto.png")).toHaveAttribute("data-status", "done");
+    await expect(transfer(page, "notas-local.txt")).toHaveAttribute("data-status", "done");
+    await expect(fileRow(page, "foto.png")).toBeVisible();
   });
 
 } finally {
