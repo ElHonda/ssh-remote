@@ -656,3 +656,6 @@ button.primary.warn-solid { background: var(--warn); color: var(--on-warn); }
 .theme-list { margin: 4px 0; padding: 0; list-style: none; border: 1px solid var(--line); border-radius: 8px; }
 .theme-list li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 4px 10px; border-bottom: 1px solid var(--line); }
 .theme-list li:last-child { border-bottom: 0; }
+
+/* ---- Renomear a aba no próprio título ---- */
+.tab-rename { width: 14ch; min-width: 8ch; max-width: 28ch; font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--accent); border-radius: 4px; padding: 0 4px; outline: 0; }

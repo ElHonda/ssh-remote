@@ -19,7 +19,6 @@ import { treeDragId } from "./lib/tree-drag";
 import { GroupActions } from "./components/GroupActions";
 import { SessionTab } from "./components/SessionTab";
 import { ContextMenu, type MenuItem } from "./components/ContextMenu";
-import { RenameTabDialog } from "./components/RenameTabDialog";
 import { normalizeCustomTitle, shouldConfirmClose, shouldConfirmCloseWindow, tabTitle } from "./lib/tabs";
 import { sessionPhase } from "./lib/session-registry";
 import { displayColors } from "./lib/colors";
@@ -58,6 +57,7 @@ import { SettingsContext, type SettingsApi } from "./lib/settings-context";
 import { DEFAULT_SETTINGS, normalizeSettings } from "./lib/settings";
 import { appliedTheme, applyResolvedTheme, cacheTheme, decoratePopoutDocument, resolveThemeId, type AppliedTheme } from "./lib/theme";
 import { counterpart, setCustomTheme } from "./lib/themes";
+import { f2RenamesTab, startTabRename } from "./lib/tab-rename";
 import { reloadExternalThemes, subscribeThemes, themesRevision } from "./lib/external-themes";
 import { resolveScheme } from "./lib/terminal-schemes";
 import type { Connection, Effective, ImportPreview, MergeMode, Node, Settings, Snippet } from "./types";
@@ -115,7 +115,6 @@ type Modal =
   | { kind: "broadcast" }
   | { kind: "snippets" }
   | { kind: "commands" }
-  | { kind: "renameTab"; panelId: string }
   | { kind: "edit"; target: DialogTarget };
 
 export default function App() {
@@ -437,6 +436,7 @@ export default function App() {
       w.addEventListener("keydown", (e) => shortcutKeyHandler.current?.(e), true);
     },
     colorOf: (connId) => colors[connId]?.hex,
+    renameTab: (panelId, input) => renameTab(panelId, input),
     schemeOf: (connId) => effective[connId]?.terminal_scheme?.value ?? findConnection(nodes, connId)?.terminal_scheme ?? "",
     prepareConnection: (connId) => prepareRef.current(connId),
   }), [lookup, openNode, closeTab, colors, effective, nodes]);
@@ -445,7 +445,7 @@ export default function App() {
     const panel = dock.current?.getPanel(panelId);
     const connId = (panel?.params as { connId?: string } | undefined)?.connId;
     return [
-      { label: "Renomear", onSelect: () => setModal({ kind: "renameTab", panelId }) },
+      { label: "Renomear", onSelect: () => startTabRename(panelId) },
       { label: "Duplicar", disabled: !panel || !connId, onSelect: () => { if (panel && connId) dockActions.duplicateSession(connId, panel.group.id); } },
       { label: "Fechar", danger: true, onSelect: () => closeTab(panelId) },
     ];
@@ -562,7 +562,6 @@ export default function App() {
 
   const renameTab = (panelId: string, input: string) => {
     const panel = dock.current?.getPanel(panelId);
-    setModal(null);
     if (!panel) return;
     const params = panel.params as { connId?: string; host?: string } | undefined;
     const custom = normalizeCustomTitle(input);
@@ -915,6 +914,22 @@ export default function App() {
     return () => window.removeEventListener("keydown", onKey, true);
   }, []);
 
+  // F2 renomeia a aba ativa (no próprio título), salvo quando o foco está num campo, na árvore, numa lista de arquivos ou num
+  // diálogo (que têm o F2 deles) ou quando um programa de tela cheia (mc, htop…) está usando o terminal.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "F2" || e.ctrlKey || e.shiftKey || e.altKey || e.metaKey) return;
+      if (!f2RenamesTab(e.target)) return;
+      const active = dock.current?.activePanel;
+      if (!active || terminalCommands(active.id)?.alternateScreen?.()) return;
+      e.preventDefault();
+      e.stopPropagation();
+      startTabRename(active.id);
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, []);
+
   // F1 abre/fecha o manual. Em fase de captura, para chegar antes do terminal (o xterm trata F1 como tecla).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -1131,18 +1146,6 @@ export default function App() {
       })()}
       {termMenu && <ContextMenu x={termMenu.x} y={termMenu.y} items={terminalMenuItems(termMenu.panelId)} doc={termMenu.doc} onClose={() => setTermMenu(null)} />}
       {tabMenu && <ContextMenu x={tabMenu.x} y={tabMenu.y} items={tabMenuItems(tabMenu.panelId)} doc={tabMenu.doc} onClose={() => setTabMenu(null)} />}
-      {modal?.kind === "renameTab" && (() => {
-        const panel = dock.current?.getPanel(modal.panelId);
-        const params = panel?.params as { connId?: string; host?: string } | undefined;
-        return (
-          <RenameTabDialog
-            current={panel?.title ?? ""}
-            connectionName={lookup(params?.connId ?? "")?.name ?? params?.host ?? ""}
-            onSubmit={(v) => renameTab(modal.panelId, v)}
-            onCancel={() => setModal(null)}
-          />
-        );
-      })()}
       {modal?.kind === "snippets" && (
         <SnippetPalette
           snippets={snippets}

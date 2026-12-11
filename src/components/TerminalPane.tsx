@@ -360,6 +360,7 @@ export function TerminalPane({ params, api: panel }: IDockviewPanelProps<Termina
     },
     selectAll: () => { termRef.current?.term.selectAll(); },
     cwd: () => shellCwd.current,
+    alternateScreen: () => termRef.current?.term.buffer.active.type === "alternate",
     sendText: (text, run) => {
       const t = termRef.current;
       if (!t || controller.current?.phase !== "connected") return false;

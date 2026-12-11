@@ -24,8 +24,10 @@ export interface DockActions {
   colorOf: (connId: string) => string | undefined;
   /** Esquema de cores do terminal da conexão (efetivo, com herança); "" = o das Preferências. */
   schemeOf: (connId: string) => string;
+  /** Dá à aba o nome digitado (em branco volta ao nome da conexão). */
+  renameTab: (panelId: string, input: string) => void;
 }
 
 const noop = () => undefined;
-export const DockActionsContext = createContext<DockActions>({ duplicateSession: noop, closeTab: noop, openTabMenu: noop, openTerminalMenu: noop, openBroadcast: noop, openSnippets: noop, notify: noop, popoutOpened: noop, colorOf: () => undefined, schemeOf: () => "", prepareConnection: async () => true });
+export const DockActionsContext = createContext<DockActions>({ duplicateSession: noop, closeTab: noop, openTabMenu: noop, openTerminalMenu: noop, openBroadcast: noop, openSnippets: noop, notify: noop, popoutOpened: noop, colorOf: () => undefined, schemeOf: () => "", renameTab: noop, prepareConnection: async () => true });
 export const useDockActions = () => useContext(DockActionsContext);

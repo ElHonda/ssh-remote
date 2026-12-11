@@ -236,7 +236,7 @@ try {
     await tabs(page, "web-01").first().click({ button: "right" });
     await page.getByRole("menuitem", { name: "Renomear" }).click();
     await page.getByLabel("Nome da aba").fill("  logs do deploy ");
-    await page.getByRole("button", { name: "Renomear" }).click();
+    await page.keyboard.press("Enter");
     await expect(tabs(page, "logs do deploy")).toHaveCount(1);
 
     await tabs(page, "logs do deploy").click({ button: "right" });
@@ -251,7 +251,7 @@ try {
     await tabs(page, "web-01").first().click({ button: "right" });
     await page.getByRole("menuitem", { name: "Renomear" }).click();
     await page.getByLabel("Nome da aba").fill("produção");
-    await page.getByRole("button", { name: "Renomear" }).click();
+    await page.keyboard.press("Enter");
     await expect(tabs(page, "produção")).toHaveCount(1);
     await page.waitForTimeout(1500); // autosave do layout
     await page.reload();
@@ -262,7 +262,7 @@ try {
     await tabs(page, "produção").click({ button: "right" });
     await page.getByRole("menuitem", { name: "Renomear" }).click();
     await page.getByLabel("Nome da aba").fill("   ");
-    await page.getByRole("button", { name: "Renomear" }).click();
+    await page.keyboard.press("Enter");
     await expect(tabs(page, "web-01")).toHaveCount(1);
   });
 
@@ -3807,6 +3807,70 @@ try {
     await own.getByLabel("Esquema de cores do terminal", { exact: true }).selectOption({ label: "Monokai" });
     await own.getByRole("button", { name: "Salvar" }).click();
     await expect.poll(() => termBg(page)).toBe("rgb(39, 40, 34)"); // #272822
+  });
+
+  // ---- renomear a aba no próprio título ----
+  await scenario("renomear a aba no título: duplo clique edita ali mesmo; Enter confirma, Esc cancela, sair do campo confirma", async (page) => {
+    await openSession(page, "web-01");
+    const tab = () => tabs(page, "web-01").first();
+    await tab().locator(".dv-default-tab-content").dblclick();
+    const field = page.getByLabel("Nome da aba");
+    await expect(field).toBeFocused();
+    await expect(field).toHaveValue("web-01");
+    await expect(page.getByRole("dialog")).toHaveCount(0); // sem diálogo: é no próprio título
+    await field.fill("deploy");
+    await page.keyboard.press("Enter");
+    await expect(tabs(page, "deploy")).toHaveCount(1);
+    await expect(field).toHaveCount(0);
+    // Esc cancela e mantém o nome
+    await tabs(page, "deploy").locator(".dv-default-tab-content").dblclick();
+    await page.getByLabel("Nome da aba").fill("descartado");
+    await page.keyboard.press("Escape");
+    await expect(tabs(page, "deploy")).toHaveCount(1);
+    await expect(tabs(page, "descartado")).toHaveCount(0);
+    // clicar fora confirma
+    await tabs(page, "deploy").locator(".dv-default-tab-content").dblclick();
+    await page.getByLabel("Nome da aba").fill("logs");
+    await page.locator(".sidebar").click({ position: { x: 20, y: 400 } });
+    await expect(tabs(page, "logs")).toHaveCount(1);
+    // vazio volta ao nome da conexão
+    await tabs(page, "logs").locator(".dv-default-tab-content").dblclick();
+    await page.getByLabel("Nome da aba").fill("  ");
+    await page.keyboard.press("Enter");
+    await expect(tabs(page, "web-01")).toHaveCount(1);
+  });
+
+  await scenario("renomear a aba no título: F2 renomeia a aba ativa; o menu «Renomear» também edita no título", async (page) => {
+    await openSession(page, "web-01");
+    await openSession(page, "web-02");
+    await page.locator(".xterm").last().click();
+    await page.keyboard.press("F2");
+    await expect(page.getByLabel("Nome da aba")).toBeFocused();
+    await page.getByLabel("Nome da aba").fill("banco");
+    await page.keyboard.press("Enter");
+    await expect(tabs(page, "banco")).toHaveCount(1); // a ativa era a web-02
+    await expect(tabs(page, "web-01")).toHaveCount(1); // a outra ficou como estava
+    await tabs(page, "web-01").first().click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Renomear" }).click();
+    await expect(page.getByLabel("Nome da aba")).toBeFocused();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(page.getByLabel("Nome da aba")).toHaveCount(0);
+  });
+
+  await scenario("renomear a aba no título: o F2 da árvore e o das listas de arquivos continuam sendo deles", async (page) => {
+    await openSession(page, "web-01");
+    await treeRow(page, "web-02").click();
+    await page.keyboard.press("F2");
+    await expect(page.getByLabel("Nome da aba")).toHaveCount(0); // a árvore tratou o F2 (renomear a conexão)
+    await page.keyboard.press("Escape");
+    await rowMenu(page, "web-01");
+    await page.getByRole("menuitem", { name: "Abrir arquivos (SFTP)" }).click();
+    await expect(page.getByRole("grid", { name: "Arquivos" })).toBeVisible();
+    await page.locator('[data-name="notas.txt"]').click();
+    await page.keyboard.press("F2");
+    await expect(page.getByRole("dialog", { name: "Renomear" })).toBeVisible(); // o painel de arquivos renomeia o arquivo
+    await expect(page.getByLabel("Nome da aba")).toHaveCount(0);
   });
 
 } finally {
