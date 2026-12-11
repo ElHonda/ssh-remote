@@ -88,13 +88,27 @@
     },
     {
       "title": "Menu da aba: renomear, duplicar e fechar",
-      "text": "Clique com o **botão direito** numa aba para abrir o menu. **Renomear** dá um nome seu à aba (por exemplo, “logs do deploy”); deixe em branco para voltar ao nome da conexão. O nome escolhido é guardado junto com o layout. **Duplicar** abre outra sessão no mesmo host e **Fechar** encerra a aba.",
+      "text": "Clique com o **botão direito** numa aba para abrir o menu. **Renomear** dá um nome seu à aba (por exemplo, “logs do deploy”). O nome escolhido é guardado junto com o layout (veja o passo seguinte). **Duplicar** abre outra sessão no mesmo host e **Fechar** encerra a aba.",
       "legend": [
         "**Renomear** a aba.",
         "**Duplicar**: outra sessão no mesmo host.",
         "**Fechar** a aba."
       ],
       "image": "img/06-menu-da-aba.png"
+    },
+    {
+      "title": "Renomear a aba no próprio título",
+      "text": "**Renomear** (no menu), o **duplo clique** no título da aba e a tecla **F2** (na aba ativa) editam o nome **ali mesmo**, no título: **Enter** confirma, **Esc** cancela e clicar fora também confirma. Deixe em branco para **voltar ao nome da conexão**.",
+      "notes": [
+        {
+          "kind": "dica",
+          "text": "O **F2** só renomeia a aba quando o foco está no terminal ou nas abas; na **árvore** de conexões e nas **listas de arquivos** o F2 continua renomeando o item, e num programa de tela cheia (mc, htop…) ele segue para o programa."
+        }
+      ],
+      "legend": [
+        "O nome é digitado no título. **Enter** confirma, **Esc** cancela."
+      ],
+      "image": "img/06-renomear-aba.png"
     },
     {
       "title": "Confirmação ao fechar uma sessão ativa",
