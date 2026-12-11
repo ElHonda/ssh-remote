@@ -1,7 +1,7 @@
 import { expect } from "@playwright/test";
 import type { Chapter } from "../lib/manual";
 import { IMPORT_TREE, labSeed } from "../lib/seeds";
-import { ready, statusBar, treeRow } from "../lib/actions";
+import { answerPicker, ready, statusBar, treeRow } from "../lib/actions";
 
 const chapter: Chapter = {
   id: "importar",
@@ -12,6 +12,7 @@ const chapter: Chapter = {
     await ready(page);
 
     await page.getByTitle("Importar do mRemoteNG").click();
+    await answerPicker(page, "/home/usuario/exportacao-mremoteng.xml");
     const dlg = page.locator(".modal").first();
     await expect(dlg.getByRole("heading", { name: "Senha mestra do mRemoteNG" })).toBeVisible();
     await m.step(page, {
@@ -66,6 +67,7 @@ const chapter: Chapter = {
     });
 
     await page.getByTitle("Importar do mRemoteNG").click();
+    await answerPicker(page, "/home/usuario/exportacao-mremoteng.xml");
     await page.getByRole("dialog").or(page.locator(".modal")).first().getByRole("button", { name: "Continuar" }).click();
     await expect(page.getByRole("dialog", { name: "Importar do mRemoteNG" })).toContainText("Nada a importar");
     await m.step(page, {

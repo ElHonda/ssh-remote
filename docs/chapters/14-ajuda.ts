@@ -1,7 +1,7 @@
 import { expect } from "@playwright/test";
 import type { Chapter } from "../lib/manual";
 import { IMPORT_TREE, labSeed } from "../lib/seeds";
-import { openSession, ready, rowAction } from "../lib/actions";
+import { answerPicker, openSession, ready, rowAction } from "../lib/actions";
 
 type MockWindow = { __mock: { log(): { cmd: string }[] } };
 const writes = (page: import("playwright").Page) => page.evaluate(() => (window as unknown as MockWindow).__mock.log().filter((e) => e.cmd === "session_write").length);
@@ -83,6 +83,7 @@ const chapter: Chapter = {
 
     // Links contextuais: a tela de importação e os padrões de pasta levam ao capítulo certo.
     await page.getByTitle("Importar do mRemoteNG").click();
+    await answerPicker(page, "/home/usuario/exportacao-mremoteng.xml");
     await page.getByRole("button", { name: "Continuar" }).click();
     await page.getByRole("button", { name: "Como funciona?" }).click();
     await expect(viewer).toBeVisible();

@@ -132,7 +132,7 @@ const chapter: Chapter = {
     await expect(page4.getByRole("menuitem")).toHaveText(["Renomear", "Duplicar", "Fechar"]);
     await m.step(page4, {
       title: "Menu da aba: renomear, duplicar e fechar",
-      text: `Clique com o **botão direito** numa aba para abrir o menu. **Renomear** dá um nome seu à aba (por exemplo, “logs do deploy”); deixe em branco para voltar ao nome da conexão. O nome escolhido é guardado junto com o layout. **Duplicar** abre outra sessão no mesmo host e **Fechar** encerra a aba.`,
+      text: `Clique com o **botão direito** numa aba para abrir o menu. **Renomear** dá um nome seu à aba (por exemplo, “logs do deploy”). O nome escolhido é guardado junto com o layout (veja o passo seguinte). **Duplicar** abre outra sessão no mesmo host e **Fechar** encerra a aba.`,
       shot: "menu-da-aba",
       callouts: [
         { target: page4.getByRole("menuitem", { name: "Renomear" }), at: "tr", label: "**Renomear** a aba." },
@@ -141,6 +141,21 @@ const chapter: Chapter = {
       ],
     });
 
+    await page4.getByRole("menuitem", { name: "Renomear" }).click();
+    const renaming = page4.getByLabel("Nome da aba");
+    await expect(renaming).toBeFocused();
+    await renaming.fill("logs do deploy");
+    await m.step(page4, {
+      title: "Renomear a aba no próprio título",
+      text: `**Renomear** (no menu), o **duplo clique** no título da aba e a tecla **F2** (na aba ativa) editam o nome **ali mesmo**, no título: **Enter** confirma, **Esc** cancela e clicar fora também confirma. Deixe em branco para **voltar ao nome da conexão**.`,
+      shot: "renomear-aba",
+      crop: page4.locator(".dv-tabs-and-actions-container").first(),
+      callouts: [{ target: renaming, at: "bl", label: "O nome é digitado no título. **Enter** confirma, **Esc** cancela." }],
+      notes: [{ kind: "dica", text: "O **F2** só renomeia a aba quando o foco está no terminal ou nas abas; na **árvore** de conexões e nas **listas de arquivos** o F2 continua renomeando o item, e num programa de tela cheia (mc, htop…) ele segue para o programa." }],
+    });
+    await page4.keyboard.press("Escape");
+    await expect(renaming).toHaveCount(0);
+    await tab4.click({ button: "right" });
     await page4.getByRole("menuitem", { name: "Fechar" }).click();
     await expect(page4.getByRole("heading", { name: "Fechar a sessão?" })).toBeVisible();
     await m.step(page4, {

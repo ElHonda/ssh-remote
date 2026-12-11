@@ -1,7 +1,7 @@
 import { expect } from "@playwright/test";
 import type { Chapter } from "../lib/manual";
 import { labSeed } from "../lib/seeds";
-import { ready, statusBar, treeRow } from "../lib/actions";
+import { answerPicker, ready, statusBar, treeRow } from "../lib/actions";
 
 const chapter: Chapter = {
   id: "importar-ssh-config",
@@ -13,6 +13,7 @@ const chapter: Chapter = {
 
     const button = page.getByRole("button", { name: "Importar do ~/.ssh/config" });
     await button.click();
+    await answerPicker(page, "/home/usuario/.ssh/config");
     const dlg = page.getByRole("dialog", { name: "Importar do ~/.ssh/config" });
     await expect(dlg).toContainText("3 avisos para revisar");
     await m.step(page, {

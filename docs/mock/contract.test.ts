@@ -54,7 +54,7 @@ describe("simulador do backend x backend real", () => {
   it("todo invoke do frontend tem simulação (inclusive plugins)", () => {
     const front = frontendCommands();
     expect(front.length).toBeGreaterThan(15);
-    // `ask` e `open` do plugin de diálogo são chamados pela biblioteca, não por invoke() literal no app.
+    // Os plugins de eventos e da área de transferência são chamados pela biblioteca, não por invoke() literal no app.
     expect(front.filter((c) => !mock.includes(c)), "invoke sem simulação").toEqual([]);
   });
 
@@ -62,9 +62,19 @@ describe("simulador do backend x backend real", () => {
     expect(mock.filter((c) => !plugin(c) && !real.includes(c)), "simulação órfã").toEqual([]);
   });
 
-  it("simula o plugin de diálogo usado pelo app (ask/open)", () => {
-    expect(mock).toContain("plugin:dialog|message");
-    expect(mock).toContain("plugin:dialog|open");
+  it("o app usa o seletor de arquivos próprio: nada importa o plugin de diálogo do sistema nem o simulador o finge", () => {
+    const uses: string[] = [];
+    const walk = (dir: string) => {
+      for (const f of readdirSync(dir)) {
+        const p = join(dir, f);
+        if (statSync(p).isDirectory()) walk(p);
+        else if (/\.tsx?$/.test(f) && readFileSync(p, "utf8").includes("@tauri-apps/plugin-dialog")) uses.push(p);
+      }
+    };
+    walk(join(root, "src"));
+    expect(uses, "arquivos que ainda usam o diálogo nativo").toEqual([]);
+    expect(mock.filter((c) => c.startsWith("plugin:dialog|"))).toEqual([]);
+    expect(readFileSync(join(root, "src-tauri/Cargo.toml"), "utf8")).not.toContain("tauri-plugin-dialog");
   });
 
   it("simula o plugin de eventos usado pelo app (listen/emit)", () => {

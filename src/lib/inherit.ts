@@ -18,6 +18,8 @@ export interface DefaultsForm {
   auto: boolean;
   scriptOn: boolean;
   script: string;
+  schemeOn: boolean;
+  scheme: string;
   prefixOn: boolean;
   prefix: string;
   suffixOn: boolean;
@@ -31,6 +33,7 @@ export const emptyDefaultsForm = (): DefaultsForm => ({
   jumpOn: false, jump: "",
   autoOn: false, auto: true,
   scriptOn: false, script: "",
+  schemeOn: false, scheme: "",
   prefixOn: false, prefix: "",
   suffixOn: false, suffix: "",
 });
@@ -44,6 +47,7 @@ export function formFromDefaults(d: FolderDefaults | undefined): DefaultsForm {
   if (d.jump_host != null) { f.jumpOn = true; f.jump = d.jump_host; }
   if (d.auto_reconnect != null) { f.autoOn = true; f.auto = d.auto_reconnect; }
   if (d.startup_script != null) { f.scriptOn = true; f.script = d.startup_script; }
+  if (d.terminal_scheme) { f.schemeOn = true; f.scheme = d.terminal_scheme; }
   if (d.host_prefix != null) { f.prefixOn = true; f.prefix = d.host_prefix; }
   if (d.host_suffix != null) { f.suffixOn = true; f.suffix = d.host_suffix; }
   return f;
@@ -70,6 +74,7 @@ export function defaultsFromForm(f: DefaultsForm, folderId: string, hasSecret: b
     jump_host: f.jumpOn && f.jump ? f.jump : null,
     auto_reconnect: f.autoOn ? f.auto : null,
     startup_script: f.scriptOn && f.script.trim() !== "" ? f.script : null,
+    terminal_scheme: f.schemeOn && f.scheme !== "" ? f.scheme : null,
     host_prefix: f.prefixOn && f.prefix.trim() !== "" ? f.prefix.trim() : null,
     host_suffix: f.suffixOn && f.suffix.trim() !== "" ? f.suffix.trim() : null,
   };

@@ -66,6 +66,9 @@ pub struct FolderDefaults {
     /// Script de inicialização do terminal (várias linhas) que as conexões da pasta herdam.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub startup_script: Option<String>,
+    /// Esquema de cores do terminal das conexões da pasta (id embutido ou `ext:<nome>`); ausente = a pasta não define.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub terminal_scheme: Option<String>,
     /// Começo do host que as conexões da pasta completam (ex.: «10.51.10.» + «21» = 10.51.10.21).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub host_prefix: Option<String>,
@@ -96,6 +99,8 @@ pub struct Inherit {
     pub auto_reconnect: bool,
     #[serde(default)]
     pub startup_script: bool,
+    #[serde(default)]
+    pub terminal_scheme: bool,
     /// O host da conexão é só a parte do meio: o prefixo e o sufixo vêm da pasta.
     #[serde(default)]
     pub host: bool,
@@ -197,6 +202,9 @@ pub struct Connection {
     /// Script de inicialização: linhas digitadas na sessão sempre que o terminal inicia (inclusive ao reconectar).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub startup_script: Option<String>,
+    /// Esquema de cores do terminal desta conexão (id embutido ou `ext:<nome>`); ausente = o esquema das Preferências.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub terminal_scheme: Option<String>,
     /// Túneis (port forwarding) desta conexão. Não são herdados nem importados.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub forwards: Vec<Forward>,

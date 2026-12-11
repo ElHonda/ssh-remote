@@ -7,7 +7,7 @@ import type { CommandAssistMode, Connection } from "../types";
 import { ContextMenu, type MenuItem } from "./ContextMenu";
 import { Icon } from "./Icon";
 import { NameDialog } from "./NameDialog";
-import { open as openFile, save as saveFile } from "@tauri-apps/plugin-dialog";
+import { usePicker } from "../lib/picker-context";
 import { api, asCmdError } from "../lib/api";
 import { buildCommandsExport, parseCommandsExport, remapScopes } from "../lib/commands-io";
 
@@ -27,6 +27,7 @@ interface Props {
  */
 export function CommandsDialog({ history, connections, mode, onCreateSnippet, onClose }: Props) {
   const confirm = useConfirm();
+  const pick = usePicker();
   const [, refresh] = useReducer((n: number) => n + 1, 0);
   useEffect(() => history.onChange(refresh), [history]);
 
@@ -147,8 +148,8 @@ export function CommandsDialog({ history, connections, mode, onCreateSnippet, on
     setNote(null);
     const text = buildCommandsExport(history.toData(), connections, scope);
     try {
-      const path = await saveFile({ defaultPath: "comandos-lembrados.json", filters: [{ name: "SSH Remote (JSON)", extensions: ["json"] }], title: "Exportar comandos lembrados" });
-      if (typeof path !== "string") return;
+      const path = await pick.saveFile({ defaultName: "comandos-lembrados.json", filters: [{ name: "SSH Remote (JSON)", extensions: ["json"] }], title: "Exportar comandos lembrados", purpose: "exportar" });
+      if (!path) return;
       await api.saveTextFile(path, text);
       const n = Object.values(JSON.parse(text).history as Record<string, unknown[]>).reduce((t, l) => t + l.length, 0);
       setNote(`${n} ${n === 1 ? "comando exportado" : "comandos exportados"}. O arquivo é um texto sem criptografia: guarde-o com cuidado.`);
@@ -162,8 +163,8 @@ export function CommandsDialog({ history, connections, mode, onCreateSnippet, on
   const importCommands = async () => {
     setNote(null);
     try {
-      const path = await openFile({ multiple: false, directory: false, title: "Importar comandos lembrados", filters: [{ name: "SSH Remote (JSON)", extensions: ["json"] }] });
-      if (typeof path !== "string") return;
+      const path = await pick.openFile({ title: "Importar comandos lembrados", filters: [{ name: "SSH Remote (JSON)", extensions: ["json"] }, { name: "Todos os arquivos", extensions: [] }], purpose: "importar" });
+      if (!path) return;
       const parsed = parseCommandsExport(await api.loadTextFile(path));
       if (typeof parsed === "string") { setNote(parsed); return; }
       const { history: mapped, skipped } = remapScopes(parsed, connections);

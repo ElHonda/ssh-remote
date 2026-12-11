@@ -10,7 +10,7 @@ const base = (over: Partial<DefaultsForm> = {}): DefaultsForm => ({ ...emptyDefa
 
 describe("defaultsFromForm", () => {
   it("campos desligados viram null; ligados levam o valor (aparado)", () => {
-    expect(defaultsFromForm(base(), "f", false)).toEqual({ user: null, port: null, auth: null, jump_host: null, auto_reconnect: null, startup_script: null, host_prefix: null, host_suffix: null });
+    expect(defaultsFromForm(base(), "f", false)).toEqual({ user: null, port: null, auth: null, jump_host: null, auto_reconnect: null, startup_script: null, terminal_scheme: null, host_prefix: null, host_suffix: null });
     const d = defaultsFromForm(base({ userOn: true, user: "  deploy ", portOn: true, port: 2200, autoOn: true, auto: false }), "f", false);
     expect(d.user).toBe("deploy");
     expect(d.port).toBe(2200);
@@ -33,10 +33,15 @@ describe("defaultsFromForm", () => {
 });
 
 describe("formFromDefaults", () => {
+  it("esquema do terminal: desligado ou vazio vira null", () => {
+    expect(defaultsFromForm(base({ schemeOn: true, scheme: "nord" }), "f", false).terminal_scheme).toBe("nord");
+    expect(defaultsFromForm(base({ schemeOn: true, scheme: "" }), "f", false).terminal_scheme).toBeNull();
+    expect(defaultsFromForm(base({ schemeOn: false, scheme: "nord" }), "f", false).terminal_scheme).toBeNull();
+  });
   it("faz o caminho de volta", () => {
-    const d: FolderDefaults = { user: "u", port: 2222, auth: { method: "key", key_path: "/k" }, jump_host: "j", auto_reconnect: false, startup_script: "cd /srv\nls", host_prefix: "10.51.10.", host_suffix: ".corp" };
+    const d: FolderDefaults = { user: "u", port: 2222, auth: { method: "key", key_path: "/k" }, jump_host: "j", auto_reconnect: false, startup_script: "cd /srv\nls", terminal_scheme: "nord", host_prefix: "10.51.10.", host_suffix: ".corp" };
     const f = formFromDefaults(d);
-    expect(f).toMatchObject({ userOn: true, user: "u", portOn: true, port: 2222, authOn: true, authMethod: "key", keyPath: "/k", jumpOn: true, jump: "j", autoOn: true, auto: false, scriptOn: true, script: "cd /srv\nls", prefixOn: true, prefix: "10.51.10.", suffixOn: true, suffix: ".corp" });
+    expect(f).toMatchObject({ userOn: true, user: "u", portOn: true, port: 2222, authOn: true, authMethod: "key", keyPath: "/k", jumpOn: true, jump: "j", autoOn: true, auto: false, scriptOn: true, script: "cd /srv\nls", schemeOn: true, scheme: "nord", prefixOn: true, prefix: "10.51.10.", suffixOn: true, suffix: ".corp" });
     expect(defaultsFromForm(f, "x", false)).toEqual({ ...d, auth: { method: "key", key_path: "/k", secret_ref: null } });
   });
   it("pasta sem padrões (ou arquivo antigo, sem o campo) = tudo desligado", () => {
@@ -62,6 +67,7 @@ describe("ida e volta (propriedade, com sementes)", () => {
         jump_host: r() < 0.5 ? `j${seed}` : null,
         auto_reconnect: r() < 0.5 ? r() < 0.5 : null,
         startup_script: r() < 0.5 ? `echo ${seed}\nls` : null,
+        terminal_scheme: r() < 0.5 ? (["nord", "dracula", "ext:tokyo-night"] as const)[Math.floor(r() * 3)] : null,
         host_prefix: r() < 0.5 ? `10.${seed % 255}.` : null,
         host_suffix: r() < 0.5 ? `.s${seed}` : null,
       };
