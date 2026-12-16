@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { expect } from "@playwright/test";
 import type { Chapter } from "../lib/manual";
 import { labSeed } from "../lib/seeds";
-import { answerPicker, openSession, ready } from "../lib/actions";
+import { answerPicker, openSession, ready, treeRow } from "../lib/actions";
 
 const TOKYO = readFileSync(new URL("../temas/tokyo-night.sshr-theme.json", import.meta.url), "utf8");
 
@@ -17,6 +17,35 @@ const chapter: Chapter = {
     await page.getByRole("button", { name: "Preferências" }).click();
     const prefs = page.getByRole("dialog", { name: "Preferências" });
     const grid = prefs.getByRole("radiogroup", { name: "Tema da interface" });
+    // O restante do manual é fotografado no tema escuro; aqui estão as mesmas telas no claro.
+    await grid.getByRole("radio", { name: "SSH Remote (claro)", exact: true }).click();
+    await expect.poll(() => page.evaluate(() => document.documentElement.dataset.theme)).toBe("light");
+    await page.keyboard.press("Escape");
+    await expect(prefs).toBeHidden();
+    await m.step(page, {
+      title: "O tema claro",
+      text: `As capturas deste manual usam o **tema escuro**, mas **tudo vale igual no claro**: **SSH Remote (claro)** troca a interface inteira (e o terminal, no esquema **Automático**). O botão de **sol/lua** na barra de ferramentas alterna entre os dois sem abrir as Preferências.`,
+      shot: "claro",
+      callouts: [
+        { target: page.getByRole("button", { name: "Alternar tema" }), at: "bl", label: "**Sol/lua**: alterna claro e escuro." },
+        { target: treeRow(page, "web-01"), at: "tr", label: "A árvore de conexões, no tema claro." },
+      ],
+    });
+    await treeRow(page, "web-01").hover();
+    await treeRow(page, "web-01").getByTitle("Editar").click();
+    const lightDlg = page.locator(".modal").first();
+    await expect(lightDlg).toBeVisible();
+    await m.step(page, {
+      title: "Um diálogo no tema claro",
+      text: `Os diálogos, menus, o seletor de arquivos e o terminal seguem o mesmo tema. Os **destaques** (verde de conectado, vermelho de erro, âmbar de aviso) mantêm **contraste suficiente** nos dois.`,
+      shot: "claro-dialogo",
+      crop: lightDlg,
+    });
+    await lightDlg.getByRole("button", { name: "Cancelar" }).click();
+    await expect(lightDlg).toBeHidden();
+    await page.getByRole("button", { name: "Preferências" }).click();
+    await expect(prefs).toBeVisible();
+
     await grid.getByRole("radio", { name: "Nord", exact: true }).click();
     await expect.poll(() => page.evaluate(() => document.documentElement.dataset.uiTheme)).toBe("nord");
     await m.step(page, {

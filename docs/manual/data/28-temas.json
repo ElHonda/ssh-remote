@@ -5,6 +5,21 @@
   "intro": "Além de claro e escuro, o aplicativo tem **temas completos** (Dracula, Nord, Solarized, Gruvbox, One Dark, Monokai, GitHub…), um **tema personalizado** em que você escolhe as cores e a possibilidade de **importar temas** de arquivos. O tema muda **a interface inteira** (árvore, menus, diálogos, abas). O **esquema de cores do terminal** continua sendo uma escolha à parte.",
   "steps": [
     {
+      "title": "O tema claro",
+      "text": "As capturas deste manual usam o **tema escuro**, mas **tudo vale igual no claro**: **SSH Remote (claro)** troca a interface inteira (e o terminal, no esquema **Automático**). O botão de **sol/lua** na barra de ferramentas alterna entre os dois sem abrir as Preferências.",
+      "legend": [
+        "**Sol/lua**: alterna claro e escuro.",
+        "A árvore de conexões, no tema claro."
+      ],
+      "image": "img/28-claro.png"
+    },
+    {
+      "title": "Um diálogo no tema claro",
+      "text": "Os diálogos, menus, o seletor de arquivos e o terminal seguem o mesmo tema. Os **destaques** (verde de conectado, vermelho de erro, âmbar de aviso) mantêm **contraste suficiente** nos dois.",
+      "legend": [],
+      "image": "img/28-claro-dialogo.png"
+    },
+    {
       "title": "Escolhendo um tema",
       "text": "Em **Preferências > Aparência**, a lista **Tema da interface** mostra uma **amostra** de cada tema (fundo, painel, destaque e texto). Clique para aplicar: vale **na hora**, em todas as janelas, e fica guardado. **Sistema** segue o tema do computador (SSH Remote escuro ou claro). O botão **sol/lua** da barra alterna para o **par claro/escuro** da família (por exemplo, Solarized escuro ⇄ claro); um tema que só existe escuro alterna para o SSH Remote claro.",
       "notes": [

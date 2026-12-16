@@ -1691,7 +1691,24 @@ Em **Preferências > Sincronização**, escolha a **pasta compartilhada** e digi
 
 Além de claro e escuro, o aplicativo tem **temas completos** (Dracula, Nord, Solarized, Gruvbox, One Dark, Monokai, GitHub…), um **tema personalizado** em que você escolhe as cores e a possibilidade de **importar temas** de arquivos. O tema muda **a interface inteira** (árvore, menus, diálogos, abas). O **esquema de cores do terminal** continua sendo uma escolha à parte.
 
-### 28.1 Escolhendo um tema
+### 28.1 O tema claro
+
+As capturas deste manual usam o **tema escuro**, mas **tudo vale igual no claro**: **SSH Remote (claro)** troca a interface inteira (e o terminal, no esquema **Automático**). O botão de **sol/lua** na barra de ferramentas alterna entre os dois sem abrir as Preferências.
+
+![O tema claro](img/28-claro.png)
+
+**Na imagem:**
+
+1. **Sol/lua**: alterna claro e escuro.
+2. A árvore de conexões, no tema claro.
+
+### 28.2 Um diálogo no tema claro
+
+Os diálogos, menus, o seletor de arquivos e o terminal seguem o mesmo tema. Os **destaques** (verde de conectado, vermelho de erro, âmbar de aviso) mantêm **contraste suficiente** nos dois.
+
+![Um diálogo no tema claro](img/28-claro-dialogo.png)
+
+### 28.3 Escolhendo um tema
 
 Em **Preferências > Aparência**, a lista **Tema da interface** mostra uma **amostra** de cada tema (fundo, painel, destaque e texto). Clique para aplicar: vale **na hora**, em todas as janelas, e fica guardado. **Sistema** segue o tema do computador (SSH Remote escuro ou claro). O botão **sol/lua** da barra alterna para o **par claro/escuro** da família (por exemplo, Solarized escuro ⇄ claro); um tema que só existe escuro alterna para o SSH Remote claro.
 
@@ -1703,7 +1720,7 @@ Em **Preferências > Aparência**, a lista **Tema da interface** mostra uma **am
 
 > **Dica:** O esquema **Automático** do terminal segue só o **tipo** do tema (claro ou escuro): escolher Nord na interface não troca as cores do terminal. Para um terminal igual, escolha o esquema de mesmo nome em **Esquema de cores**.
 
-### 28.2 Tema personalizado
+### 28.4 Tema personalizado
 
 **Personalizado** deixa você escolher o **tipo** (claro ou escuro) e três cores: **fundo**, **texto** e **destaque**. O aplicativo **deriva o resto** da paleta (painéis, bordas, estados de sucesso/aviso/erro). Se as cores escolhidas deixariam algo **ilegível** (aqui, texto quase da cor do fundo), ele **ajusta sozinho** e avisa o que mudou. **Restaurar** volta às cores iniciais.
 
@@ -1713,7 +1730,7 @@ Em **Preferências > Aparência**, a lista **Tema da interface** mostra uma **am
 
 1. Três cores e o tipo; o resto é derivado e fica sempre legível.
 
-### 28.3 Importando um tema
+### 28.5 Importando um tema
 
 **Importar tema…** lê um arquivo de cores e o coloca na **pasta de temas** (**Abrir pasta de temas** mostra onde fica; você também pode copiar arquivos para lá). Os temas importados aparecem na lista com o selo **externo** e têm o botão **Remover**. Se o arquivo trouxer as **cores do terminal**, elas viram um **esquema extra** em *Esquema de cores* (só é usado se você escolher). Formatos aceitos: **.json do SSH Remote**, esquemas do **Windows Terminal** (.json), **Base16** (.yaml) e **iTerm2** (.itermcolors).
 

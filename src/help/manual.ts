@@ -30,3 +30,15 @@ export function buildManual(
 /** Capítulo pelo id (ex.: "heranca"). */
 export const findChapter = (m: Manual, id: string | undefined): RecordedChapter | undefined =>
   id ? m.chapters.find((c) => c.id === id) : undefined;
+
+/**
+ * Linha do «Sobre» sobre o manual embutido. A versão do manual só aparece quando difere da do app
+ * (o CI estampa a versão depois de gerar o manual), avisando que mudanças novas podem não estar descritas.
+ */
+export function manualNote(manual: Manual, appVersion: string): string {
+  if (!manual.chapters.length) return "O manual ainda não foi gerado.";
+  const base = `Manual embutido: ${manual.chapters.length} capítulos`;
+  const v = manual.manifest?.appVersion;
+  if (!v || v === appVersion) return `${base}.`;
+  return `${base}, escrito para a versão ${v} (mudanças de versões mais novas podem não estar descritas).`;
+}
