@@ -3094,6 +3094,40 @@ try {
     await expect(badge).toHaveAttribute("title", /Address already in use/);
   });
 
+  await scenario("túneis: o selo abre a lista; fechar e reabrir um túnel atualiza o estado e o selo", async (page) => {
+    const dlg = await editConn(page, "web-01", "Túneis");
+    await addTunnel(dlg, 1, "Local", "8080", "db.interno", "5432");
+    await addTunnel(dlg, 2, "SOCKS5", "1080");
+    await addTunnel(dlg, 3, "Local", "22", "x", "1"); // porta «ocupada» no simulador
+    await dlg.getByRole("button", { name: "Salvar" }).click();
+    await expect.poll(async () => (await savedForwards(page, "web-01")).length).toBe(3);
+    await openSession(page, "web-01");
+    const badge = page.locator(".fwd-badge");
+    await expect(badge).toHaveText(/2\/3/);
+    await badge.click();
+    const panel = page.getByRole("dialog", { name: "Túneis da sessão" });
+    await expect(panel.locator("li")).toHaveCount(3);
+    await expect(panel.locator("li").nth(0)).toHaveAttribute("data-state", "ok");
+    await expect(panel.locator("li").nth(2)).toHaveAttribute("data-state", "error");
+    await expect(panel.locator("li").nth(2)).toContainText("Address already in use");
+    await expect(panel.getByRole("button", { name: /Fechar o túnel/ })).toHaveCount(2);
+    // fechar o primeiro: vira «Fechado», o selo conta 1/3 e o botão passa a reabrir
+    await panel.getByRole("button", { name: "Fechar o túnel 127.0.0.1:8080 → db.interno:5432" }).click();
+    await expect(panel.locator("li").nth(0)).toHaveAttribute("data-state", "closed");
+    await expect(panel.locator("li").nth(0)).toContainText("Fechado");
+    await expect(badge).toHaveText(/1\/3/);
+    expect((await mock<{ op: string; index: number }[]>(page, "tunnelOps")).map((o) => `${o.op}:${o.index}`)).toEqual(["close:0"]);
+    await panel.getByRole("button", { name: "Reabrir o túnel 127.0.0.1:8080 → db.interno:5432" }).click();
+    await expect(panel.locator("li").nth(0)).toHaveAttribute("data-state", "ok");
+    await expect(badge).toHaveText(/2\/3/);
+    // reabrir o que falhou com a porta ainda ocupada mantém o erro
+    await panel.getByRole("button", { name: /Reabrir o túnel 127\.0\.0\.1:22/ }).click();
+    await expect(panel.locator("li").nth(2)).toHaveAttribute("data-state", "error");
+    // Esc fecha a lista
+    await page.keyboard.press("Escape");
+    await expect(panel).toHaveCount(0);
+  });
+
   await scenario("túneis: os campos têm rótulo claro, o endereço cabe o que se digita e o resumo mostra o caminho", async (page) => {
     const dlg = await editConn(page, "web-01", "Túneis");
     await addTunnel(dlg, 1, "Local", "5433", "banco-de-dados.interno.empresa.com.br", "5432");

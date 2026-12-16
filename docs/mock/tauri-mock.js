@@ -38,7 +38,7 @@
     exports: {}, // caminho -> conteúdo do arquivo exportado (o "disco" dos cenários de exportar/importar)
     log: [],
     // SFTP: sessões abertas, sistema de arquivos falso por conexão, arquivos "locais", transferências e histórico de operações
-    logFiles: [], logOps: [], opened: [], sftps: new Map(), edits: new Map(), themeOps: [], fsByConn: new Map(), sftpLog: [], localFiles: new Map(), localSizes: {}, transfers: new Map(), transferDelay: 30,
+    logFiles: [], logOps: [], tunnelOps: [], opened: [], sftps: new Map(), edits: new Map(), themeOps: [], fsByConn: new Map(), sftpLog: [], localFiles: new Map(), localSizes: {}, transfers: new Map(), transferDelay: 30,
   };
   const sftpFs = (connId) => {
     if (!mem.fsByConn.has(connId)) {
@@ -313,8 +313,9 @@
     // Túneis da conexão: a porta 22 simula «porta ocupada»; os demais escutam.
     const fwds = found.conn.forwards ?? [];
     if (fwds.length && a.onForward) {
-      const status = fwds.map((f) => ({ forward: f, error: f.bind_port === 22 ? `não foi possível escutar em 127.0.0.1:${f.bind_port}: Address already in use (os error 98)` : null }));
-      setTimeout(() => s.alive && emit(a.onForward, status), 40);
+      s.tunnels = fwds.map((f) => ({ forward: f, error: f.bind_port === 22 ? `não foi possível escutar em 127.0.0.1:${f.bind_port}: Address already in use (os error 98)` : null, closed: false }));
+      s.onForward = a.onForward;
+      setTimeout(() => s.alive && emit(a.onForward, clone(s.tunnels)), 40);
     }
     // Log da sessão: a conexão vence a preferência global (padrão: ligado), como no backend.
     const st = disk.settings ?? {};
@@ -725,6 +726,19 @@
     session_open: openSession,
     session_write: writeSession,
     session_resize: () => {},
+    // Fecha / reabre um túnel da sessão e devolve a lista nova pelo mesmo canal de túneis (a porta 22 segue «ocupada»).
+    session_tunnel_close: ({ sessionId, index }) => {
+      const s = mem.sessions.get(sessionId); const t = s?.tunnels?.[index]; if (!t) return;
+      mem.tunnelOps.push({ op: "close", sessionId, index });
+      t.closed = true; t.error = null; emit(s.onForward, clone(s.tunnels));
+    },
+    session_tunnel_reopen: ({ sessionId, index }) => {
+      const s = mem.sessions.get(sessionId); const t = s?.tunnels?.[index]; if (!t) return;
+      mem.tunnelOps.push({ op: "reopen", sessionId, index });
+      t.closed = false;
+      t.error = t.forward.bind_port === 22 ? `não foi possível escutar em 127.0.0.1:${t.forward.bind_port}: Address already in use (os error 98)` : null;
+      emit(s.onForward, clone(s.tunnels));
+    },
     session_close: ({ sessionId }) => { const s = mem.sessions.get(sessionId); if (s) { s.alive = false; mem.sessions.delete(sessionId); } },
     // Área de transferência (plugin do Tauri): guardada em memória para os cenários lerem.
     "plugin:clipboard-manager|write_text": ({ text }) => { mem.clipboard = text; },
@@ -792,6 +806,7 @@
     },
     blackout(on) { mem.blackout = !!on; },
     themeOps: () => clone(mem.themeOps),
+    tunnelOps: () => clone(mem.tunnelOps),
     setThemeErrors(list) { disk.themeErrors = clone(list); save(); },
     touchEdit(name) { for (const e of mem.edits.values()) if (e.name === name) e.changed = true; },
     remoteChange(name) { for (const e of mem.edits.values()) if (e.name === name) { const n = epFs(e.sftpId).get(e.path); if (n) n.modified = (n.modified ?? 0) + 100; } },
