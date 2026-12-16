@@ -78,6 +78,8 @@ export const api = {
   sessionResize: (sessionId: string, cols: number, rows: number) =>
     invoke<void>("session_resize", { sessionId, cols, rows }),
   sessionClose: (sessionId: string) => invoke<void>("session_close", { sessionId }),
+  sessionTunnelClose: (sessionId: string, index: number) => invoke<void>("session_tunnel_close", { sessionId, index }),
+  sessionTunnelReopen: (sessionId: string, index: number) => invoke<void>("session_tunnel_reopen", { sessionId, index }),
   /** SFTP (painel de arquivos): tudo por ação do usuário. Devolve a pasta inicial. */
   sftpOpen: (id: string, sftpId: string, passphrase: string | undefined, askPrompt: AskPromptFn) =>
     invoke<string>("sftp_open", { id, sftpId, passphrase, onPrompt: promptChannel(askPrompt) }),
@@ -167,5 +169,7 @@ export const sessionApi: SessionApi = {
   write: (sessionId, data) => void api.sessionWrite(sessionId, Array.from(data)),
   resize: (sessionId, cols, rows) => void api.sessionResize(sessionId, cols, rows),
   close: (sessionId) => api.sessionClose(sessionId),
+  tunnelClose: (sessionId, index) => api.sessionTunnelClose(sessionId, index),
+  tunnelReopen: (sessionId, index) => api.sessionTunnelReopen(sessionId, index),
   trustHost: (host, port, fp) => api.trustHost(host, port, fp),
 };

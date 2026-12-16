@@ -26,6 +26,9 @@ export interface SessionApi {
   write(sessionId: string, data: Uint8Array): void;
   resize(sessionId: string, cols: number, rows: number): void;
   close(sessionId: string): void | Promise<void>;
+  /** Fecha / reabre um túnel da sessão; a lista nova volta por `onForwards`. */
+  tunnelClose?(sessionId: string, index: number): void | Promise<void>;
+  tunnelReopen?(sessionId: string, index: number): void | Promise<void>;
   trustHost(host: string, port: number, fingerprint: string): Promise<void>;
 }
 
@@ -150,6 +153,12 @@ export class SessionController {
     if (this.disposed || this.state.phase !== "connected" || !this.current) return false;
     this.api.write(this.current, new TextEncoder().encode(data));
     return true;
+  }
+
+  /** Fecha (`close`) ou reabre (`reopen`) o túnel de índice `index` da sessão conectada. */
+  tunnel(action: "close" | "reopen", index: number): void {
+    if (this.disposed || this.state.phase !== "connected" || !this.current) return;
+    void (action === "close" ? this.api.tunnelClose : this.api.tunnelReopen)?.call(this.api, this.current, index);
   }
 
   resize(cols: number, rows: number): void {
