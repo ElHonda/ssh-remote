@@ -93,7 +93,8 @@ describe.skipIf(process.platform === "win32")("collect.sh", () => {
     for (const dir of ["/usr/bin", "/bin"]) {
       if (!existsSync(dir)) continue;
       for (const name of readdirSync(dir)) {
-        if (name !== "zip" && !existsSync(join(bin, name))) symlinkSync(join(dir, name), join(bin, name));
+        if (name === "zip") continue;
+        try { symlinkSync(join(dir, name), join(bin, name)); } catch (e) { if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e; } // /bin pode ser link para /usr/bin
       }
     }
     const root = sandboxMacosWithApp();
