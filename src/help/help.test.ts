@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildManual, findChapter } from "./manual";
+import { buildManual, findChapter, manualNote } from "./manual";
 import { manual } from "./manualData";
 import { chapterAnchor, chapterHtml, esc, slug, stepAnchor } from "./manualHtml";
 import { fold, searchManual } from "./search";
@@ -143,5 +143,27 @@ describe("manual embutido no aplicativo (o de verdade, gerado por `mise run docs
   it("o manifesto existe e a busca acha conteúdo real", () => {
     expect(manual.manifest?.fingerprint).toMatch(/^[0-9a-f]{64}$/);
     expect(searchManual(manual.chapters, "senha mestra").length).toBeGreaterThan(0);
+  });
+});
+
+describe("manualNote (linha do «Sobre»)", () => {
+  const withVersion = (v: string | null) => buildManual(
+    Object.fromEntries(sample.map((c) => [`${c.id}.json`, c])), {},
+    v ? { "manifest.json": { appVersion: v, fingerprint: "x", generatedAt: "2026-01-01" } as never } : {},
+  );
+
+  it("mesma versão: não repete a versão", () => {
+    expect(manualNote(withVersion("0.0.5"), "0.0.5")).toBe("Manual embutido: 2 capítulos.");
+  });
+
+  it("versão diferente: informa para qual versão foi escrito e avisa das mudanças novas", () => {
+    const n = manualNote(withVersion("0.1.0"), "0.0.5");
+    expect(n).toContain("escrito para a versão 0.1.0");
+    expect(n).toContain("podem não estar descritas");
+  });
+
+  it("sem manifesto: só a contagem; sem capítulos: avisa que não foi gerado", () => {
+    expect(manualNote(withVersion(null), "0.0.5")).toBe("Manual embutido: 2 capítulos.");
+    expect(manualNote(buildManual({}, {}, {}), "0.0.5")).toBe("O manual ainda não foi gerado.");
   });
 });

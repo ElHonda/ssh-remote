@@ -1,4 +1,4 @@
-import type { Manual } from "../help/manual";
+import { manualNote, type Manual } from "../help/manual";
 import { Icon } from "./Icon";
 
 interface Props {
@@ -20,11 +20,7 @@ export function AboutDialog({ appVersion, manual, onClose }: Props) {
         </div>
         <p>Gerenciador de conexões SSH com pastas, abas e painéis e cofre de senhas. Projeto independente; a importação é compatível com o export do mRemoteNG.</p>
         <p className="hint">Licença: GNU GPL versão 3 (GPL-3.0-only).</p>
-        <p className="hint">
-          {manual.chapters.length
-            ? `Manual embutido: ${manual.chapters.length} capítulos${manual.manifest ? `, gerado para a versão ${manual.manifest.appVersion}` : ""}.`
-            : "O manual ainda não foi gerado."}
-        </p>
+        <p className="hint">{manualNote(manual, appVersion)}</p>
         <div className="actions"><button className="primary" autoFocus onClick={onClose}>Fechar</button></div>
       </div>
     </div>
