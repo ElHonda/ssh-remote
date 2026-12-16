@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from "vitest";
 /** Roda scripts/ci/collect.sh numa árvore de instaladores FALSA (os reais só existem no runner). */
 const script = join(import.meta.dirname, "collect.sh");
 const dirs: string[] = [];
+const hasZip = spawnSync("bash", ["-c", "command -v zip"]).status === 0;
 afterEach(() => { while (dirs.length) rmSync(dirs.pop()!, { recursive: true, force: true }); });
 
 function sandbox(files: string[]): string {
@@ -73,7 +74,8 @@ describe.skipIf(process.platform === "win32")("collect.sh", () => {
     ]);
   });
 
-  it("macOS: reúne o .dmg e o .app zipado, sem espaços nos nomes", () => {
+  // Sem `zip` o teste é pulado (ex.: o sandbox de desenvolvimento), mas no CI ele é obrigatório: lá o `zip` tem de existir.
+  it.skipIf(!hasZip && !process.env.CI)("macOS: reúne o .dmg e o .app zipado, sem espaços nos nomes", () => {
     const root = sandboxMacosWithApp();
     const r = run(root, "macos", "1.2.3");
     expect(r.status, r.stderr + r.stdout).toBe(0);
@@ -82,6 +84,24 @@ describe.skipIf(process.platform === "win32")("collect.sh", () => {
       "SSH-Remote_1.2.3_aarch64.dmg",
       "SSH-Remote_1.2.3_macos.app.zip",
     ]);
+  });
+
+  it("macOS sem o comando zip falha com uma mensagem clara, antes de publicar pela metade", () => {
+    // PATH com tudo o que o script usa, menos o zip
+    const bin = mkdtempSync(join(tmpdir(), "collect-bin-"));
+    dirs.push(bin);
+    for (const dir of ["/usr/bin", "/bin"]) {
+      if (!existsSync(dir)) continue;
+      for (const name of readdirSync(dir)) {
+        if (name !== "zip" && !existsSync(join(bin, name))) symlinkSync(join(dir, name), join(bin, name));
+      }
+    }
+    const root = sandboxMacosWithApp();
+    const r = spawnSync("/bin/bash", ["scripts/ci/collect.sh", "macos", "1.2.3"], {
+      cwd: root, encoding: "utf8", env: { ...process.env, PATH: bin, GITHUB_STEP_SUMMARY: join(root, "summary.md") },
+    });
+    expect(r.status).toBe(3);
+    expect(r.stderr).toContain("o comando zip é necessário");
   });
 
   it("macOS sem .dmg falha em vez de publicar pela metade", () => {
