@@ -41,7 +41,9 @@ npx tsx docs/status.ts                                                          
 - **Testes novos** acompanham o código novo: regras em `src/lib` (vitest), Rust (`cargo test`) e comportamento de interface (cenário em `e2e/dock-tree.ts`, com o backend simulado em `docs/mock/tauri-mock.js` atualizado quando um comando muda).
 - Os testes de **integração SSH** (`mise run test:ssh`, `mise run test:docker`) usam um sshd local ou contêineres **descartáveis**: nunca aponte testes para servidores reais.
 - O **manual é gerado** (`mise run docs`): edite os capítulos em `docs/chapters/`, não os arquivos de `docs/manual/`, e inclua a saída gerada no commit.
-- O teste `scripts/ci/collect.test.ts` (macOS) exige o comando `zip`; em ambientes sem ele, esse único teste falha (veja a issue #19).
+- O teste do `.app` zipado em `scripts/ci/collect.test.ts` (macOS) precisa do comando `zip`: sem ele é **pulado** fora do CI (no CI ele é obrigatório).
+- Em cada pull request o workflow **Verificar** roda os tipos, o `vitest` e `docs/status.ts`. Se ele reclamar que o **manual está desatualizado**, rode `mise run docs` (leva uns 3 minutos) e inclua `docs/manual/` no commit. O manual **não** é regenerado automaticamente.
+- O pull request é avaliado **pela ponta** do branch (é ela que passa nas verificações); o repositório usa *merge commit*, então commits intermediários podem não compilar isoladamente.
 
 ## Regras do projeto
 
