@@ -744,6 +744,18 @@ pub fn session_resize(state: State<'_, AppState>, session_id: String, cols: u32,
         .send(&session_id, Input::Resize { cols, rows });
 }
 
+/// Fecha um túnel da sessão (a lista atualizada volta pelo canal de túneis do `session_open`).
+#[tauri::command]
+pub fn session_tunnel_close(state: State<'_, AppState>, session_id: String, index: usize) {
+    state.sessions.send(&session_id, Input::TunnelClose(index));
+}
+
+/// Reabre um túnel fechado ou que falhou.
+#[tauri::command]
+pub fn session_tunnel_reopen(state: State<'_, AppState>, session_id: String, index: usize) {
+    state.sessions.send(&session_id, Input::TunnelReopen(index));
+}
+
 #[tauri::command]
 pub fn session_close(state: State<'_, AppState>, session_id: String) {
     state.sessions.send(&session_id, Input::Close);

@@ -14,66 +14,145 @@ use tokio::task::JoinHandle;
 use super::session::Client;
 use crate::model::{Forward, ForwardKind};
 
-/// Resultado de abrir um túnel: `error` vazio = escutando.
+/// Estado de um túnel: `error` = não conseguiu abrir; `closed` = fechado por ordem do usuário (pode ser reaberto).
+/// Sem nenhum dos dois, o túnel está escutando.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct ForwardStatus {
     pub forward: Forward,
     pub error: Option<String>,
+    pub closed: bool,
 }
 
-/// Mantém os túneis vivos; descartar fecha todos (as conexões em curso também).
-pub struct Tunnels(Vec<JoinHandle<()>>);
+struct Entry {
+    forward: Forward,
+    error: Option<String>,
+    closed: bool,
+    task: Option<JoinHandle<()>>,
+}
 
-impl Drop for Tunnels {
-    fn drop(&mut self) {
-        for t in &self.0 {
-            t.abort();
+impl Entry {
+    fn stop(&mut self) {
+        if let Some(t) = self.task.take() {
+            t.abort(); // solta a porta e, pelo JoinSet, as conexões em curso
         }
     }
 }
 
-/// Abre os túneis. Um túnel inválido ou com a porta ocupada vira `error` e não impede os outros.
-pub(crate) async fn start(
+/// Os túneis de uma sessão, na ordem em que foram abertos (o índice identifica cada um). Descartar fecha todos
+/// (as conexões em curso também).
+pub struct Tunnels {
     session: Arc<Handle<Client>>,
-    forwards: &[Forward],
-) -> (Tunnels, Vec<ForwardStatus>) {
-    let mut tasks = Vec::new();
-    let mut status = Vec::new();
-    for f in forwards {
-        let error = match f.validate() {
-            Some(e) => Some(e),
-            None => match TcpListener::bind(("127.0.0.1", f.bind_port)).await {
+    entries: Vec<Entry>,
+}
+
+impl Drop for Tunnels {
+    fn drop(&mut self) {
+        for e in &mut self.entries {
+            e.stop();
+        }
+    }
+}
+
+impl Tunnels {
+    /// Abre os túneis. Um túnel inválido ou com a porta ocupada vira `error` e não impede os outros.
+    pub(crate) async fn start(session: Arc<Handle<Client>>, forwards: &[Forward]) -> Self {
+        let mut t = Tunnels {
+            session,
+            entries: Vec::new(),
+        };
+        for f in forwards {
+            t.add(f.clone()).await;
+        }
+        t
+    }
+
+    /// Abre mais um túnel (inclusive avulso, que não está salvo na conexão) e devolve o índice dele.
+    pub(crate) async fn add(&mut self, forward: Forward) -> usize {
+        let mut e = Entry {
+            forward,
+            error: None,
+            closed: false,
+            task: None,
+        };
+        self.listen(&mut e).await;
+        self.entries.push(e);
+        self.entries.len() - 1
+    }
+
+    async fn listen(&self, e: &mut Entry) {
+        e.error = match e.forward.validate() {
+            Some(m) => Some(m),
+            None => match TcpListener::bind(("127.0.0.1", e.forward.bind_port)).await {
                 Ok(listener) => {
-                    tasks.push(tokio::spawn(accept_loop(
-                        session.clone(),
-                        f.clone(),
+                    e.task = Some(tokio::spawn(accept_loop(
+                        self.session.clone(),
+                        e.forward.clone(),
                         listener,
                     )));
                     None
                 }
-                Err(e) => Some(format!(
-                    "não foi possível escutar em 127.0.0.1:{}: {e}",
-                    f.bind_port
+                Err(err) => Some(format!(
+                    "não foi possível escutar em 127.0.0.1:{}: {err}",
+                    e.forward.bind_port
                 )),
             },
         };
-        status.push(ForwardStatus {
-            forward: f.clone(),
-            error,
-        });
     }
-    (Tunnels(tasks), status)
+
+    /// Fecha o túnel `index` (e as conexões dele). `false` se o índice não existe.
+    pub(crate) fn close(&mut self, index: usize) -> bool {
+        let Some(e) = self.entries.get_mut(index) else {
+            return false;
+        };
+        e.stop();
+        e.error = None;
+        e.closed = true;
+        true
+    }
+
+    /// Reabre um túnel fechado (ou que falhou). `false` se o índice não existe.
+    pub(crate) async fn reopen(&mut self, index: usize) -> bool {
+        if index >= self.entries.len() {
+            return false;
+        }
+        let mut e = Entry {
+            forward: self.entries[index].forward.clone(),
+            error: None,
+            closed: false,
+            task: None,
+        };
+        self.entries[index].stop();
+        self.listen(&mut e).await;
+        self.entries[index] = e;
+        true
+    }
+
+    pub(crate) fn status(&self) -> Vec<ForwardStatus> {
+        self.entries
+            .iter()
+            .map(|e| ForwardStatus {
+                forward: e.forward.clone(),
+                error: e.error.clone(),
+                closed: e.closed,
+            })
+            .collect()
+    }
 }
 
 async fn accept_loop(session: Arc<Handle<Client>>, f: Forward, listener: TcpListener) {
+    // As conexões ficam num JoinSet: se esta tarefa for abortada (túnel fechado), elas caem junto.
+    let mut conns = tokio::task::JoinSet::new();
     loop {
-        let Ok((sock, peer)) = listener.accept().await else {
-            return;
-        };
-        let (session, f) = (session.clone(), f.clone());
-        tokio::spawn(async move {
-            let _ = serve(session, f, sock, peer).await;
-        });
+        tokio::select! {
+            accepted = listener.accept() => {
+                let Ok((sock, peer)) = accepted else { return };
+                let (session, f) = (session.clone(), f.clone());
+                conns.spawn(async move {
+                    let _ = serve(session, f, sock, peer).await;
+                });
+            }
+            Some(_) = conns.join_next(), if !conns.is_empty() => {}
+        }
     }
 }
 

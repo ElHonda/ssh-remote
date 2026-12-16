@@ -506,7 +506,14 @@ pub async fn probe(t: &Target) -> Result<(), SshError> {
 
 pub enum Input {
     Data(Vec<u8>),
-    Resize { cols: u32, rows: u32 },
+    Resize {
+        cols: u32,
+        rows: u32,
+    },
+    /// Fecha o túnel de índice `n` (os túneis da sessão, na ordem em que foram abertos).
+    TunnelClose(usize),
+    /// Reabre um túnel fechado ou que falhou.
+    TunnelReopen(usize),
     Close,
 }
 
@@ -546,13 +553,13 @@ pub async fn open_shell(
     // Os saltos precisam viver tanto quanto a sessão: ficam na tarefa abaixo.
     let Connected { session, _hops } = conn;
     let session = Arc::new(session);
-    let (tunnels, status) = super::forward::start(session.clone(), &t.forwards).await;
+    let mut tunnels = super::forward::Tunnels::start(session.clone(), &t.forwards).await;
+    let status = tunnels.status();
     if !status.is_empty() {
         let _ = out.send(Output::Forwards(status));
     }
     let (tx, mut rx) = mpsc::unbounded_channel::<Input>();
     tokio::spawn(async move {
-        let _tunnels = tunnels;
         let _hops = _hops;
         let mut exit: Option<u32> = None;
         let lost = |exit: Option<u32>| match exit {
@@ -578,6 +585,12 @@ pub async fn open_shell(
                         }
                     }
                     Some(Input::Resize { cols, rows }) => { let _ = channel.window_change(cols, rows, 0, 0).await; }
+                    Some(Input::TunnelClose(i)) => {
+                        if tunnels.close(i) { let _ = out.send(Output::Forwards(tunnels.status())); }
+                    }
+                    Some(Input::TunnelReopen(i)) => {
+                        if tunnels.reopen(i).await { let _ = out.send(Output::Forwards(tunnels.status())); }
+                    }
                     Some(Input::Close) | None => break CloseReason::Local,
                 },
             }
