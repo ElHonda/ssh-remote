@@ -29,6 +29,10 @@ case "$platform" in
     fi
     cp "${dmgs[@]}" out/
     apps=("$bundle"/macos/*.app)
+    if [ ${#apps[@]} -gt 0 ] && ! command -v zip >/dev/null 2>&1; then
+      echo "o comando zip é necessário para empacotar o .app (instale o zip)" >&2
+      exit 3
+    fi
     for app in "${apps[@]}"; do
       base=$(basename "$app" .app)
       # zip -y: preserva links simbólicos típicos de um .app
