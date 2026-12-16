@@ -1,9 +1,8 @@
 import { expect } from "@playwright/test";
 import type { Chapter } from "../lib/manual";
 import { labSeed } from "../lib/seeds";
-import { ready, statusBar, treeRow } from "../lib/actions";
+import { answerPicker, ready, statusBar, treeRow } from "../lib/actions";
 
-type Mock = { __mock: { setOpenPath(p: string): void; setSavePath(p: string): void } };
 
 const chapter: Chapter = {
   id: "exportar",
@@ -15,6 +14,20 @@ const chapter: Chapter = {
 
     const exportBtn = page.getByRole("button", { name: "Exportar conexões" });
     await exportBtn.click();
+    const picker = page.locator(".file-picker");
+    await expect(picker).toBeVisible();
+    await m.step(page, {
+      title: "Escolhendo onde salvar",
+      text: `Ao exportar, o aplicativo abre o **seletor de arquivos** dele mesmo: navegue pelas pastas (ou digite o caminho no campo **Caminho**), confira ou troque o **nome do arquivo** e clique em **Salvar**. Se já existir um arquivo com esse nome, ele **pergunta** antes de substituir.`,
+      shot: "seletor",
+      crop: picker,
+      callouts: [
+        { target: picker.getByLabel("Caminho"), at: "tl", label: "Digite um caminho e aperte **Enter**." },
+        { target: picker.getByLabel("Nome do arquivo"), at: "tl", label: "O nome do arquivo a gravar." },
+      ],
+      notes: [{ kind: "dica", text: "O mesmo seletor é usado em **todo lugar** que pede um arquivo ou pasta (chave privada, importações, SFTP, logs…): ordene pelas colunas, **digite o começo do nome** para ir ao item, use **Nova pasta** e **ocultos** para ver arquivos que começam com ponto. Ele lembra a **última pasta** de cada tipo de escolha." }],
+    });
+    await answerPicker(page, "/home/usuario/conexoes.json");
     await expect(statusBar(page)).toContainText("Exportado: 6 conexões em 2 pastas, sem senhas");
     await m.step(page, {
       title: "Exportando tudo",
@@ -39,15 +52,17 @@ const chapter: Chapter = {
       shot: "exportar-pasta",
       callouts: [{ target: page.getByRole("menuitem", { name: "Exportar…" }), at: "tr", label: "Exporta a pasta **Produção** e as conexões dela." }],
     });
-    await page.keyboard.press("Escape");
+    await page.getByRole("menuitem", { name: "Exportar…" }).click();
+    await answerPicker(page, "/home/usuario/producao.json");
+    await expect(statusBar(page)).toContainText("Exportado: 3 conexões em 1 pasta");
 
     // Ida e volta: apaga uma conexão e importa o arquivo.
     await treeRow(page, "bastiao").hover();
     await treeRow(page, "bastiao").getByTitle("Excluir").click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Excluir" }).click();
     await expect(treeRow(page, "bastiao")).toBeHidden();
-    await page.evaluate(() => (window as unknown as Mock).__mock.setOpenPath("/home/usuario/conexoes.json"));
     await page.getByTitle("Importar do mRemoteNG").click();
+    await answerPicker(page, "/home/usuario/conexoes.json");
     const dlg = page.getByRole("dialog", { name: "Importar conexões do SSH Remote" });
     await expect(dlg).toBeVisible();
     await m.step(page, {

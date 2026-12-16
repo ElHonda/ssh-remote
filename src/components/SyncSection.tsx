@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { open as openDialog } from "@tauri-apps/plugin-dialog";
+import { usePicker } from "../lib/picker-context";
 import { api, asCmdError } from "../lib/api";
 import { useConfirm } from "../lib/confirm-context";
 import { syncLines } from "../lib/format";
@@ -14,6 +14,7 @@ interface Props {
 
 export function SyncSection({ ensureVault, onSynced }: Props) {
   const confirm = useConfirm();
+  const pick = usePicker();
   const [status, setStatus] = useState<SyncStatus | null>(null);
   const [dir, setDir] = useState("");
   const [password, setPassword] = useState("");
@@ -76,8 +77,8 @@ export function SyncSection({ ensureVault, onSynced }: Props) {
             <div className="grid2 keyrow">
               <input readOnly aria-label="Pasta de sincronização" value={dir} placeholder="Escolha a pasta…" />
               <button type="button" onClick={async () => {
-                const p = await openDialog({ directory: true, multiple: false, title: "Pasta de sincronização" });
-                if (typeof p === "string") setDir(p);
+                const p = await pick.openDir({ title: "Pasta de sincronização", purpose: "sincronizacao" });
+                if (p) setDir(p);
               }}>Escolher…</button>
             </div>
           </div>

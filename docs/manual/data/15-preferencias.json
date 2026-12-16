@@ -56,6 +56,14 @@
       "image": "img/15-aplicado.png"
     },
     {
+      "title": "Um esquema só para esta conexão (ou pasta)",
+      "text": "Na aba **Terminal** do cadastro de uma **conexão** (e no cadastro de uma **pasta**, em *Esquema do terminal*) dá para escolher um **esquema de cores só para ela**: por exemplo, **produção com um fundo diferente**, para você nunca confundir os ambientes. **Usar o das Preferências** mantém o esquema global. Em **Herdar da pasta**, vale o da pasta mais próxima que define um (como usuário e porta). Os esquemas importados de temas também aparecem na lista.",
+      "legend": [
+        "Esquema **desta** conexão; vale ao salvar, até na sessão aberta."
+      ],
+      "image": "img/15-esquema-por-conexao.png"
+    },
+    {
       "title": "Mouse no terminal: menu, mRemoteNG ou Windows Terminal",
       "text": "Em **Preferências > Terminal > Mouse no terminal** você escolhe como o mouse se comporta. **Menu** (o padrão) abre o menu com **Copiar**, **Colar** e as demais ações. **Estilo mRemoteNG/PuTTY**: selecionar o texto **já copia** e o **botão direito cola**. **Estilo Windows Terminal**: o botão direito **copia** se houver seleção e, sem seleção, **cola**.",
       "notes": [

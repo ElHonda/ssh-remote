@@ -1,7 +1,7 @@
 import { expect } from "@playwright/test";
 import type { Chapter } from "../lib/manual";
 import { labSeed } from "../lib/seeds";
-import { ready } from "../lib/actions";
+import { answerPicker, ready } from "../lib/actions";
 
 const chapter: Chapter = {
   id: "sincronizacao",
@@ -14,6 +14,7 @@ const chapter: Chapter = {
     const dlg = page.getByRole("dialog", { name: "Preferências" });
     await dlg.getByRole("tab", { name: "Sincronização" }).click();
     await dlg.getByRole("button", { name: "Escolher…" }).click();
+    await answerPicker(page, "/home/usuario/Downloads");
     await dlg.getByLabel("Senha de sincronização").fill("uma-senha-forte");
     await m.step(page, {
       title: "Ligando a sincronização",

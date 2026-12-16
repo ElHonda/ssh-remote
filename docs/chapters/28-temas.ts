@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { expect } from "@playwright/test";
 import type { Chapter } from "../lib/manual";
 import { labSeed } from "../lib/seeds";
-import { openSession, ready } from "../lib/actions";
+import { answerPicker, openSession, ready } from "../lib/actions";
 
 const TOKYO = readFileSync(new URL("../temas/tokyo-night.sshr-theme.json", import.meta.url), "utf8");
 
@@ -45,11 +45,10 @@ const chapter: Chapter = {
     });
 
     await page.evaluate((json) => {
-      const mock = (window as unknown as { __mock: { setExport(p: string, t: string): void; setOpenPath(p: string): void } }).__mock;
-      mock.setExport("/home/usuario/tokyo-night.sshr-theme.json", json);
-      mock.setOpenPath("/home/usuario/tokyo-night.sshr-theme.json");
+      (window as unknown as { __mock: { setExport(p: string, t: string): void } }).__mock.setExport("/home/usuario/tokyo-night.sshr-theme.json", json);
     }, TOKYO);
     await prefs.getByRole("button", { name: "Importar tema…" }).click();
+    await answerPicker(page, "/home/usuario/tokyo-night.sshr-theme.json");
     await expect(grid.getByRole("radio", { name: "Tokyo Night", exact: true })).toBeVisible();
     await grid.getByRole("radio", { name: "Tokyo Night", exact: true }).click();
     await m.step(page, {

@@ -73,3 +73,25 @@ export async function createConnection(page: Page, c: { name: string; host: stri
   await dlg.getByRole("button", { name: /^Salvar/ }).click();
   await expect(dlg).toBeHidden();
 }
+
+/**
+ * Responde ao seletor de arquivos do aplicativo (`.file-picker`): digita o caminho no campo «Caminho» e confirma.
+ * Arquivo: o Enter já escolhe; pasta: o Enter vai até ela e «Escolher pasta» a escolhe; gravar: preenche o nome e «Salvar».
+ */
+export async function answerPicker(page: Page, path: string): Promise<void> {
+  const picker = page.locator(".file-picker");
+  await expect(picker).toBeVisible();
+  const kind = await picker.getAttribute("data-kind");
+  const field = picker.getByLabel("Caminho");
+  await expect(field).not.toHaveValue(""); // o seletor já abriu a pasta inicial (senão ela sobrescreveria o que digitamos)
+  await field.fill(path);
+  await field.press("Enter");
+  if (kind === "dir") {
+    await expect(field).toHaveValue(path);
+    await picker.getByRole("button", { name: "Escolher pasta" }).click();
+  } else if (kind === "save") {
+    await expect(picker.getByLabel("Nome do arquivo")).toHaveValue(path.slice(path.lastIndexOf("/") + 1));
+    await picker.getByRole("button", { name: "Salvar" }).click();
+  }
+  await expect(picker).toHaveCount(0);
+}

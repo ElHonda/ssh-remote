@@ -59,6 +59,7 @@ const chapter: Chapter = {
     });
     await page.keyboard.press("Escape");
     await expect(prefs).toBeHidden();
+
     await m.step(page, {
       title: "Valendo na sessão aberta",
       text: `Ao fechar as Preferências, o terminal que já estava aberto aparece com o esquema e a fonte novos, **sem reconectar**. Sessões abertas depois também usam a sua escolha.`,
@@ -70,6 +71,22 @@ const chapter: Chapter = {
       notes: [{ kind: "dica", text: "Quer que a interface acompanhe o computador? Em **Tema da interface**, escolha **Sistema**. O esquema do terminal só acompanha se estiver em **Automático**." }],
     });
 
+    // Um esquema só para uma conexão.
+    await treeRow(page, "web-01").hover();
+    await treeRow(page, "web-01").getByTitle("Editar").click();
+    const edit = page.locator(".modal").first();
+    await edit.getByRole("tab", { name: "Terminal" }).click();
+    const schemeField = edit.getByLabel("Esquema de cores do terminal", { exact: true });
+    await schemeField.selectOption({ label: "Gruvbox (escuro)" });
+    await m.step(page, {
+      title: "Um esquema só para esta conexão (ou pasta)",
+      text: `Na aba **Terminal** do cadastro de uma **conexão** (e no cadastro de uma **pasta**, em *Esquema do terminal*) dá para escolher um **esquema de cores só para ela**: por exemplo, **produção com um fundo diferente**, para você nunca confundir os ambientes. **Usar o das Preferências** mantém o esquema global. Em **Herdar da pasta**, vale o da pasta mais próxima que define um (como usuário e porta). Os esquemas importados de temas também aparecem na lista.`,
+      shot: "esquema-por-conexao",
+      crop: edit,
+      callouts: [{ target: schemeField, at: "tl", label: "Esquema **desta** conexão; vale ao salvar, até na sessão aberta." }],
+    });
+    await edit.getByRole("button", { name: "Salvar" }).click();
+    await expect(page.locator(".term-host").first()).toBeVisible();
     // Mouse no terminal.
     await page.getByRole("button", { name: "Preferências" }).click();
     const prefs2 = page.getByRole("dialog", { name: "Preferências" });

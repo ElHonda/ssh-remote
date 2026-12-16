@@ -9,10 +9,10 @@ const COLUMNS: { key: SortKey; label: string }[] = [
 ];
 
 /** Cabeçalho da lista de arquivos: cada coluna é um botão que ordena (de novo inverte a direção). */
-export function SortHeader({ sort, onSort }: { sort: SortState; onSort: (key: SortKey) => void }) {
+export function SortHeader({ sort, onSort, columns }: { sort: SortState; onSort: (key: SortKey) => void; /** Quais colunas mostrar (padrão: todas). */ columns?: readonly SortKey[] }) {
   return (
     <div className="sftp-row head" role="row">
-      {COLUMNS.map((c) => {
+      {COLUMNS.filter((c) => !columns || columns.includes(c.key)).map((c) => {
         const on = sort.key === c.key;
         return (
           <Fragment key={c.key}>

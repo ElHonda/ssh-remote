@@ -431,7 +431,7 @@ Em vez de dar dois cliques, **arraste a conexão** da barra lateral e solte na �
 
 ### 6.8 Menu da aba: renomear, duplicar e fechar
 
-Clique com o **botão direito** numa aba para abrir o menu. **Renomear** dá um nome seu à aba (por exemplo, “logs do deploy”); deixe em branco para voltar ao nome da conexão. O nome escolhido é guardado junto com o layout. **Duplicar** abre outra sessão no mesmo host e **Fechar** encerra a aba.
+Clique com o **botão direito** numa aba para abrir o menu. **Renomear** dá um nome seu à aba (por exemplo, “logs do deploy”). O nome escolhido é guardado junto com o layout (veja o passo seguinte). **Duplicar** abre outra sessão no mesmo host e **Fechar** encerra a aba.
 
 ![Menu da aba: renomear, duplicar e fechar](img/06-menu-da-aba.png)
 
@@ -441,7 +441,19 @@ Clique com o **botão direito** numa aba para abrir o menu. **Renomear** dá um 
 2. **Duplicar**: outra sessão no mesmo host.
 3. **Fechar** a aba.
 
-### 6.9 Confirmação ao fechar uma sessão ativa
+### 6.9 Renomear a aba no próprio título
+
+**Renomear** (no menu), o **duplo clique** no título da aba e a tecla **F2** (na aba ativa) editam o nome **ali mesmo**, no título: **Enter** confirma, **Esc** cancela e clicar fora também confirma. Deixe em branco para **voltar ao nome da conexão**.
+
+![Renomear a aba no próprio título](img/06-renomear-aba.png)
+
+**Na imagem:**
+
+1. O nome é digitado no título. **Enter** confirma, **Esc** cancela.
+
+> **Dica:** O **F2** só renomeia a aba quando o foco está no terminal ou nas abas; na **árvore** de conexões e nas **listas de arquivos** o F2 continua renomeando o item, e num programa de tela cheia (mc, htop…) ele segue para o programa.
+
+### 6.10 Confirmação ao fechar uma sessão ativa
 
 Fechar uma aba com a sessão **conectada** encerra o que estiver rodando nela, então o aplicativo pergunta antes. Marque **Não perguntar novamente** se preferir fechar direto (como nas abas de um navegador). Abas de sessões já **encerradas** ou **caídas** fecham sem perguntar. Você também pode fechar uma aba com o **botão do meio** do mouse (a roda) sobre o título; vale a mesma confirmação.
 
@@ -454,7 +466,7 @@ Fechar uma aba com a sessão **conectada** encerra o que estiver rodando nela, e
 
 > **Dica:** Marcou a opção e quer o aviso de volta? Abra **Preferências** e ligue **Perguntar antes de fechar uma sessão ativa** (veja *Tema, cores do terminal e preferências*).
 
-### 6.10 Buscando no terminal
+### 6.11 Buscando no terminal
 
 Aperte **Ctrl+Shift+F** com o terminal em foco para abrir a **busca** no canto da tela. Os resultados ficam destacados no texto e a barra mostra **qual deles** você está vendo e **quantos** existem. **Enter** vai para o próximo, **Shift+Enter** para o anterior e **Esc** fecha a busca e devolve o foco ao terminal. Os botões **Aa** e **.*** diferenciam maiúsculas de minúsculas e ativam expressões regulares.
 
@@ -468,7 +480,7 @@ Aperte **Ctrl+Shift+F** com o terminal em foco para abrir a **busca** no canto d
 
 > **Dica:** A busca percorre o que já saiu na tela e no histórico do terminal da **aba ativa**. Para outra aba, mude de aba e aperte o atalho de novo.
 
-### 6.11 Menu do terminal: copiar e colar
+### 6.12 Menu do terminal: copiar e colar
 
 Clique com o **botão direito** no terminal para abrir o menu: **Copiar** (ativo quando há texto selecionado), **Colar**, **Selecionar tudo**, **Buscar**, **Duplicar sessão** e **Fechar aba**. No teclado, **Ctrl+Shift+C** copia e **Ctrl+Shift+V** cola, e **Ctrl+C** continua sendo o interrupt do programa que está rodando.
 
@@ -483,7 +495,7 @@ Clique com o **botão direito** no terminal para abrir o menu: **Copiar** (ativo
 
 > **Dica:** Fora de campos de texto e do terminal, o clique direito **não abre nada** onde o aplicativo não tem uma ação a oferecer: não aparece o menu do navegador (Voltar, Atualizar, Imprimir…).
 
-### 6.12 Janela separada (experimental)
+### 6.13 Janela separada (experimental)
 
 Para levar uma sessão **para fora da janela principal** (por exemplo, para **outro monitor**), clique em **Abrir em janela separada** (o ícone de seta para fora, no canto do painel). A **aba ativa** vira uma **janela do sistema** (as outras abas ficam onde estão), com o mesmo terminal e os mesmos botões. As sessões **continuam conectadas**: elas não são reabertas. Para trazer de volta, clique em **Devolver à janela principal** ou simplesmente **feche a janela**.
 
@@ -905,11 +917,19 @@ Em **Preferências > Sincronização**, escolha uma **pasta compartilhada** (Dro
 
 Sim. Em **Preferências > Aparência**, escolha entre os temas prontos (Dracula, Nord, Solarized…), o **Personalizado** (você escolhe as cores) ou **Importe** um arquivo de tema (formato do SSH Remote, Windows Terminal, Base16 ou iTerm2). Um tema é só um arquivo de cores: nada é executado. Veja o capítulo *Temas da interface*.
 
-### 13.23 O aplicativo lembra o que eu digito? E as senhas?
+### 13.23 Como destaco o ambiente de produção para não me confundir?
+
+Dê uma **cor** à pasta ou conexão (faixa na árvore, bolinha e faixa na aba) e, se quiser, um **esquema de cores do terminal só para ela**: na aba **Terminal** do cadastro, em *Esquema de cores do terminal* (a pasta também tem o campo e as conexões de dentro herdam). Veja o capítulo *Tema, cores do terminal e preferências*.
+
+### 13.24 Como renomeio uma aba?
+
+Dê **dois cliques** no título da aba (ou aperte **F2** na aba ativa, ou use **Renomear** no menu do botão direito): o nome vira um campo ali mesmo. **Enter** confirma, **Esc** cancela e em branco volta ao nome da conexão. Veja o capítulo *Sessões, abas e painéis*.
+
+### 13.25 O aplicativo lembra o que eu digito? E as senhas?
 
 Lembra **os comandos que deram certo** (para sugerir e repetir; os que mostram erro, como *command not found*, ficam de fora), só **neste computador**, e nunca grava **senhas**: o que se digita depois de um pedido de senha, comandos com tokens ou senhas e linhas que começam com espaço ficam de fora. Dá para desligar, guardar só na memória ou apagar tudo em **Preferências > Assistente de comandos**. Veja o capítulo *Lembrar e sugerir comandos*.
 
-### 13.24 Atalhos e gestos úteis
+### 13.26 Atalhos e gestos úteis
 
 | Quero… | Faça |
 |---|---|
@@ -930,7 +950,7 @@ Lembra **os comandos que deram certo** (para sugerir e repetir; os que mostram e
 | Mover conexões entre pastas | **Arraste** e solte na pasta |
 | Ver o que vale numa conexão que herda | **Editar** na conexão |
 
-### 13.25 Atalhos de teclado
+### 13.27 Atalhos de teclado
 
 Os atalhos do aplicativo usam **Ctrl+Shift+…** para **não tomar** as teclas que os programas de terminal usam (Ctrl+C, Ctrl+D, Ctrl+W, Ctrl+F…).
 
@@ -952,7 +972,7 @@ Os atalhos do aplicativo usam **Ctrl+Shift+…** para **não tomar** as teclas q
 
 Com uma caixa de diálogo aberta, os atalhos ficam desativados.
 
-### 13.26 O que este aplicativo ainda não faz
+### 13.28 O que este aplicativo ainda não faz
 
 Hoje ele **não** faz transferência de arquivos (SFTP) nem redirecionamento de portas. Também não abre RDP ou VNC: é só SSH.
 
@@ -1074,7 +1094,17 @@ Ao fechar as Preferências, o terminal que já estava aberto aparece com o esque
 
 > **Dica:** Quer que a interface acompanhe o computador? Em **Tema da interface**, escolha **Sistema**. O esquema do terminal só acompanha se estiver em **Automático**.
 
-### 15.5 Mouse no terminal: menu, mRemoteNG ou Windows Terminal
+### 15.5 Um esquema só para esta conexão (ou pasta)
+
+Na aba **Terminal** do cadastro de uma **conexão** (e no cadastro de uma **pasta**, em *Esquema do terminal*) dá para escolher um **esquema de cores só para ela**: por exemplo, **produção com um fundo diferente**, para você nunca confundir os ambientes. **Usar o das Preferências** mantém o esquema global. Em **Herdar da pasta**, vale o da pasta mais próxima que define um (como usuário e porta). Os esquemas importados de temas também aparecem na lista.
+
+![Um esquema só para esta conexão (ou pasta)](img/15-esquema-por-conexao.png)
+
+**Na imagem:**
+
+1. Esquema **desta** conexão; vale ao salvar, até na sessão aberta.
+
+### 15.6 Mouse no terminal: menu, mRemoteNG ou Windows Terminal
 
 Em **Preferências > Terminal > Mouse no terminal** você escolhe como o mouse se comporta. **Menu** (o padrão) abre o menu com **Copiar**, **Colar** e as demais ações. **Estilo mRemoteNG/PuTTY**: selecionar o texto **já copia** e o **botão direito cola**. **Estilo Windows Terminal**: o botão direito **copia** se houver seleção e, sem seleção, **cola**.
 
@@ -1177,7 +1207,20 @@ Os hosts entram numa pasta chamada **~/.ssh/config**. `HostName`, `User`, `Port`
 
 Para fazer **backup** ou levar as suas conexões a outro computador, exporte-as para um arquivo. O arquivo guarda a **árvore de pastas, os endereços, usuários, chaves, jump hosts, cores e configurações**. As **senhas não vão no arquivo**, de propósito.
 
-### 18.1 Exportando tudo
+### 18.1 Escolhendo onde salvar
+
+Ao exportar, o aplicativo abre o **seletor de arquivos** dele mesmo: navegue pelas pastas (ou digite o caminho no campo **Caminho**), confira ou troque o **nome do arquivo** e clique em **Salvar**. Se já existir um arquivo com esse nome, ele **pergunta** antes de substituir.
+
+![Escolhendo onde salvar](img/18-seletor.png)
+
+**Na imagem:**
+
+1. Digite um caminho e aperte **Enter**.
+2. O nome do arquivo a gravar.
+
+> **Dica:** O mesmo seletor é usado em **todo lugar** que pede um arquivo ou pasta (chave privada, importações, SFTP, logs…): ordene pelas colunas, **digite o começo do nome** para ir ao item, use **Nova pasta** e **ocultos** para ver arquivos que começam com ponto. Ele lembra a **última pasta** de cada tipo de escolha.
+
+### 18.2 Exportando tudo
 
 Clique em **Exportar conexões** (a seta para baixo, na barra de ferramentas), escolha onde salvar e pronto: o arquivo é um JSON legível. A barra de status confirma quantas conexões e pastas foram exportadas.
 
@@ -1192,7 +1235,7 @@ Clique em **Exportar conexões** (a seta para baixo, na barra de ferramentas), e
 
 > **Dica:** Para exportar **só uma pasta** (ou uma conexão), clique nela com o botão direito e escolha **Exportar…**.
 
-### 18.2 Exportando só uma pasta
+### 18.3 Exportando só uma pasta
 
 No menu de contexto de uma **pasta** ou **conexão**, **Exportar…** leva só aquele item e tudo o que há dentro dele. Serve para compartilhar um ambiente com a equipe.
 
@@ -1202,7 +1245,7 @@ No menu de contexto de uma **pasta** ou **conexão**, **Exportar…** leva só a
 
 1. Exporta a pasta **Produção** e as conexões dela.
 
-### 18.3 Importando o arquivo de volta
+### 18.4 Importando o arquivo de volta
 
 O botão **Importar** (o mesmo do mRemoteNG) reconhece o arquivo exportado pelo aplicativo e mostra a **prévia**: aqui, só a conexão que você apagou é **nova**; o resto **já existe** e não é duplicado. Como o arquivo não tem senhas, o aplicativo avisa que elas devem ser informadas depois.
 

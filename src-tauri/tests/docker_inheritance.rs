@@ -70,6 +70,7 @@ fn wrong_conn(id: &str, host: &str, port: u16) -> Connection {
         log_format: None,
         log_cleanup: false,
         startup_script: None,
+        terminal_scheme: None,
         forwards: vec![],
     }
 }

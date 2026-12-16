@@ -3,6 +3,7 @@ import ReactDOM from "react-dom/client";
 import App from "./App";
 import { ConfirmProvider } from "./lib/confirm-context";
 import { PromptProvider } from "./lib/prompt-context";
+import { PickerProvider } from "./lib/picker-context";
 import { applyResolvedTheme, readCachedTheme } from "./lib/theme";
 import "./styles.css";
 
@@ -13,7 +14,9 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <ConfirmProvider>
       <PromptProvider>
-        <App />
+        <PickerProvider>
+          <App />
+        </PickerProvider>
       </PromptProvider>
     </ConfirmProvider>
   </React.StrictMode>,

@@ -4,7 +4,7 @@ import {
   type IWatermarkPanelProps,
 } from "dockview";
 import "dockview/dist/styles/dockview.css";
-import { open as openFile, save as saveFile } from "@tauri-apps/plugin-dialog";
+import { usePicker } from "./lib/picker-context";
 import { emit, listen } from "@tauri-apps/api/event";
 import { useConfirm } from "./lib/confirm-context";
 import { useAskPrompt } from "./lib/prompt-context";
@@ -19,7 +19,6 @@ import { treeDragId } from "./lib/tree-drag";
 import { GroupActions } from "./components/GroupActions";
 import { SessionTab } from "./components/SessionTab";
 import { ContextMenu, type MenuItem } from "./components/ContextMenu";
-import { RenameTabDialog } from "./components/RenameTabDialog";
 import { normalizeCustomTitle, shouldConfirmClose, shouldConfirmCloseWindow, tabTitle } from "./lib/tabs";
 import { sessionPhase } from "./lib/session-registry";
 import { displayColors } from "./lib/colors";
@@ -58,6 +57,7 @@ import { SettingsContext, type SettingsApi } from "./lib/settings-context";
 import { DEFAULT_SETTINGS, normalizeSettings } from "./lib/settings";
 import { appliedTheme, applyResolvedTheme, cacheTheme, decoratePopoutDocument, resolveThemeId, type AppliedTheme } from "./lib/theme";
 import { counterpart, setCustomTheme } from "./lib/themes";
+import { f2RenamesTab, startTabRename } from "./lib/tab-rename";
 import { reloadExternalThemes, subscribeThemes, themesRevision } from "./lib/external-themes";
 import { resolveScheme } from "./lib/terminal-schemes";
 import type { Connection, Effective, ImportPreview, MergeMode, Node, Settings, Snippet } from "./types";
@@ -115,7 +115,6 @@ type Modal =
   | { kind: "broadcast" }
   | { kind: "snippets" }
   | { kind: "commands" }
-  | { kind: "renameTab"; panelId: string }
   | { kind: "edit"; target: DialogTarget };
 
 export default function App() {
@@ -141,6 +140,7 @@ export default function App() {
   const popouts = useRef(new Map<Window, { id: string; seenOwned: boolean }>());
   const reapTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const confirm = useConfirm();
+  const pick = usePicker();
   const [snippets, setSnippets] = useState<Snippet[]>([]);
   const bcastMembers = useBroadcastMembers();
   const bcastWasActive = useRef(false);
@@ -233,7 +233,7 @@ export default function App() {
   const lookup = useCallback((id: string) => {
     const c = findConnection(nodesRef.current, id);
     const e = effectiveRef.current[id];
-    return c && e ? { ...c, auto_reconnect: e.auto_reconnect.value, startup_script: e.startup_script?.value ?? c.startup_script, host: e.host?.value ?? c.host } : c;
+    return c && e ? { ...c, auto_reconnect: e.auto_reconnect.value, startup_script: e.startup_script?.value ?? c.startup_script, terminal_scheme: e.terminal_scheme?.value ?? c.terminal_scheme, host: e.host?.value ?? c.host } : c;
   }, []);
   const refreshEffective = useCallback(async () => setEffective(await api.resolveConnections()), []);
   /** Todas as conexões, com o host EFETIVO (completado pelo prefixo/sufixo da pasta) para exibir. */
@@ -437,14 +437,16 @@ export default function App() {
       w.addEventListener("keydown", (e) => shortcutKeyHandler.current?.(e), true);
     },
     colorOf: (connId) => colors[connId]?.hex,
+    renameTab: (panelId, input) => renameTab(panelId, input),
+    schemeOf: (connId) => effective[connId]?.terminal_scheme?.value ?? findConnection(nodes, connId)?.terminal_scheme ?? "",
     prepareConnection: (connId) => prepareRef.current(connId),
-  }), [lookup, openNode, closeTab, colors]);
+  }), [lookup, openNode, closeTab, colors, effective, nodes]);
 
   const tabMenuItems = (panelId: string): MenuItem[] => {
     const panel = dock.current?.getPanel(panelId);
     const connId = (panel?.params as { connId?: string } | undefined)?.connId;
     return [
-      { label: "Renomear", onSelect: () => setModal({ kind: "renameTab", panelId }) },
+      { label: "Renomear", onSelect: () => startTabRename(panelId) },
       { label: "Duplicar", disabled: !panel || !connId, onSelect: () => { if (panel && connId) dockActions.duplicateSession(connId, panel.group.id); } },
       { label: "Fechar", danger: true, onSelect: () => closeTab(panelId) },
     ];
@@ -561,7 +563,6 @@ export default function App() {
 
   const renameTab = (panelId: string, input: string) => {
     const panel = dock.current?.getPanel(panelId);
-    setModal(null);
     if (!panel) return;
     const params = panel.params as { connId?: string; host?: string } | undefined;
     const custom = normalizeCustomTitle(input);
@@ -759,8 +760,8 @@ export default function App() {
   /** Exporta todas as conexões (ou só `n`, com o que há dentro) num arquivo JSON, sem senhas. */
   const exportNode = async (n: Node | null) => {
     const base = n ? n.name.replace(/[^\w.-]+/g, "-").replace(/^-+|-+$/g, "") || "conexoes" : "ssh-remote-conexoes";
-    const path = await saveFile({ defaultPath: `${base}.json`, filters: [{ name: "SSH Remote (JSON)", extensions: ["json"] }], title: "Exportar conexões" });
-    if (typeof path !== "string") return;
+    const path = await pick.saveFile({ defaultName: `${base}.json`, filters: [{ name: "SSH Remote (JSON)", extensions: ["json"] }], title: "Exportar conexões", purpose: "exportar" });
+    if (!path) return;
     try {
       const c = await api.exportConnections(path, n?.id ?? null);
       setStatus(`Exportado: ${plural(c.connections, "conexão", "conexões")}${c.folders ? ` em ${plural(c.folders, "pasta", "pastas")}` : ""}, sem senhas`, "ok");
@@ -773,8 +774,8 @@ export default function App() {
   /** Importar o ~/.ssh/config: o seletor já abre nele, se existir (dá para escolher outro arquivo). */
   const startSshConfigImport = async () => {
     const def = await api.defaultSshConfigPath().catch(() => null);
-    const p = await openFile({ defaultPath: def ?? undefined, title: "Escolha o arquivo ssh_config" });
-    if (typeof p === "string") await startImportPreview(p, undefined, "add_only", "sshconfig");
+    const p = await pick.openFile({ defaultPath: def ?? "~/.ssh", title: "Escolha o arquivo ssh_config", purpose: "ssh-config" });
+    if (p) await startImportPreview(p, undefined, "add_only", "sshconfig");
   };
 
   const confirmImport = async (m: Extract<Modal, { kind: "importPreview" }>) => {
@@ -914,6 +915,22 @@ export default function App() {
     return () => window.removeEventListener("keydown", onKey, true);
   }, []);
 
+  // F2 renomeia a aba ativa (no próprio título), salvo quando o foco está num campo, na árvore, numa lista de arquivos ou num
+  // diálogo (que têm o F2 deles) ou quando um programa de tela cheia (mc, htop…) está usando o terminal.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "F2" || e.ctrlKey || e.shiftKey || e.altKey || e.metaKey) return;
+      if (!f2RenamesTab(e.target)) return;
+      const active = dock.current?.activePanel;
+      if (!active || terminalCommands(active.id)?.alternateScreen?.()) return;
+      e.preventDefault();
+      e.stopPropagation();
+      startTabRename(active.id);
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, []);
+
   // F1 abre/fecha o manual. Em fase de captura, para chegar antes do terminal (o xterm trata F1 como tecla).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -1009,8 +1026,8 @@ export default function App() {
           <button title={`Nova conexão (${shortcutKeys("newConnection")})`} onClick={() => startNew("connection")}><Icon name="plus" /></button>
           <button title="Nova pasta" onClick={() => startNew("folder")}><Icon name="folderPlus" /></button>
           <button title="Importar do mRemoteNG" onClick={async () => {
-            const p = await openFile({ filters: [{ name: "mRemoteNG (XML) ou SSH Remote (JSON)", extensions: ["xml", "json"] }] });
-            if (typeof p !== "string") return;
+            const p = await pick.openFile({ title: "Importar conexões", filters: [{ name: "mRemoteNG (XML) ou SSH Remote (JSON)", extensions: ["xml", "json"] }, { name: "Todos os arquivos", extensions: [] }], purpose: "importar" });
+            if (!p) return;
             // O arquivo exportado pelo próprio app (.json) não tem senha mestra para perguntar: vai direto à prévia.
             if (p.toLowerCase().endsWith(".json")) void startImportPreview(p, undefined, "add_only", "native");
             else setModal({ kind: "import", path: p, error: null });
@@ -1130,18 +1147,6 @@ export default function App() {
       })()}
       {termMenu && <ContextMenu x={termMenu.x} y={termMenu.y} items={terminalMenuItems(termMenu.panelId)} doc={termMenu.doc} onClose={() => setTermMenu(null)} />}
       {tabMenu && <ContextMenu x={tabMenu.x} y={tabMenu.y} items={tabMenuItems(tabMenu.panelId)} doc={tabMenu.doc} onClose={() => setTabMenu(null)} />}
-      {modal?.kind === "renameTab" && (() => {
-        const panel = dock.current?.getPanel(modal.panelId);
-        const params = panel?.params as { connId?: string; host?: string } | undefined;
-        return (
-          <RenameTabDialog
-            current={panel?.title ?? ""}
-            connectionName={lookup(params?.connId ?? "")?.name ?? params?.host ?? ""}
-            onSubmit={(v) => renameTab(modal.panelId, v)}
-            onCancel={() => setModal(null)}
-          />
-        );
-      })()}
       {modal?.kind === "snippets" && (
         <SnippetPalette
           snippets={snippets}

@@ -228,6 +228,7 @@ pub fn import(xml: &str, master_password: Option<&str>) -> Result<Import, Import
                         log_format: None,
                         log_cleanup: false,
                         startup_script: None,
+                        terminal_scheme: None,
                         forwards: vec![],
                     }));
             }

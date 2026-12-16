@@ -115,6 +115,16 @@
       "legend": []
     },
     {
+      "title": "Como destaco o ambiente de produção para não me confundir?",
+      "text": "Dê uma **cor** à pasta ou conexão (faixa na árvore, bolinha e faixa na aba) e, se quiser, um **esquema de cores do terminal só para ela**: na aba **Terminal** do cadastro, em *Esquema de cores do terminal* (a pasta também tem o campo e as conexões de dentro herdam). Veja o capítulo *Tema, cores do terminal e preferências*.",
+      "legend": []
+    },
+    {
+      "title": "Como renomeio uma aba?",
+      "text": "Dê **dois cliques** no título da aba (ou aperte **F2** na aba ativa, ou use **Renomear** no menu do botão direito): o nome vira um campo ali mesmo. **Enter** confirma, **Esc** cancela e em branco volta ao nome da conexão. Veja o capítulo *Sessões, abas e painéis*.",
+      "legend": []
+    },
+    {
       "title": "O aplicativo lembra o que eu digito? E as senhas?",
       "text": "Lembra **os comandos que deram certo** (para sugerir e repetir; os que mostram erro, como *command not found*, ficam de fora), só **neste computador**, e nunca grava **senhas**: o que se digita depois de um pedido de senha, comandos com tokens ou senhas e linhas que começam com espaço ficam de fora. Dá para desligar, guardar só na memória ou apagar tudo em **Preferências > Assistente de comandos**. Veja o capítulo *Lembrar e sugerir comandos*.",
       "legend": []

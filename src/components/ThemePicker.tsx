@@ -1,5 +1,5 @@
 import { useState, useSyncExternalStore } from "react";
-import { open as openFile } from "@tauri-apps/plugin-dialog";
+import { usePicker } from "../lib/picker-context";
 import { api, asCmdError } from "../lib/api";
 import { useConfirm } from "../lib/confirm-context";
 import { useSettings } from "../lib/settings-context";
@@ -27,6 +27,7 @@ function Swatch({ id }: { id: string }) {
 export function ThemePicker() {
   const { settings, update } = useSettings();
   const confirm = useConfirm();
+  const picker = usePicker();
   const rev = useSyncExternalStore(subscribeThemes, themesRevision);
   void rev; // relê a lista quando a pasta de temas muda
   const listing = lastThemeListing();
@@ -51,8 +52,8 @@ export function ThemePicker() {
   const importTheme = async () => {
     setNote(null);
     try {
-      const picked = await openFile({ multiple: false, directory: false, title: "Importar tema", filters: [{ name: "Temas", extensions: ["json", "yaml", "yml", "itermcolors"] }] });
-      if (typeof picked !== "string") return;
+      const picked = await picker.openFile({ title: "Importar tema", filters: [{ name: "Temas", extensions: ["json", "yaml", "yml", "itermcolors"] }, { name: "Todos os arquivos", extensions: [] }], purpose: "temas" });
+      if (!picked) return;
       const r = await api.themesImport(picked);
       await reloadExternalThemes();
       const names = r.imported.map((e) => e.theme.name).join(", ");

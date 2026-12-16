@@ -42,11 +42,12 @@ export function TerminalPane({ params, api: panel }: IDockviewPanelProps<Termina
   const controller = useRef<SessionController | null>(null);
   const [state, setState] = useState<SessionState>({ phase: "connecting", attempt: 0 });
   const [passphraseAsk, setPassphraseAsk] = useState<{ path: string; resolve: (v: string | null) => void } | null>(null);
-  const { closeTab, openTerminalMenu, colorOf } = useDockActions();
+  const { closeTab, openTerminalMenu, colorOf, schemeOf } = useDockActions();
   const { settings, theme, update: updateSettings } = useSettings();
   const updateSettingsRef = useRef(updateSettings);
   updateSettingsRef.current = updateSettings;
-  const scheme = resolveScheme(settings.terminal_scheme, theme).colors;
+  // O esquema da conexão (ou da pasta) vence o das Preferências; vazio = o global.
+  const scheme = resolveScheme(schemeOf(params.connId) || settings.terminal_scheme, theme).colors;
   const nodeColor = colorOf(params.connId);
   const termRef = useRef<{ term: Terminal; fit: FitAddon; search: SearchAddon } | null>(null);
   const [search, setSearch] = useState<SearchState | null>(null);
@@ -359,6 +360,7 @@ export function TerminalPane({ params, api: panel }: IDockviewPanelProps<Termina
     },
     selectAll: () => { termRef.current?.term.selectAll(); },
     cwd: () => shellCwd.current,
+    alternateScreen: () => termRef.current?.term.buffer.active.type === "alternate",
     sendText: (text, run) => {
       const t = termRef.current;
       if (!t || controller.current?.phase !== "connected") return false;

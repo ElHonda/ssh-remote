@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { IDockviewPanelProps } from "dockview";
-import { open as openDialog } from "@tauri-apps/plugin-dialog";
+import { usePicker } from "../lib/picker-context";
 import { api, asCmdError } from "../lib/api";
 import { useConfirm } from "../lib/confirm-context";
 import { useAskPrompt } from "../lib/prompt-context";
@@ -63,6 +63,7 @@ const errText = (e: unknown) => describe(asCmdError(e));
  */
 export function SftpPane({ params, mode, onMode }: IDockviewPanelProps<SftpParams> & { mode: FilesMode; onMode: (m: FilesMode) => void }) {
   const confirm = useConfirm();
+  const pick = usePicker();
   const confirmRef = useRef(confirm);
   confirmRef.current = confirm;
   const askPrompt = useAskPrompt();
@@ -232,8 +233,8 @@ export function SftpPane({ params, mode, onMode }: IDockviewPanelProps<SftpParam
     const id = sftpId.current;
     const items = targets.filter((t) => t.kind === "file" || t.kind === "dir");
     if (!id || items.length === 0) return;
-    const dir = await openDialog({ directory: true, multiple: false, title: "Salvar em…" });
-    if (typeof dir !== "string") return;
+    const dir = await pick.openDir({ title: "Salvar em…", purpose: "baixar" });
+    if (!dir) return;
     const from = cwdRef.current;
     for (const f of items) {
       if (f.kind === "dir") {
@@ -249,8 +250,7 @@ export function SftpPane({ params, mode, onMode }: IDockviewPanelProps<SftpParam
   const upload = async () => {
     const id = sftpId.current;
     if (!id) return;
-    const picked = await openDialog({ multiple: true, directory: false, title: "Enviar arquivos" });
-    const paths = Array.isArray(picked) ? picked : typeof picked === "string" ? [picked] : [];
+    const paths = (await pick.openFiles({ title: "Enviar arquivos", purpose: "enviar" })) ?? [];
     if (paths.length === 0) return;
     const to = cwdRef.current;
     for (const p of paths) {
@@ -263,8 +263,8 @@ export function SftpPane({ params, mode, onMode }: IDockviewPanelProps<SftpParam
   const uploadFolder = async () => {
     const id = sftpId.current;
     if (!id) return;
-    const picked = await openDialog({ multiple: false, directory: true, title: "Enviar pasta" });
-    if (typeof picked !== "string") return;
+    const picked = await pick.openDir({ title: "Enviar pasta", purpose: "enviar" });
+    if (!picked) return;
     const to = cwdRef.current;
     const parent = pathOps("local").parent(picked);
     const name = baseName(picked);

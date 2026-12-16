@@ -5,6 +5,21 @@
   "intro": "Para fazer **backup** ou levar as suas conexões a outro computador, exporte-as para um arquivo. O arquivo guarda a **árvore de pastas, os endereços, usuários, chaves, jump hosts, cores e configurações**. As **senhas não vão no arquivo**, de propósito.",
   "steps": [
     {
+      "title": "Escolhendo onde salvar",
+      "text": "Ao exportar, o aplicativo abre o **seletor de arquivos** dele mesmo: navegue pelas pastas (ou digite o caminho no campo **Caminho**), confira ou troque o **nome do arquivo** e clique em **Salvar**. Se já existir um arquivo com esse nome, ele **pergunta** antes de substituir.",
+      "notes": [
+        {
+          "kind": "dica",
+          "text": "O mesmo seletor é usado em **todo lugar** que pede um arquivo ou pasta (chave privada, importações, SFTP, logs…): ordene pelas colunas, **digite o começo do nome** para ir ao item, use **Nova pasta** e **ocultos** para ver arquivos que começam com ponto. Ele lembra a **última pasta** de cada tipo de escolha."
+        }
+      ],
+      "legend": [
+        "Digite um caminho e aperte **Enter**.",
+        "O nome do arquivo a gravar."
+      ],
+      "image": "img/18-seletor.png"
+    },
+    {
       "title": "Exportando tudo",
       "text": "Clique em **Exportar conexões** (a seta para baixo, na barra de ferramentas), escolha onde salvar e pronto: o arquivo é um JSON legível. A barra de status confirma quantas conexões e pastas foram exportadas.",
       "notes": [

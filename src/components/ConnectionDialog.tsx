@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ColorSwatches } from "./ColorSwatches";
 import { MOUSE_MODES, isMouseMode } from "../lib/terminal-mouse";
-import { open as openFile } from "@tauri-apps/plugin-dialog";
+import { usePicker } from "../lib/picker-context";
 import { NO_INHERIT, type AuthMethod, type Connection, type Folder, type Forward, type FolderView, type Inherit } from "../types";
 import type { FolderOption } from "../lib/tree";
 import { api, asCmdError } from "../lib/api";
@@ -11,6 +11,7 @@ import {
   validateConnection, validateDefaultsForm, viewField, type DefaultsForm,
 } from "../lib/inherit";
 import { InheritToggle } from "./InheritToggle";
+import { allSchemes } from "../lib/terminal-schemes";
 import { useHelp } from "../lib/help-context";
 
 type ConnTab = "general" | "access" | "terminal" | "tunnels" | "logs";
@@ -71,12 +72,13 @@ export function newFolder(): Folder {
 
 /** Escolher um arquivo .sh e entregar o texto ao campo (para o usuário revisar antes de salvar). */
 function useScriptLoader() {
+  const pick = usePicker();
   const [scriptError, setScriptError] = useState<string | null>(null);
   const loadScript = async (apply: (text: string) => void) => {
     setScriptError(null);
     try {
-      const p = await openFile({ multiple: false, directory: false, title: "Arquivo de script (.sh)", filters: [{ name: "Scripts", extensions: ["sh", "bash", "txt"] }] });
-      if (typeof p !== "string") return;
+      const p = await pick.openFile({ title: "Arquivo de script (.sh)", filters: [{ name: "Scripts", extensions: ["sh", "bash", "txt"] }, { name: "Todos os arquivos", extensions: [] }], purpose: "script" });
+      if (!p) return;
       const text = await api.readScriptFile(p);
       const err = validateScript(text);
       if (err) { setScriptError(err); return; }
@@ -125,6 +127,7 @@ export function ConnectionDialog({ target, onSave, onCancel, connections }: Prop
 // ---------------------------------------------------------------------------------------------
 
 function FolderForm({ target, onSave, onCancel, connections }: Props & { target: Extract<DialogTarget, { kind: "folder" }> }) {
+  const pick = usePicker();
   const [name, setName] = useState(target.value.name);
   const [parentId, setParentId] = useState(target.parentId);
   const [f, setF] = useState<DefaultsForm>(() => formFromDefaults(target.value.defaults));
@@ -194,8 +197,8 @@ function FolderForm({ target, onSave, onCancel, connections }: Props & { target:
                 <div className="grid2 keyrow">
                   <input readOnly value={f.keyPath} placeholder="~/.ssh/id_ed25519" />
                   <button type="button" onClick={async () => {
-                    const p = await openFile({ multiple: false });
-                    if (typeof p === "string") set("keyPath", p);
+                    const p = await pick.openFile({ title: "Chave privada", defaultPath: "~/.ssh", purpose: "chave" });
+                    if (p) set("keyPath", p);
                   }}>Escolher…</button>
                 </div>
               )}
@@ -212,6 +215,13 @@ function FolderForm({ target, onSave, onCancel, connections }: Props & { target:
               <input type="checkbox" disabled={!f.autoOn} checked={f.auto} onChange={(e) => set("auto", e.target.checked)} />
               reconectar automaticamente se a conexão cair
             </label>
+          </div>
+          <div className="defrow">
+            <label className="check"><input type="checkbox" checked={f.schemeOn} onChange={(e) => set("schemeOn", e.target.checked)} /> Esquema do terminal</label>
+            <select aria-label="Esquema do terminal padrão" disabled={!f.schemeOn} value={f.scheme} onChange={(e) => set("scheme", e.target.value)}>
+              <option value="">Escolha o esquema…</option>
+              {allSchemes().map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
+            </select>
           </div>
           <div className="defrow">
             <label className="check"><input type="checkbox" checked={f.prefixOn} onChange={(e) => set("prefixOn", e.target.checked)} /> Prefixo do host</label>
@@ -251,6 +261,7 @@ function FolderForm({ target, onSave, onCancel, connections }: Props & { target:
 // ---------------------------------------------------------------------------------------------
 
 function ConnectionForm({ target, onSave, onCancel, connections }: Props & { target: Extract<DialogTarget, { kind: "connection" }> }) {
+  const pick = usePicker();
   const [c, setC] = useState<Connection>(target.value);
   const [parentId, setParentId] = useState(target.parentId);
   const [connectAfter, setConnectAfter] = useState(target.connectAfter ?? false);
@@ -286,6 +297,7 @@ function ConnectionForm({ target, onSave, onCancel, connections }: Props & { tar
       ...c, name: c.name.trim(), host: c.host.trim(), user: c.user.trim(), inherit: inh,
       key_path: useKey ? c.key_path || null : null, use_agent: method === "agent", interactive: method === "interactive", jump_host: c.jump_host || null,
       startup_script: (c.startup_script ?? "").trim() ? c.startup_script : null,
+      terminal_scheme: c.terminal_scheme || null,
       forwards: (c.forwards ?? []).length ? c.forwards : undefined,
     };
     // O erro leva o usuário até a aba do campo (o formulário tem abas).
@@ -398,8 +410,8 @@ function ConnectionForm({ target, onSave, onCancel, connections }: Props & { tar
               <div className="grid2 keyrow">
                 <input readOnly disabled={inh.auth} value={(inh.auth ? inheritedAuth?.key_path : c.key_path) ?? ""} placeholder="~/.ssh/id_ed25519" />
                 <button type="button" disabled={inh.auth} onClick={async () => {
-                  const p = await openFile({ multiple: false });
-                  if (typeof p === "string") set("key_path", p);
+                  const p = await pick.openFile({ title: "Chave privada", defaultPath: "~/.ssh", purpose: "chave" });
+                  if (p) set("key_path", p);
                 }}>Escolher…</button>
               </div>
             ) : (
@@ -456,6 +468,20 @@ function ConnectionForm({ target, onSave, onCancel, connections }: Props & { tar
                 Reconectar automaticamente se a conexão cair
               </label>
               <InheritToggle checked={inh.auto_reconnect} onChange={(v) => setInh("auto_reconnect", v)} />
+            </div>
+
+            <div className="fld">
+              <div className="fld-head"><span>Esquema de cores do terminal</span><InheritToggle checked={inh.terminal_scheme} onChange={(v) => setInh("terminal_scheme", v)} /></div>
+              <select
+                aria-label="Esquema de cores do terminal" disabled={inh.terminal_scheme}
+                value={inh.terminal_scheme ? viewField(view, "terminal_scheme")?.value ?? "" : c.terminal_scheme ?? ""}
+                onChange={(e) => set("terminal_scheme", e.target.value || null)}
+                title={inh.terminal_scheme ? inheritedTitle(viewField(view, "terminal_scheme")) : undefined}
+              >
+                <option value="">Usar o das Preferências</option>
+                {allSchemes().map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
+              </select>
+              <p className="hint">Útil para destacar um ambiente (por exemplo, produção com fundo avermelhado). Com «Herdar da pasta», vale o esquema da pasta mais próxima que define um.</p>
             </div>
 
             <div className="fld">

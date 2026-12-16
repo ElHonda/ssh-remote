@@ -1,7 +1,7 @@
 import { expect } from "@playwright/test";
 import type { Chapter } from "../lib/manual";
 import { labSeed } from "../lib/seeds";
-import { ready, treeRow } from "../lib/actions";
+import { answerPicker, ready, treeRow } from "../lib/actions";
 
 const chapter: Chapter = {
   id: "arquivos-sftp",
@@ -27,9 +27,10 @@ const chapter: Chapter = {
       notes: [{ kind: "dica", text: "Só **ver** as pastas não altera nada no servidor: abrir, listar e navegar são leitura. Nada é enviado, criado ou apagado sem uma ação sua." }, { kind: "dica", text: "**Ordenar e achar rápido:** clique no título de uma coluna (**Nome**, **Tamanho**, **Modificado**, **Permissões**) para ordenar; clique de novo para **inverter** (a seta mostra a direção). As **pastas ficam sempre primeiro**, e a escolha é **lembrada**. Em pastas grandes, **digite o começo do nome** para ir direto ao item (sem diferenciar maiúsculas; a mesma letra de novo passa ao próximo; uma pausa recomeça a busca)." }],
     });
 
-    await page.evaluate(() => (window as unknown as { __mock: { setOpenPath(p: string): void; setLocalSize(p: string, n: number): void } }).__mock.setOpenPath("/home/usuario/relatorio-mensal.pdf"));
+    await page.evaluate(() => (window as unknown as { __mock: { setExport(p: string, t: string): void } }).__mock.setExport("/home/usuario/relatorio-mensal.pdf", "x"));
     await page.evaluate(() => (window as unknown as { __mock: { setLocalSize(p: string, n: number): void } }).__mock.setLocalSize("/home/usuario/relatorio-mensal.pdf", 2_621_440));
     await page.getByRole("button", { name: "Enviar arquivos" }).click();
+    await answerPicker(page, "/home/usuario/relatorio-mensal.pdf");
     await expect(page.getByLabel("Transferências").locator(".sftp-transfer[data-status=done]")).toHaveCount(1);
     await m.step(page, {
       title: "Enviar e baixar",

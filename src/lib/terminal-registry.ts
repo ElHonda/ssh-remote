@@ -11,6 +11,8 @@ export interface TerminalCommands {
   sendText: (text: string, run: boolean) => boolean;
   /** Pasta atual do shell, se o servidor a informa (OSC 7); null = desconhecida. */
   cwd: () => string | null;
+  /** Um programa de tela cheia (vim, htop, mc…) está usando o terminal? */
+  alternateScreen: () => boolean;
 }
 
 const terminals = new Map<string, TerminalCommands>();
