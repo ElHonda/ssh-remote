@@ -50,6 +50,25 @@
         "Um túnel escutando (**Fechar**); o fechado mostra **Reabrir**."
       ],
       "image": "img/26-lista.png"
+    },
+    {
+      "title": "Túnel avulso: abrir na hora, sem salvar",
+      "text": "No fim da lista, **Novo túnel** abre um túnel **agora**, na sessão em andamento, sem mexer na conexão: escolha **Local** ou **SOCKS5**, a **porta neste computador** e, no Local, o **endereço e a porta do serviço** (como o servidor os enxerga). A lista mostra o túnel como **avulso**. Sem nenhum túnel salvo, a lista abre pelo menu do botão direito do terminal, em **Túneis desta sessão…**.",
+      "notes": [
+        {
+          "kind": "atencao",
+          "text": "Um túnel **avulso some** quando a sessão acaba ou **reconecta** (o app só reabre sozinho os túneis **salvos**). Use **Salvar** para guardá-lo na conexão."
+        },
+        {
+          "kind": "dica",
+          "text": "Uma porta já usada por outro túnel da sessão é recusada no formulário; se o sistema já a usa, o túnel aparece na lista com o erro, e **Reabrir** tenta de novo."
+        }
+      ],
+      "legend": [
+        "**Abrir túnel**: vale só para esta sessão.",
+        "**Salvar** grava o túnel na conexão."
+      ],
+      "image": "img/26-avulso.png"
     }
   ]
 }

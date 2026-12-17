@@ -70,6 +70,27 @@ const chapter: Chapter = {
       ],
       notes: [{ kind: "dica", text: "Fechar um túnel aqui vale só para esta sessão: o túnel continua **salvo na conexão** e volta a abrir na próxima vez que você conectar." }],
     });
+
+    await panel.getByLabel("Tipo do novo túnel").selectOption("local");
+    await panel.getByLabel("Porta neste computador").fill("8081");
+    await panel.getByLabel("Endereço do serviço").fill("api.interno");
+    await panel.getByLabel("Porta do serviço").fill("8000");
+    await panel.getByRole("button", { name: "Abrir túnel" }).click();
+    await expect(panel.locator("li").nth(2)).toContainText("avulso");
+    await m.step(page, {
+      title: "Túnel avulso: abrir na hora, sem salvar",
+      text: `No fim da lista, **Novo túnel** abre um túnel **agora**, na sessão em andamento, sem mexer na conexão: escolha **Local** ou **SOCKS5**, a **porta neste computador** e, no Local, o **endereço e a porta do serviço** (como o servidor os enxerga). A lista mostra o túnel como **avulso**. Sem nenhum túnel salvo, a lista abre pelo menu do botão direito do terminal, em **Túneis desta sessão…**.`,
+      shot: "avulso",
+      crop: page.locator(".pane").first(),
+      callouts: [
+        { target: panel.getByRole("button", { name: "Abrir túnel" }), at: "tl", label: "**Abrir túnel**: vale só para esta sessão." },
+        { target: panel.getByRole("button", { name: /Salvar na conexão/ }).first(), at: "tl", label: "**Salvar** grava o túnel na conexão." },
+      ],
+      notes: [
+        { kind: "atencao", text: "Um túnel **avulso some** quando a sessão acaba ou **reconecta** (o app só reabre sozinho os túneis **salvos**). Use **Salvar** para guardá-lo na conexão." },
+        { kind: "dica", text: "Uma porta já usada por outro túnel da sessão é recusada no formulário; se o sistema já a usa, o túnel aparece na lista com o erro, e **Reabrir** tenta de novo." },
+      ],
+    });
   },
 };
 export default chapter;
