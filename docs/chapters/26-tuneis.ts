@@ -6,7 +6,7 @@ import { openSession, ready, treeRow } from "../lib/actions";
 const chapter: Chapter = {
   id: "tuneis",
   title: "Túneis (port forwarding)",
-  intro: `Precisa acessar um banco de dados, um painel web ou outro serviço que só o servidor enxerga? Um **túnel** leva uma porta do **seu computador** até lá, pela própria conexão SSH. Os túneis ficam salvos **na conexão**, abrem **junto com a sessão** e fecham quando ela termina. O aplicativo **não executa nada no servidor**: só abre os canais do SSH.`,
+  intro: `Precisa acessar um banco de dados, um painel web ou outro serviço que só o servidor enxerga? Um **túnel** leva uma porta do **seu computador** até lá, pela própria conexão SSH. Os túneis ficam salvos **na conexão**, abrem **junto com a sessão** e fecham quando ela termina (os **remotos** só abrem quando você pedir). O aplicativo **não executa nada no servidor**: só abre os canais do SSH.`,
   async run(m) {
     const page = await m.open(labSeed());
     await ready(page);
@@ -89,6 +89,26 @@ const chapter: Chapter = {
       notes: [
         { kind: "atencao", text: "Um túnel **avulso some** quando a sessão acaba ou **reconecta** (o app só reabre sozinho os túneis **salvos**). Use **Salvar** para guardá-lo na conexão." },
         { kind: "dica", text: "Uma porta já usada por outro túnel da sessão é recusada no formulário; se o sistema já a usa, o túnel aparece na lista com o erro, e **Reabrir** tenta de novo." },
+      ],
+    });
+
+    // Túnel remoto (-R): o servidor escuta e leva a um destino daqui.
+    await panel.getByLabel("Tipo do novo túnel").selectOption("remote");
+    await panel.getByLabel("Porta no servidor").fill("9000");
+    await panel.getByLabel("Destino neste computador").fill("localhost");
+    await panel.getByLabel("Porta do destino").fill("3000");
+    await m.step(page, {
+      title: "Túnel remoto (-R): o caminho inverso",
+      text: `O **Remoto** faz o contrário: é o **servidor** que passa a escutar uma porta (em \`127.0.0.1\` dele) e **leva cada conexão a um destino do seu computador**, por exemplo, para o servidor acessar um sistema que roda na sua máquina em \`localhost:3000\`. Escolha **Remoto**, a **porta no servidor** e o **destino neste computador** (endereço e porta). Quem conectar na porta **do servidor** chega no destino **daqui**.`,
+      shot: "remoto",
+      crop: page.locator(".pane").first(),
+      callouts: [
+        { target: panel.getByLabel("Tipo do novo túnel"), at: "tl", label: "**Remoto**: o servidor escuta." },
+        { target: panel.getByLabel("Porta no servidor"), at: "tl", label: "A porta que o **servidor** vai abrir." },
+      ],
+      notes: [
+        { kind: "atencao", text: "O túnel remoto **muda o servidor** (ele passa a escutar uma porta) e deixa quem tem acesso a ele **alcançar o destino a partir do seu computador**. Por isso ele **nunca abre sozinho**: os remotos salvos na conexão ficam **fechados** até você clicar em **Abrir** na lista, e o aplicativo **pergunta antes** se o destino não for este computador (`localhost`). Use só com servidores em que você confia." },
+        { kind: "dica", text: "O servidor precisa permitir o encaminhamento remoto (`AllowTcpForwarding`, que vem ligado por padrão). Se a porta já estiver em uso no servidor ou ele recusar, a lista mostra o erro e dá para tentar de novo depois. A porta do servidor é independente das portas daqui: um remoto e um local podem usar o mesmo número." },
       ],
     });
   },

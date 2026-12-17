@@ -2,7 +2,7 @@
   "id": "tuneis",
   "number": 26,
   "title": "Túneis (port forwarding)",
-  "intro": "Precisa acessar um banco de dados, um painel web ou outro serviço que só o servidor enxerga? Um **túnel** leva uma porta do **seu computador** até lá, pela própria conexão SSH. Os túneis ficam salvos **na conexão**, abrem **junto com a sessão** e fecham quando ela termina. O aplicativo **não executa nada no servidor**: só abre os canais do SSH.",
+  "intro": "Precisa acessar um banco de dados, um painel web ou outro serviço que só o servidor enxerga? Um **túnel** leva uma porta do **seu computador** até lá, pela própria conexão SSH. Os túneis ficam salvos **na conexão**, abrem **junto com a sessão** e fecham quando ela termina (os **remotos** só abrem quando você pedir). O aplicativo **não executa nada no servidor**: só abre os canais do SSH.",
   "steps": [
     {
       "title": "Criando túneis",
@@ -69,6 +69,25 @@
         "**Salvar** grava o túnel na conexão."
       ],
       "image": "img/26-avulso.png"
+    },
+    {
+      "title": "Túnel remoto (-R): o caminho inverso",
+      "text": "O **Remoto** faz o contrário: é o **servidor** que passa a escutar uma porta (em `127.0.0.1` dele) e **leva cada conexão a um destino do seu computador**, por exemplo, para o servidor acessar um sistema que roda na sua máquina em `localhost:3000`. Escolha **Remoto**, a **porta no servidor** e o **destino neste computador** (endereço e porta). Quem conectar na porta **do servidor** chega no destino **daqui**.",
+      "notes": [
+        {
+          "kind": "atencao",
+          "text": "O túnel remoto **muda o servidor** (ele passa a escutar uma porta) e deixa quem tem acesso a ele **alcançar o destino a partir do seu computador**. Por isso ele **nunca abre sozinho**: os remotos salvos na conexão ficam **fechados** até você clicar em **Abrir** na lista, e o aplicativo **pergunta antes** se o destino não for este computador (`localhost`). Use só com servidores em que você confia."
+        },
+        {
+          "kind": "dica",
+          "text": "O servidor precisa permitir o encaminhamento remoto (`AllowTcpForwarding`, que vem ligado por padrão). Se a porta já estiver em uso no servidor ou ele recusar, a lista mostra o erro e dá para tentar de novo depois. A porta do servidor é independente das portas daqui: um remoto e um local podem usar o mesmo número."
+        }
+      ],
+      "legend": [
+        "**Remoto**: o servidor escuta.",
+        "A porta que o **servidor** vai abrir."
+      ],
+      "image": "img/26-remoto.png"
     }
   ]
 }
