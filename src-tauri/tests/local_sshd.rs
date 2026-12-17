@@ -656,6 +656,88 @@ async fn a_tunnel_can_be_closed_and_reopened_without_touching_the_others_or_the_
     tx.send(Input::Close).unwrap();
 }
 
+/// Túnel avulso: abre na sessão em andamento, carrega tráfego, aparece como `adhoc` e some com a sessão.
+#[tokio::test]
+#[ignore]
+async fn an_adhoc_tunnel_opens_on_a_live_session_and_reports_bad_ones() {
+    use ssh_remote_lib::model::{Forward, ForwardKind};
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::net::{TcpListener, TcpStream};
+
+    let echo = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let echo_port = echo.local_addr().unwrap().port();
+    tokio::spawn(async move {
+        loop {
+            let (mut s, _) = echo.accept().await.unwrap();
+            tokio::spawn(async move {
+                let mut buf = [0u8; 256];
+                while let Ok(n) = s.read(&mut buf).await {
+                    if n == 0 || s.write_all(&buf[..n]).await.is_err() {
+                        break;
+                    }
+                }
+            });
+        }
+    });
+    let saved_port = free_port();
+    let mut t = target(Some(fp()));
+    t.forwards = vec![Forward {
+        kind: ForwardKind::Dynamic,
+        bind_port: saved_port,
+        dest_host: String::new(),
+        dest_port: 0,
+    }];
+    let (otx, mut orx) = mpsc::unbounded_channel();
+    let tx = open_shell(t, 80, 24, otx).await.unwrap();
+    let st = next_forward_status(&mut orx).await;
+    assert_eq!(st.len(), 1);
+    assert!(!st[0].adhoc);
+
+    let port = free_port();
+    let local = |bind_port| Forward {
+        kind: ForwardKind::Local,
+        bind_port,
+        dest_host: "127.0.0.1".into(),
+        dest_port: echo_port,
+    };
+    tx.send(Input::TunnelOpen(local(port))).unwrap();
+    let st = next_forward_status(&mut orx).await;
+    assert_eq!(st.len(), 2);
+    assert!(st[1].adhoc && st[1].error.is_none() && !st[1].closed);
+    assert!(!st[0].adhoc, "o salvo continua salvo");
+    let mut c = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
+    c.write_all(b"avulso").await.unwrap();
+    let mut b = [0u8; 6];
+    c.read_exact(&mut b).await.unwrap();
+    assert_eq!(&b, b"avulso");
+
+    // Porta já usada por outro túnel da sessão e dado inválido viram erro na lista, sem derrubar nada.
+    tx.send(Input::TunnelOpen(local(saved_port))).unwrap();
+    let st = next_forward_status(&mut orx).await;
+    assert!(st[2].error.as_deref().unwrap().contains("escutar"));
+    let mut bad = local(free_port());
+    bad.dest_host = String::new();
+    tx.send(Input::TunnelOpen(bad)).unwrap();
+    let st = next_forward_status(&mut orx).await;
+    assert!(st[3].error.as_deref().unwrap().contains("host de destino"));
+    assert!(st[1].error.is_none(), "o túnel bom segue de pé");
+
+    // O avulso também fecha e reabre como os outros.
+    tx.send(Input::TunnelClose(1)).unwrap();
+    let st = next_forward_status(&mut orx).await;
+    assert!(st[1].closed && st[1].adhoc);
+
+    // Com a sessão encerrada, o avulso some.
+    tx.send(Input::Close).unwrap();
+    loop {
+        if let Output::Closed(_) = orx.recv().await.unwrap() {
+            break;
+        }
+    }
+    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+    assert!(TcpStream::connect(("127.0.0.1", saved_port)).await.is_err());
+}
+
 #[tokio::test]
 #[ignore]
 async fn chmod_changes_one_item_or_a_whole_tree_and_never_follows_links() {

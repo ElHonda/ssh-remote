@@ -514,6 +514,8 @@ pub enum Input {
     TunnelClose(usize),
     /// Reabre um túnel fechado ou que falhou.
     TunnelReopen(usize),
+    /// Abre um túnel avulso: vale só para esta sessão (não é gravado na conexão).
+    TunnelOpen(crate::model::Forward),
     Close,
 }
 
@@ -587,6 +589,10 @@ pub async fn open_shell(
                     Some(Input::Resize { cols, rows }) => { let _ = channel.window_change(cols, rows, 0, 0).await; }
                     Some(Input::TunnelClose(i)) => {
                         if tunnels.close(i) { let _ = out.send(Output::Forwards(tunnels.status())); }
+                    }
+                    Some(Input::TunnelOpen(f)) => {
+                        tunnels.add(f, true).await;
+                        let _ = out.send(Output::Forwards(tunnels.status()));
                     }
                     Some(Input::TunnelReopen(i)) => {
                         if tunnels.reopen(i).await { let _ = out.send(Output::Forwards(tunnels.status())); }
