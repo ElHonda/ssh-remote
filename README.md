@@ -31,7 +31,7 @@ painéis livres, cofre de senhas cifrado, arquivos por SFTP, túneis e muito mai
 
 **Arquivos e rede**
 - **SFTP** em lista ou **dois painéis** (estilo WinSCP): enviar, baixar, copiar entre servidores, mover, permissões, **editar arquivo remoto**, sincronizar pastas.
-- **Túneis**: local (`-L`) e proxy **SOCKS5** (`-D`) por conexão.
+- **Túneis**: local (`-L`), proxy **SOCKS5** (`-D`) e **remoto** (`-R`, que só abre quando você pede), por conexão ou avulsos na sessão, com lista para fechar e reabrir.
 
 **Segurança**
 - **Cofre** cifrado (Argon2id + XChaCha20-Poly1305) com senha mestra, que pode ser lembrada no cofre do sistema.
