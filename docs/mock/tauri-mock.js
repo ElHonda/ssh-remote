@@ -292,6 +292,18 @@
   const promptOf = (s) => (s.osc7 ? `\x1b]7;file://${s.host}${s.cwd ?? "/home/" + s.user}\x07` : "") + (s.prompt ?? `${s.host}:~$ `);
   const banner = (s) => `Welcome to Alpine!\r\n\r\nThe Alpine Wiki contains a large amount of how-to guides and general\r\ninformation about administrating Alpine systems.\r\n\r\n${promptOf(s)}`;
 
+  // Erro de abrir um túnel, como o backend: a porta 22 é «ocupada» (daqui no local/SOCKS5; do servidor no remoto) e uma porta
+  // já escutada por outro túnel do mesmo lado também. `self` é o próprio túnel ao reabrir.
+  const tunnelBusy = (f) => `não foi possível escutar em 127.0.0.1:${f.bind_port}: Address already in use (os error 98)`;
+  const tunnelError = (s, f, self) => {
+    const sameSide = (t) => t !== self && !t.closed && !t.error && (t.forward.kind === "remote") === (f.kind === "remote") && t.forward.bind_port === f.bind_port;
+    if (f.kind === "remote") {
+      if (s.tunnels.some(sameSide)) return `a porta ${f.bind_port} do servidor já é usada por outro túnel remoto desta sessão`;
+      if (f.bind_port === 22) return `o servidor recusou escutar a porta ${f.bind_port} (ela já está em uso lá ou o encaminhamento remoto está desativado no servidor)`;
+      return null;
+    }
+    return f.bind_port === 22 || s.tunnels.some(sameSide) ? tunnelBusy(f) : null;
+  };
   const openSession = async (a) => {
     const found = findConn(a.id);
     if (!found) throw typed("message", { message: "conexão não encontrada" });
@@ -314,7 +326,8 @@
     const fwds = found.conn.forwards ?? [];
     s.tunnels = []; s.onForward = a.onForward;
     if (fwds.length && a.onForward) {
-      s.tunnels = fwds.map((f) => ({ forward: f, error: f.bind_port === 22 ? `não foi possível escutar em 127.0.0.1:${f.bind_port}: Address already in use (os error 98)` : null, closed: false, adhoc: false }));
+      // Os remotos (-R) salvos não abrem sozinhos: começam fechados, como no backend.
+      s.tunnels = fwds.map((f) => ({ forward: f, error: f.kind !== "remote" && f.bind_port === 22 ? tunnelBusy(f) : null, closed: f.kind === "remote", adhoc: false }));
       setTimeout(() => s.alive && emit(a.onForward, clone(s.tunnels)), 40);
     }
     // Log da sessão: a conexão vence a preferência global (padrão: ligado), como no backend.
@@ -731,9 +744,7 @@
     session_tunnel_open: ({ sessionId, forward }) => {
       const s = mem.sessions.get(sessionId); if (!s) return;
       mem.tunnelOps.push({ op: "open", sessionId, forward });
-      const p = forward.bind_port;
-      const busy = p === 22 || s.tunnels.some((t) => !t.closed && !t.error && t.forward.bind_port === p);
-      s.tunnels.push({ forward, error: busy ? `não foi possível escutar em 127.0.0.1:${p}: Address already in use (os error 98)` : null, closed: false, adhoc: true });
+      s.tunnels.push({ forward, error: tunnelError(s, forward, null), closed: false, adhoc: true });
       emit(s.onForward, clone(s.tunnels));
     },
     session_tunnel_close: ({ sessionId, index }) => {
@@ -745,7 +756,7 @@
       const s = mem.sessions.get(sessionId); const t = s?.tunnels?.[index]; if (!t) return;
       mem.tunnelOps.push({ op: "reopen", sessionId, index });
       t.closed = false;
-      t.error = t.forward.bind_port === 22 ? `não foi possível escutar em 127.0.0.1:${t.forward.bind_port}: Address already in use (os error 98)` : null;
+      t.error = tunnelError(s, t.forward, t);
       emit(s.onForward, clone(s.tunnels));
     },
     session_close: ({ sessionId }) => { const s = mem.sessions.get(sessionId); if (s) { s.alive = false; mem.sessions.delete(sessionId); } },
