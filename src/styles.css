@@ -691,10 +691,11 @@ button.fwd-badge { font-family: inherit; cursor: pointer; }
 .picker-name input, .picker-filter select { color: var(--fg); }
 .picker-actions { align-items: center; }
 .picker-summary { margin-right: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 60%; }
-.tunnel-new { margin: 8px 0 0; padding: 6px 8px 8px; border: 1px solid var(--line); border-radius: 8px; display: flex; flex-direction: column; gap: 6px; }
+.tunnel-new { min-width: 0; box-sizing: border-box; margin: 8px 0 0; padding: 6px 8px 8px; border: 1px solid var(--line); border-radius: 8px; display: flex; flex-direction: column; gap: 6px; }
 .tunnel-new legend { padding: 0 4px; font-size: 11px; color: var(--muted); }
 .tunnel-new-row { display: flex; gap: 6px; }
-.tunnel-new-row input { flex: 1; min-width: 0; }
+.tunnel-new-row input, .tunnel-new-row select { min-width: 0; box-sizing: border-box; }
+.tunnel-new-row input { flex: 1; }
 .tunnel-new-row input.port { flex: 0 0 72px; }
 .tunnel-new .error { margin: 0; font-size: 11px; }
 .tunnel-new > button { align-self: flex-end; }
