@@ -98,6 +98,8 @@ export interface ForwardStatus {
   error: string | null;
   /** Fechado pelo usuário (pode ser reaberto); sem erro e sem isto, está escutando. */
   closed: boolean;
+  /** Aberto só para esta sessão (não está salvo na conexão); some quando a sessão acaba ou reconecta. */
+  adhoc: boolean;
 }
 
 export type Node = Folder | Connection;

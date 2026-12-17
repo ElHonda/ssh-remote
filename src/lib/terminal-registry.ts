@@ -13,6 +13,8 @@ export interface TerminalCommands {
   cwd: () => string | null;
   /** Um programa de tela cheia (vim, htop, mc…) está usando o terminal? */
   alternateScreen: () => boolean;
+  /** Abre a lista de túneis da sessão (mesmo painel do selo ⇄). */
+  openTunnels: () => void;
 }
 
 const terminals = new Map<string, TerminalCommands>();
