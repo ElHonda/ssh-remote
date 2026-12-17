@@ -78,7 +78,7 @@ export function TunnelsPanel({ forwards, saved, onClose, onReopen, onOpen, onSav
               )}
               {st === "ok"
                 ? <button type="button" aria-label={`Fechar o túnel ${describeForward(f.forward)}`} onClick={() => onClose(i)}>Fechar</button>
-                : <button type="button" aria-label={`Reabrir o túnel ${describeForward(f.forward)}`} onClick={async () => { if (await allowed(f.forward)) onReopen(i); }}>{f.forward.kind === "remote" ? "Abrir" : "Reabrir"}</button>}
+                : <button type="button" aria-label={`${f.forward.kind === "remote" ? "Abrir" : "Reabrir"} o túnel ${describeForward(f.forward)}`} onClick={async () => { if (await allowed(f.forward)) onReopen(i); }}>{f.forward.kind === "remote" ? "Abrir" : "Reabrir"}</button>}
             </li>
           );
         })}
