@@ -106,21 +106,23 @@ pub struct Inherit {
     pub host: bool,
 }
 
-/// Tipo de túnel: `Local` (-L: porta local → host:porta visto pelo servidor) ou `Dynamic` (-D: proxy SOCKS5 local).
+/// Tipo de túnel: `Local` (-L: porta local → host:porta visto pelo servidor), `Dynamic` (-D: proxy SOCKS5 local)
+/// ou `Remote` (-R: o SERVIDOR escuta uma porta e leva cada conexão a um destino deste computador).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ForwardKind {
     Local,
     Dynamic,
+    Remote,
 }
 
 /// Túnel salvo na conexão: abre junto com a sessão e fecha com ela. Escuta só em 127.0.0.1.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Forward {
     pub kind: ForwardKind,
-    /// Porta local onde o túnel escuta (127.0.0.1).
+    /// Porta onde o túnel escuta: neste computador (`Local`, `Dynamic`) ou no servidor (`Remote`); sempre em 127.0.0.1.
     pub bind_port: u16,
-    /// Destino (só `Local`), como o servidor o enxerga.
+    /// Destino (`Local` e `Remote`): visto pelo servidor no `Local`; visto por ESTE computador no `Remote`.
     #[serde(default)]
     pub dest_host: String,
     #[serde(default)]
@@ -131,9 +133,13 @@ impl Forward {
     /// Erro de configuração (texto para o usuário) ou `None` se o túnel é válido.
     pub fn validate(&self) -> Option<String> {
         if self.bind_port == 0 {
-            return Some("a porta local do túnel deve ser entre 1 e 65535".into());
+            return Some(if self.kind == ForwardKind::Remote {
+                "a porta do túnel remoto (no servidor) deve ser entre 1 e 65535".into()
+            } else {
+                "a porta local do túnel deve ser entre 1 e 65535".into()
+            });
         }
-        if self.kind == ForwardKind::Local {
+        if self.kind != ForwardKind::Dynamic {
             if self.dest_host.trim().is_empty() {
                 return Some(format!(
                     "o túnel da porta {} precisa de um host de destino",
@@ -316,6 +322,14 @@ mod forward_tests {
         .unwrap();
         assert_eq!(c.forwards.len(), 2);
         assert_eq!(c.forwards[1].kind, ForwardKind::Dynamic);
+        let r: Forward = serde_json::from_str(
+            r#"{"kind":"remote","bind_port":9000,"dest_host":"localhost","dest_port":3000}"#,
+        )
+        .unwrap();
+        assert_eq!(r.kind, ForwardKind::Remote);
+        assert!(serde_json::to_string(&r)
+            .unwrap()
+            .contains(r#""kind":"remote""#));
         let again: Connection = serde_json::from_str(&serde_json::to_string(&c).unwrap()).unwrap();
         assert_eq!(again, c);
     }

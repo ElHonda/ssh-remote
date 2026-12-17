@@ -203,6 +203,8 @@ fn other<E: std::fmt::Display>(e: E) -> SshError {
 pub(crate) struct Client {
     known: Option<String>,
     seen: Arc<Mutex<Option<String>>>,
+    /// Túneis remotos (-R) da sessão: o servidor só alcança o que está registrado aqui.
+    remotes: Arc<super::forward::RemoteRoutes>,
 }
 
 impl client::Handler for Client {
@@ -219,6 +221,30 @@ impl client::Handler for Client {
         *self.seen.lock().unwrap() = Some(fp.clone());
         // Só prossegue (e portanto só autentica) se a chave for a já confiada.
         Ok(self.known.as_deref() == Some(fp.as_str()))
+    }
+
+    /// O servidor trouxe uma conexão por um túnel remoto (-R). Só vale para uma porta que o usuário abriu
+    /// (registrada em `remotes`) e vai SEMPRE ao destino registrado, nunca a um que o servidor peça.
+    async fn server_channel_open_forwarded_tcpip(
+        &mut self,
+        channel: russh::Channel<client::Msg>,
+        _connected_address: &str,
+        connected_port: u32,
+        _originator_address: &str,
+        _originator_port: u32,
+        reply: client::ChannelOpenHandle,
+        _session: &mut client::Session,
+    ) -> Result<(), Self::Error> {
+        let Some((host, port)) = self.remotes.dest(connected_port) else {
+            reply
+                .reject(russh::ChannelOpenFailure::AdministrativelyProhibited)
+                .await;
+            return Ok(());
+        };
+        let relay = super::forward::relay_remote(channel, reply, host, port);
+        // Sem rota (o túnel fechou entre a consulta e agora), a conexão simplesmente não é atendida.
+        self.remotes.spawn(connected_port, relay);
+        Ok(())
     }
 }
 
@@ -448,6 +474,8 @@ async fn authenticate_with_agent(
 pub(crate) struct Connected {
     pub(crate) session: client::Handle<Client>,
     pub(crate) _hops: Vec<client::Handle<Client>>,
+    /// Rotas dos túneis remotos da sessão ao destino (a do último salto).
+    pub(crate) remotes: Arc<super::forward::RemoteRoutes>,
 }
 
 /// Conecta e autentica em cada salto e, por fim, no destino (túnel direct-tcpip entre eles).
@@ -455,11 +483,15 @@ pub(crate) async fn connect_and_auth(target: &Target) -> Result<Connected, SshEr
     let hops: Vec<&Target> = target.via.iter().chain(std::iter::once(target)).collect();
     let mut kept: Vec<client::Handle<Client>> = Vec::new();
     let mut current: Option<client::Handle<Client>> = None;
+    let mut last_remotes = Arc::new(super::forward::RemoteRoutes::default());
     for t in hops {
         let seen = Arc::new(Mutex::new(None));
+        let remotes = Arc::new(super::forward::RemoteRoutes::default());
+        last_remotes = remotes.clone();
         let handler = Client {
             known: t.known_fingerprint.clone(),
             seen: seen.clone(),
+            remotes,
         };
         let connecting = async {
             match &current {
@@ -490,6 +522,7 @@ pub(crate) async fn connect_and_auth(target: &Target) -> Result<Connected, SshEr
     Ok(Connected {
         session,
         _hops: kept,
+        remotes: last_remotes,
     })
 }
 
@@ -553,9 +586,13 @@ pub async fn open_shell(
     channel.request_shell(true).await.map_err(other)?;
 
     // Os saltos precisam viver tanto quanto a sessão: ficam na tarefa abaixo.
-    let Connected { session, _hops } = conn;
+    let Connected {
+        session,
+        _hops,
+        remotes,
+    } = conn;
     let session = Arc::new(session);
-    let mut tunnels = super::forward::Tunnels::start(session.clone(), &t.forwards).await;
+    let mut tunnels = super::forward::Tunnels::start(session.clone(), remotes, &t.forwards).await;
     let status = tunnels.status();
     if !status.is_empty() {
         let _ = out.send(Output::Forwards(status));
@@ -588,7 +625,7 @@ pub async fn open_shell(
                     }
                     Some(Input::Resize { cols, rows }) => { let _ = channel.window_change(cols, rows, 0, 0).await; }
                     Some(Input::TunnelClose(i)) => {
-                        if tunnels.close(i) { let _ = out.send(Output::Forwards(tunnels.status())); }
+                        if tunnels.close(i).await { let _ = out.send(Output::Forwards(tunnels.status())); }
                     }
                     Some(Input::TunnelOpen(f)) => {
                         tunnels.add(f, true).await;

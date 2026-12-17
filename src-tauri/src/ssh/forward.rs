@@ -2,14 +2,17 @@
 //! Escutam SEMPRE em 127.0.0.1 (nunca expõem a porta à rede) e fecham junto com a sessão.
 //! O app não executa nada no servidor: só abre canais `direct-tcpip` pelo SSH já autenticado.
 
+use std::collections::HashMap;
 use std::net::SocketAddr;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
-use russh::client::Handle;
+use russh::client::{ChannelOpenHandle, Handle, Msg};
+use russh::{Channel, ChannelOpenFailure};
 use serde::Serialize;
 use tokio::io::{copy_bidirectional, AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
-use tokio::task::JoinHandle;
+use tokio::task::{JoinHandle, JoinSet};
 
 use super::session::Client;
 use crate::model::{Forward, ForwardKind};
@@ -25,18 +28,108 @@ pub struct ForwardStatus {
     pub adhoc: bool,
 }
 
+/// Rota de um túnel remoto (-R): o que o servidor escuta (a chave é a porta DELE) e para onde levar, daqui.
+struct Route {
+    host: String,
+    port: u16,
+    /// Conexões em curso deste túnel; descartar a rota as derruba.
+    conns: JoinSet<()>,
+}
+
+/// Rotas dos túneis remotos da sessão. Compartilhada com o handler do SSH, que consulta aqui quando o servidor
+/// abre um canal: porta que não está registrada é recusada (o servidor nunca escolhe o destino).
+#[derive(Default)]
+pub(crate) struct RemoteRoutes(Mutex<HashMap<u32, Route>>);
+
+impl RemoteRoutes {
+    fn lock(&self) -> std::sync::MutexGuard<'_, HashMap<u32, Route>> {
+        self.0.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// Registra a rota; `false` se a porta do servidor já tem uma (outro túnel remoto da sessão).
+    fn register(&self, server_port: u32, host: String, port: u16) -> bool {
+        let mut m = self.lock();
+        if m.contains_key(&server_port) {
+            return false;
+        }
+        m.insert(
+            server_port,
+            Route {
+                host,
+                port,
+                conns: JoinSet::new(),
+            },
+        );
+        true
+    }
+
+    fn unregister(&self, server_port: u32) {
+        self.lock().remove(&server_port); // descartar a rota aborta as conexões
+    }
+
+    /// Destino registrado para a porta do servidor.
+    pub(crate) fn dest(&self, server_port: u32) -> Option<(String, u16)> {
+        self.lock()
+            .get(&server_port)
+            .map(|r| (r.host.clone(), r.port))
+    }
+
+    /// Roda a tarefa de uma conexão sob a rota (ela cai junto se o túnel fechar).
+    pub(crate) fn spawn<F>(&self, server_port: u32, task: F) -> bool
+    where
+        F: std::future::Future<Output = ()> + Send + 'static,
+    {
+        match self.lock().get_mut(&server_port) {
+            Some(r) => {
+                r.conns.spawn(task);
+                true
+            }
+            None => false,
+        }
+    }
+}
+
+/// Liga uma conexão que o servidor trouxe pelo túnel remoto ao destino local: conecta primeiro (com tempo limite)
+/// e só então aceita o canal; se não conectar, recusa o canal.
+pub(crate) async fn relay_remote(
+    channel: Channel<Msg>,
+    reply: ChannelOpenHandle,
+    host: String,
+    port: u16,
+) {
+    let local = tokio::time::timeout(
+        Duration::from_secs(10),
+        TcpStream::connect((host.as_str(), port)),
+    )
+    .await;
+    let Ok(Ok(mut sock)) = local else {
+        reply.reject(ChannelOpenFailure::ConnectFailed).await;
+        return;
+    };
+    reply.accept().await;
+    let mut stream = channel.into_stream();
+    let _ = copy_bidirectional(&mut sock, &mut stream).await;
+}
+
 struct Entry {
     forward: Forward,
     adhoc: bool,
     error: Option<String>,
     closed: bool,
     task: Option<JoinHandle<()>>,
+    /// Túnel remoto aberto no servidor (a rota está registrada).
+    remote_open: bool,
+    routes: Arc<RemoteRoutes>,
 }
 
 impl Entry {
     fn stop(&mut self) {
         if let Some(t) = self.task.take() {
             t.abort(); // solta a porta e, pelo JoinSet, as conexões em curso
+        }
+        if self.remote_open {
+            self.remote_open = false;
+            self.routes.unregister(self.forward.bind_port as u32);
         }
     }
 }
@@ -45,6 +138,7 @@ impl Entry {
 /// (as conexões em curso também).
 pub struct Tunnels {
     session: Arc<Handle<Client>>,
+    routes: Arc<RemoteRoutes>,
     entries: Vec<Entry>,
 }
 
@@ -57,27 +151,50 @@ impl Drop for Tunnels {
 }
 
 impl Tunnels {
-    /// Abre os túneis. Um túnel inválido ou com a porta ocupada vira `error` e não impede os outros.
-    pub(crate) async fn start(session: Arc<Handle<Client>>, forwards: &[Forward]) -> Self {
+    /// Abre os túneis salvos. Um túnel inválido ou com a porta ocupada vira `error` e não impede os outros.
+    /// Os remotos (-R) **não abrem sozinhos**: mudam o servidor (ele passa a escutar uma porta e a alcançar algo
+    /// daqui), então ficam «fechados» até o usuário abri-los na lista.
+    pub(crate) async fn start(
+        session: Arc<Handle<Client>>,
+        routes: Arc<RemoteRoutes>,
+        forwards: &[Forward],
+    ) -> Self {
         let mut t = Tunnels {
             session,
+            routes,
             entries: Vec::new(),
         };
         for f in forwards {
-            t.add(f.clone(), false).await;
+            if f.kind == ForwardKind::Remote {
+                t.add_closed(f.clone());
+            } else {
+                t.add(f.clone(), false).await;
+            }
         }
         t
     }
 
-    /// Abre mais um túnel (inclusive avulso, que não está salvo na conexão) e devolve o índice dele.
-    pub(crate) async fn add(&mut self, forward: Forward, adhoc: bool) -> usize {
-        let mut e = Entry {
+    fn new_entry(&self, forward: Forward, adhoc: bool) -> Entry {
+        Entry {
             forward,
             adhoc,
             error: None,
             closed: false,
             task: None,
-        };
+            remote_open: false,
+            routes: self.routes.clone(),
+        }
+    }
+
+    fn add_closed(&mut self, forward: Forward) {
+        let mut e = self.new_entry(forward, false);
+        e.closed = true;
+        self.entries.push(e);
+    }
+
+    /// Abre mais um túnel (inclusive avulso, que não está salvo na conexão) e devolve o índice dele.
+    pub(crate) async fn add(&mut self, forward: Forward, adhoc: bool) -> usize {
+        let mut e = self.new_entry(forward, adhoc);
         self.listen(&mut e).await;
         self.entries.push(e);
         self.entries.len() - 1
@@ -86,6 +203,7 @@ impl Tunnels {
     async fn listen(&self, e: &mut Entry) {
         e.error = match e.forward.validate() {
             Some(m) => Some(m),
+            None if e.forward.kind == ForwardKind::Remote => self.open_remote(e).await,
             None => match TcpListener::bind(("127.0.0.1", e.forward.bind_port)).await {
                 Ok(listener) => {
                     e.task = Some(tokio::spawn(accept_loop(
@@ -103,11 +221,53 @@ impl Tunnels {
         };
     }
 
+    /// Pede ao servidor que escute a porta do túnel remoto e registra a rota. Devolve o erro, se houver.
+    async fn open_remote(&self, e: &mut Entry) -> Option<String> {
+        let port = e.forward.bind_port as u32;
+        // A rota entra ANTES do pedido: o servidor pode trazer uma conexão logo que aceitar.
+        if !self.routes.register(
+            port,
+            e.forward.dest_host.trim().to_string(),
+            e.forward.dest_port,
+        ) {
+            return Some(format!(
+                "a porta {port} do servidor já é usada por outro túnel remoto desta sessão"
+            ));
+        }
+        match self.session.tcpip_forward("127.0.0.1", port).await {
+            Ok(_) => {
+                e.remote_open = true;
+                None
+            }
+            Err(err) => {
+                self.routes.unregister(port);
+                Some(match err {
+                    russh::Error::RequestDenied => format!(
+                        "o servidor recusou escutar a porta {port} (ela já está em uso lá ou o encaminhamento remoto está desativado no servidor)"
+                    ),
+                    other => format!("não foi possível abrir a porta {port} no servidor: {other}"),
+                })
+            }
+        }
+    }
+
+    /// Avisa o servidor que um túnel remoto aberto deixa de escutar (as conexões em curso caem em `stop`).
+    async fn cancel_remote(&self, e: &Entry) {
+        if e.remote_open {
+            let _ = self
+                .session
+                .cancel_tcpip_forward("127.0.0.1", e.forward.bind_port as u32)
+                .await;
+        }
+    }
+
     /// Fecha o túnel `index` (e as conexões dele). `false` se o índice não existe.
-    pub(crate) fn close(&mut self, index: usize) -> bool {
-        let Some(e) = self.entries.get_mut(index) else {
+    pub(crate) async fn close(&mut self, index: usize) -> bool {
+        let Some(e) = self.entries.get(index) else {
             return false;
         };
+        self.cancel_remote(e).await;
+        let e = &mut self.entries[index];
         e.stop();
         e.error = None;
         e.closed = true;
@@ -119,13 +279,11 @@ impl Tunnels {
         if index >= self.entries.len() {
             return false;
         }
-        let mut e = Entry {
-            forward: self.entries[index].forward.clone(),
-            adhoc: self.entries[index].adhoc,
-            error: None,
-            closed: false,
-            task: None,
-        };
+        let mut e = self.new_entry(
+            self.entries[index].forward.clone(),
+            self.entries[index].adhoc,
+        );
+        self.cancel_remote(&self.entries[index]).await;
         self.entries[index].stop();
         self.listen(&mut e).await;
         self.entries[index] = e;
@@ -174,6 +332,8 @@ async fn serve(
             Ok(d) => d,
             Err(_) => return Ok(()),
         },
+        // O -R não escuta daqui: quem recebe as conexões é o servidor (`relay_remote`).
+        ForwardKind::Remote => return Ok(()),
     };
     let opened = session
         .channel_open_direct_tcpip(host, port as u32, peer.ip().to_string(), peer.port() as u32)
@@ -308,6 +468,62 @@ mod tests {
         let (r, out) = run(vec![5, 1, 0, 5, 1, 0, 9]).await;
         assert!(r.is_err());
         assert_eq!(out[3], SOCKS_ATYP_UNSUPPORTED);
+    }
+
+    #[test]
+    fn remote_routes_register_once_and_forget_the_connections_with_the_route() {
+        let r = RemoteRoutes::default();
+        assert!(r.dest(9000).is_none());
+        assert!(r.register(9000, "localhost".into(), 3000));
+        assert!(
+            !r.register(9000, "outro".into(), 1),
+            "a porta do servidor só tem uma rota"
+        );
+        assert_eq!(r.dest(9000), Some(("localhost".into(), 3000)));
+        assert!(r.dest(9001).is_none(), "porta não registrada: sem destino");
+        r.unregister(9000);
+        assert!(r.dest(9000).is_none());
+        assert!(
+            r.register(9000, "outro".into(), 1),
+            "depois de fechar, a porta volta a ser livre"
+        );
+    }
+
+    #[tokio::test]
+    async fn spawn_only_runs_under_a_registered_route_and_dies_with_it() {
+        let r = RemoteRoutes::default();
+        assert!(!r.spawn(1, async {}), "sem rota, nada roda");
+        r.register(1, "h".into(), 1);
+        let (tx, rx) = tokio::sync::oneshot::channel::<()>();
+        assert!(r.spawn(1, async move {
+            let _keep = tx; // cai junto com a tarefa
+            std::future::pending::<()>().await;
+        }));
+        r.unregister(1);
+        assert!(
+            rx.await.is_err(),
+            "a conexão em curso foi abortada com a rota"
+        );
+    }
+
+    #[test]
+    fn remote_forward_needs_a_destination_and_its_own_port_message() {
+        let remote = Forward {
+            kind: ForwardKind::Remote,
+            bind_port: 9000,
+            dest_host: "localhost".into(),
+            dest_port: 3000,
+        };
+        assert_eq!(remote.validate(), None);
+        let mut f = remote.clone();
+        f.bind_port = 0;
+        assert!(f.validate().unwrap().contains("remoto"));
+        let mut f = remote.clone();
+        f.dest_host = " ".into();
+        assert!(f.validate().unwrap().contains("host de destino"));
+        let mut f = remote;
+        f.dest_port = 0;
+        assert!(f.validate().unwrap().contains("porta de destino"));
     }
 
     #[test]

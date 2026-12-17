@@ -738,6 +738,116 @@ async fn an_adhoc_tunnel_opens_on_a_live_session_and_reports_bad_ones() {
     assert!(TcpStream::connect(("127.0.0.1", saved_port)).await.is_err());
 }
 
+/// Túnel remoto (-R) contra o sshd local: o servidor (esta mesma máquina) escuta e leva ao eco local.
+#[tokio::test]
+#[ignore]
+async fn a_remote_tunnel_starts_closed_carries_traffic_and_reports_server_refusals() {
+    use ssh_remote_lib::model::{Forward, ForwardKind};
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::net::{TcpListener, TcpStream};
+
+    let echo = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let echo_port = echo.local_addr().unwrap().port();
+    tokio::spawn(async move {
+        loop {
+            let (mut s, _) = echo.accept().await.unwrap();
+            tokio::spawn(async move {
+                let mut buf = [0u8; 256];
+                while let Ok(n) = s.read(&mut buf).await {
+                    if n == 0 || s.write_all(&buf[..n]).await.is_err() {
+                        break;
+                    }
+                }
+            });
+        }
+    });
+    let remote = |port: u16, dest: u16| Forward {
+        kind: ForwardKind::Remote,
+        bind_port: port,
+        dest_host: "127.0.0.1".into(),
+        dest_port: dest,
+    };
+    let (rport, dead_port) = (free_port(), free_port());
+    let mut t = target(Some(fp()));
+    t.forwards = vec![remote(rport, echo_port), remote(dead_port, free_port())];
+    let (otx, mut orx) = mpsc::unbounded_channel();
+    let tx = open_shell(t, 80, 24, otx).await.unwrap();
+
+    // Os remotos salvos NÃO abrem sozinhos: o servidor não escuta nada até o usuário abrir.
+    let st = next_forward_status(&mut orx).await;
+    assert!(st.iter().all(|s| s.closed && s.error.is_none() && !s.adhoc));
+    assert!(TcpStream::connect(("127.0.0.1", rport)).await.is_err());
+
+    // Abrir: o servidor passa a escutar e leva ao destino local.
+    tx.send(Input::TunnelReopen(0)).unwrap();
+    let st = next_forward_status(&mut orx).await;
+    assert!(!st[0].closed && st[0].error.is_none());
+    assert!(st[1].closed);
+    let mut c = TcpStream::connect(("127.0.0.1", rport)).await.unwrap();
+    c.write_all(b"ola-R").await.unwrap();
+    let mut b = [0u8; 5];
+    c.read_exact(&mut b).await.unwrap();
+    assert_eq!(&b, b"ola-R");
+
+    // Destino inexistente: o servidor aceita e fecha a conexão, e a sessão segue de pé.
+    tx.send(Input::TunnelReopen(1)).unwrap();
+    let st = next_forward_status(&mut orx).await;
+    assert!(st[1].error.is_none());
+    let mut d = TcpStream::connect(("127.0.0.1", dead_port)).await.unwrap();
+    let mut rest = Vec::new();
+    let n = tokio::time::timeout(std::time::Duration::from_secs(5), d.read_to_end(&mut rest))
+        .await
+        .expect("a conexão sem destino devia fechar")
+        .unwrap_or(0);
+    assert_eq!(n, 0);
+    assert!(
+        c.write_all(b"x").await.is_ok(),
+        "a conexão boa não foi afetada"
+    );
+
+    // Fechar: o servidor solta a porta e a conexão em curso cai.
+    tx.send(Input::TunnelClose(0)).unwrap();
+    let st = next_forward_status(&mut orx).await;
+    assert!(st[0].closed);
+    tokio::time::sleep(std::time::Duration::from_millis(400)).await;
+    assert!(
+        TcpStream::connect(("127.0.0.1", rport)).await.is_err(),
+        "o servidor soltou a porta"
+    );
+    let mut rest = Vec::new();
+    let n = tokio::time::timeout(std::time::Duration::from_secs(5), c.read_to_end(&mut rest))
+        .await
+        .expect("a conexão em curso devia cair")
+        .unwrap_or(0);
+    assert_eq!(n, 0);
+
+    // Porta já ocupada no servidor: erro claro na lista, sem derrubar a sessão. Depois de livre, reabre.
+    let squat = TcpListener::bind(("127.0.0.1", rport)).await.unwrap();
+    tx.send(Input::TunnelReopen(0)).unwrap();
+    let st = next_forward_status(&mut orx).await;
+    assert!(
+        st[0].error.as_deref().unwrap().contains("recusou"),
+        "{:?}",
+        st[0].error
+    );
+    drop(squat);
+    tx.send(Input::TunnelReopen(0)).unwrap();
+    let st = next_forward_status(&mut orx).await;
+    assert!(st[0].error.is_none() && !st[0].closed);
+
+    // Dois remotos na mesma porta do servidor: o segundo é recusado localmente.
+    tx.send(Input::TunnelOpen(remote(rport, echo_port)))
+        .unwrap();
+    let st = next_forward_status(&mut orx).await;
+    assert!(st[2]
+        .error
+        .as_deref()
+        .unwrap()
+        .contains("outro túnel remoto"));
+
+    tx.send(Input::Close).unwrap();
+}
+
 #[tokio::test]
 #[ignore]
 async fn chmod_changes_one_item_or_a_whole_tree_and_never_follows_links() {
