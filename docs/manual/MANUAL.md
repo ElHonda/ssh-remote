@@ -1646,7 +1646,7 @@ No formulário da conexão, abra a aba **Túneis** e use **Adicionar túnel**. E
 
 ### 26.2 Túneis ativos
 
-Ao conectar, o painel mostra o selo **⇄ 2/2**: quantos túneis conseguiram escutar, do total. Passe o mouse para ver a lista. Se uma porta já estiver em uso, o selo fica **vermelho** e o aviso diz qual túnel falhou; **os outros continuam funcionando**. Ao **reconectar**, os túneis abrem de novo.
+Ao conectar, o painel mostra o selo **⇄ 2/2**: quantos túneis conseguiram escutar, do total. **Clique no selo** para abrir a lista (ou passe o mouse para ver um resumo). Se uma porta já estiver em uso, o selo fica **vermelho** e o aviso diz qual túnel falhou; **os outros continuam funcionando**. Ao **reconectar**, os túneis abrem de novo.
 
 ![Túneis ativos](img/26-ativos.png)
 
@@ -1655,6 +1655,18 @@ Ao conectar, o painel mostra o selo **⇄ 2/2**: quantos túneis conseguiram esc
 1. Túneis escutando / total. O mouse mostra cada um.
 
 > **Dica:** Fechar a sessão (ou perder a conexão) **fecha os túneis**; as conexões que passavam por eles são encerradas.
+
+### 26.3 A lista de túneis: fechar e reabrir
+
+Clicar no selo abre a **lista de túneis da sessão**, com o **estado** de cada um (*Escutando*, *Fechado* ou o **erro**, como porta em uso). **Fechar** solta a porta e **derruba as conexões em andamento** daquele túnel, sem encerrar a sessão nem mexer nos outros; **Reabrir** o liga de novo (se a porta continuar ocupada, o erro volta). **Esc** fecha a lista.
+
+![A lista de túneis: fechar e reabrir](img/26-lista.png)
+
+**Na imagem:**
+
+1. Um túnel escutando (**Fechar**); o fechado mostra **Reabrir**.
+
+> **Dica:** Fechar um túnel aqui vale só para esta sessão: o túnel continua **salvo na conexão** e volta a abrir na próxima vez que você conectar.
 
 ## 27. Sincronizar entre computadores
 
