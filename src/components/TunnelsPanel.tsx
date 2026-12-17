@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { describeForward } from "../lib/inherit";
+import { describeForward, remoteReachesNetwork } from "../lib/inherit";
+import { useConfirm } from "../lib/confirm-context";
 import { EMPTY_TUNNEL_FORM, formToForward, isSaved, takenPorts, tunnelFormProblem, type TunnelForm } from "../lib/tunnel-form";
 import type { Forward, ForwardStatus } from "../types";
 
@@ -26,13 +27,28 @@ export function TunnelsPanel({ forwards, saved, onClose, onReopen, onOpen, onSav
   const [form, setForm] = useState<TunnelForm>(EMPTY_TUNNEL_FORM);
   const [problem, setProblem] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const confirm = useConfirm();
   const set = (patch: Partial<TunnelForm>) => { setForm((f) => ({ ...f, ...patch })); setProblem(null); };
+  const remote = form.kind === "remote";
 
-  const open = () => {
-    const p = tunnelFormProblem(form, takenPorts(forwards));
+  /** Abrir um túnel remoto para um destino que não é este computador dá ao servidor acesso à rede daqui: pergunta antes. */
+  const allowed = async (f: Forward): Promise<boolean> => {
+    if (!remoteReachesNetwork(f)) return true;
+    return (await confirm({
+      tone: "warning",
+      title: "Abrir túnel remoto?",
+      message: <>O servidor passará a alcançar <b>{f.dest_host}:{f.dest_port}</b> a partir deste computador, pela porta <b>{f.bind_port}</b> dele. Quem tem acesso ao servidor poderá usar esse caminho enquanto o túnel estiver aberto.</>,
+      confirmLabel: "Abrir túnel",
+    })).ok;
+  };
+
+  const open = async () => {
+    const p = tunnelFormProblem(form, takenPorts(forwards, remote));
     setProblem(p);
     if (p) return;
-    onOpen(formToForward(form));
+    const f = formToForward(form);
+    if (!(await allowed(f))) return;
+    onOpen(f);
     setForm({ ...EMPTY_TUNNEL_FORM, kind: form.kind }); // mantém o tipo para abrir vários do mesmo jeito
   };
 
@@ -53,7 +69,7 @@ export function TunnelsPanel({ forwards, saved, onClose, onReopen, onOpen, onSav
               <span className="tunnel-desc">
                 {describeForward(f.forward)}
                 <small>
-                  {st === "ok" ? "Escutando" : st === "closed" ? "Fechado" : f.error}
+                  {st === "ok" ? (f.forward.kind === "remote" ? "Escutando no servidor" : "Escutando") : st === "closed" ? (f.forward.kind === "remote" && !f.adhoc ? "Fechado (túnel remoto: abre só quando você pedir)" : "Fechado") : f.error}
                   {f.adhoc ? (alreadySaved ? " · avulso, já salvo na conexão" : " · avulso (só esta sessão)") : ""}
                 </small>
               </span>
@@ -62,7 +78,7 @@ export function TunnelsPanel({ forwards, saved, onClose, onReopen, onOpen, onSav
               )}
               {st === "ok"
                 ? <button type="button" aria-label={`Fechar o túnel ${describeForward(f.forward)}`} onClick={() => onClose(i)}>Fechar</button>
-                : <button type="button" aria-label={`Reabrir o túnel ${describeForward(f.forward)}`} onClick={() => onReopen(i)}>Reabrir</button>}
+                : <button type="button" aria-label={`Reabrir o túnel ${describeForward(f.forward)}`} onClick={async () => { if (await allowed(f.forward)) onReopen(i); }}>{f.forward.kind === "remote" ? "Abrir" : "Reabrir"}</button>}
             </li>
           );
         })}
@@ -74,19 +90,21 @@ export function TunnelsPanel({ forwards, saved, onClose, onReopen, onOpen, onSav
           <select aria-label="Tipo do novo túnel" value={form.kind} onChange={(e) => set({ kind: e.target.value as TunnelForm["kind"] })}>
             <option value="local">Local</option>
             <option value="dynamic">SOCKS5</option>
+            <option value="remote">Remoto</option>
           </select>
-          <input aria-label="Porta neste computador" inputMode="numeric" placeholder="Porta aqui" value={form.bindPort} onChange={(e) => set({ bindPort: e.target.value })}
-            onKeyDown={(e) => { if (e.key === "Enter") open(); }} />
+          <input aria-label={remote ? "Porta no servidor" : "Porta neste computador"} inputMode="numeric" placeholder={remote ? "Porta no servidor" : "Porta aqui"} value={form.bindPort} onChange={(e) => set({ bindPort: e.target.value })}
+            onKeyDown={(e) => { if (e.key === "Enter") void open(); }} />
         </div>
-        {form.kind === "local" && (
+        {form.kind !== "dynamic" && (
           <div className="tunnel-new-row">
-            <input aria-label="Endereço do serviço" placeholder="Serviço (como o servidor o vê)" value={form.destHost} onChange={(e) => set({ destHost: e.target.value })} />
-            <input aria-label="Porta do serviço" inputMode="numeric" placeholder="Porta" className="port" value={form.destPort} onChange={(e) => set({ destPort: e.target.value })}
-              onKeyDown={(e) => { if (e.key === "Enter") open(); }} />
+            <input aria-label={remote ? "Destino neste computador" : "Endereço do serviço"} placeholder={remote ? "Destino (como este computador o vê)" : "Serviço (como o servidor o vê)"} value={form.destHost} onChange={(e) => set({ destHost: e.target.value })} />
+            <input aria-label={remote ? "Porta do destino" : "Porta do serviço"} inputMode="numeric" placeholder="Porta" className="port" value={form.destPort} onChange={(e) => set({ destPort: e.target.value })}
+              onKeyDown={(e) => { if (e.key === "Enter") void open(); }} />
           </div>
         )}
+        {remote && <p className="hint fwd-warn" role="note">O servidor passará a alcançar o destino a partir deste computador.</p>}
         {problem && <p role="alert" className="error">{problem}</p>}
-        <button type="button" className="primary" onClick={open}>Abrir túnel</button>
+        <button type="button" className="primary" onClick={() => void open()}>Abrir túnel</button>
       </fieldset>
       <p className="hint">Fechar derruba também as conexões em andamento. Os túneis avulsos somem quando a sessão acaba ou reconecta; use <b>Salvar</b> para guardá-los na conexão.</p>
     </div>

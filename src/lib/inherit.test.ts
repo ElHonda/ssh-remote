@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   authSummary, completedHost, defaultsFromForm, emptyDefaultsForm, folderPasswordAction, formFromDefaults,
-  describeForward, hostPartProblem, inheritedHint, validateConnection, validateForwards, validateDefaultsForm, type DefaultsForm,
+  describeForward, isLoopbackHost, remoteReachesNetwork, hostPartProblem, inheritedHint, validateConnection, validateForwards, validateDefaultsForm, type DefaultsForm,
 } from "./inherit";
 import { isNoop, plural, summaryLines, syncLines } from "./format";
 import { NO_INHERIT, type Connection, type FolderDefaults, type MergeSummary } from "../types";
@@ -248,5 +248,32 @@ describe("resumo da sincronização", () => {
   it("avisa quando scripts de inicialização vieram de fora", () => {
     expect(syncLines({ ...vazio, scripts_from_remote: 1 }).at(-1)).toMatch(/1 script de inicialização veio de outra máquina.*confira-o/);
     expect(syncLines({ ...vazio, scripts_from_remote: 2 }).at(-1)).toMatch(/2 scripts de inicialização vieram.*confira-os/);
+  });
+});
+
+describe("túnel remoto (-R)", () => {
+  const remote = { kind: "remote" as const, bind_port: 9000, dest_host: "localhost", dest_port: 3000 };
+
+  it("descreve o caminho do servidor até o destino daqui", () => {
+    expect(describeForward(remote)).toBe("servidor 127.0.0.1:9000 → localhost:3000");
+  });
+
+  it("reconhece o que é este computador", () => {
+    for (const h of ["localhost", "LOCALHOST", " 127.0.0.1 ", "127.1.2.3", "::1", "[::1]"]) expect(isLoopbackHost(h), h).toBe(true);
+    for (const h of ["192.168.0.10", "db.interno", "0.0.0.0", "127.0.0", "", undefined]) expect(isLoopbackHost(h), String(h)).toBe(false);
+  });
+
+  it("só pede confirmação quando o servidor passaria a alcançar a rede daqui", () => {
+    expect(remoteReachesNetwork(remote)).toBe(false);
+    expect(remoteReachesNetwork({ ...remote, dest_host: "192.168.0.10" })).toBe(true);
+    expect(remoteReachesNetwork({ kind: "local", bind_port: 1, dest_host: "db", dest_port: 1 })).toBe(false);
+  });
+
+  it("a porta do servidor e a local são espaços separados na validação", () => {
+    const local = { kind: "local" as const, bind_port: 9000, dest_host: "db", dest_port: 5432 };
+    expect(validateForwards([local, remote])).toBeNull();
+    expect(validateForwards([remote, { ...remote, dest_port: 1 }])).toContain("do servidor aparece em mais de um");
+    expect(validateForwards([{ ...remote, dest_host: " " }])).toContain("host de destino");
+    expect(validateForwards([{ ...remote, bind_port: 0 }])).toContain("porta no servidor");
   });
 });

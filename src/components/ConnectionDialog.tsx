@@ -504,7 +504,8 @@ function ConnectionForm({ target, onSave, onCancel, connections }: Props & { tar
             {tab === "tunnels" && (
               <div className="prefs-panel" role="tabpanel" id="conn-panel-tunnels" aria-labelledby="conn-tab-tunnels">
                 <p className="hint">
-                  Túneis abrem <b>junto com a sessão</b> e fecham com ela. Escutam só <b>neste computador</b> (127.0.0.1), então outras máquinas da rede não os usam.
+                  Túneis <b>Local</b> e <b>SOCKS5</b> abrem <b>junto com a sessão</b> e fecham com ela. Escutam só <b>neste computador</b> (127.0.0.1), então outras máquinas da rede não os usam.
+                  Os <b>Remotos</b> mudam o <b>servidor</b> (ele passa a escutar uma porta), então ficam <b>fechados</b> até você abri-los na lista de túneis da sessão (o selo <b>⇄</b>).
                 </p>
                 {(c.forwards ?? []).map((f, i) => {
                   const upd = (patch: Partial<Forward>) => set("forwards", (c.forwards ?? []).map((x, j) => (j === i ? { ...x, ...patch } : x)));
@@ -513,21 +514,22 @@ function ConnectionForm({ target, onSave, onCancel, connections }: Props & { tar
                     <fieldset className="fwd-card" role="group" aria-label={`Túnel ${i + 1}`} key={i}>
                       <div className="fwd-grid">
                         <label className="fwd-kind">Tipo
-                          <select aria-label="Tipo do túnel" value={f.kind} onChange={(e) => upd({ kind: e.target.value === "dynamic" ? "dynamic" : "local" })}>
+                          <select aria-label="Tipo do túnel" value={f.kind} onChange={(e) => upd({ kind: e.target.value === "dynamic" ? "dynamic" : e.target.value === "remote" ? "remote" : "local" })}>
                             <option value="local">Local: leva uma porta daqui a um serviço</option>
                             <option value="dynamic">SOCKS5: proxy que sai pelo servidor</option>
+                            <option value="remote">Remoto: o servidor escuta uma porta e leva a um destino daqui</option>
                           </select>
                         </label>
-                        {f.kind === "local" && (
-                          <label className="fwd-host">Endereço do serviço, como o servidor o enxerga
+                        {f.kind !== "dynamic" && (
+                          <label className="fwd-host">{f.kind === "remote" ? "Destino neste computador, como ele o enxerga" : "Endereço do serviço, como o servidor o enxerga"}
                             <input aria-label="Host de destino" placeholder="ex.: db.interno ou 127.0.0.1" spellCheck={false} value={f.dest_host ?? ""} onChange={(e) => upd({ dest_host: e.target.value })} />
                           </label>
                         )}
-                        <label className="fwd-port">Porta neste computador
-                          <input aria-label="Porta local" type="number" min={1} max={65535} placeholder="ex.: 5433" value={f.bind_port || ""} onChange={(e) => upd({ bind_port: num(e.target.value) })} />
+                        <label className="fwd-port">{f.kind === "remote" ? "Porta no servidor" : "Porta neste computador"}
+                          <input aria-label={f.kind === "remote" ? "Porta no servidor" : "Porta local"} type="number" min={1} max={65535} placeholder="ex.: 5433" value={f.bind_port || ""} onChange={(e) => upd({ bind_port: num(e.target.value) })} />
                         </label>
-                        {f.kind === "local" && (
-                          <label className="fwd-port">Porta do serviço
+                        {f.kind !== "dynamic" && (
+                          <label className="fwd-port">{f.kind === "remote" ? "Porta do destino" : "Porta do serviço"}
                             <input aria-label="Porta de destino" type="number" min={1} max={65535} placeholder="ex.: 5432" value={f.dest_port || ""} onChange={(e) => upd({ dest_port: num(e.target.value) })} />
                           </label>
                         )}
@@ -535,8 +537,15 @@ function ConnectionForm({ target, onSave, onCancel, connections }: Props & { tar
                       <p className="hint fwd-sum">
                         {f.kind === "local"
                           ? <>Quem conectar em <code>127.0.0.1:{f.bind_port || "…"}</code> neste computador chega em <code>{f.dest_host?.trim() || "…"}:{f.dest_port || "…"}</code>, <b>a partir do servidor</b>. Para um serviço que roda no próprio servidor, use <code>127.0.0.1</code>.</>
-                          : <>Configure o navegador ou o programa para usar o proxy SOCKS5 <code>127.0.0.1:{f.bind_port || "…"}</code>; o tráfego sai pelo servidor.</>}
+                          : f.kind === "remote"
+                            ? <>Quem conectar em <code>127.0.0.1:{f.bind_port || "…"}</code> <b>no servidor</b> chega em <code>{f.dest_host?.trim() || "…"}:{f.dest_port || "…"}</code>, <b>a partir deste computador</b>. Este túnel <b>não abre sozinho</b>: abra-o na lista de túneis da sessão.</>
+                            : <>Configure o navegador ou o programa para usar o proxy SOCKS5 <code>127.0.0.1:{f.bind_port || "…"}</code>; o tráfego sai pelo servidor.</>}
                       </p>
+                      {f.kind === "remote" && (
+                        <p className="hint fwd-warn" role="note">
+                          <b>Atenção:</b> um túnel remoto deixa quem tem acesso ao servidor alcançar <code>{f.dest_host?.trim() || "o destino"}</code> a partir deste computador. Use só com servidores em que você confia.
+                        </p>
+                      )}
                       <button type="button" className="fwd-remove" aria-label={`Remover túnel ${i + 1}`} onClick={() => set("forwards", (c.forwards ?? []).filter((_, j) => j !== i))}>Remover túnel</button>
                     </fieldset>
                   );

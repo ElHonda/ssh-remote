@@ -18,6 +18,16 @@ describe("formulário de túnel avulso", () => {
     expect(tunnelFormProblem({ ...local, destPort: "0" }, [])).toContain("porta do serviço");
   });
 
+  it("remoto: textos próprios, mesmo destino obrigatório e o túnel montado com o tipo certo", () => {
+    const remote = { kind: "remote" as const, bindPort: "9000", destHost: "localhost", destPort: "3000" };
+    expect(tunnelFormProblem(remote, [])).toBeNull();
+    expect(tunnelFormProblem({ ...remote, bindPort: "" }, [])).toContain("porta no servidor");
+    expect(tunnelFormProblem({ ...remote, destHost: "" }, [])).toContain("destino");
+    expect(tunnelFormProblem({ ...remote, destPort: "x" }, [])).toContain("porta do destino");
+    expect(tunnelFormProblem(remote, [9000])).toContain("servidor já é usada");
+    expect(formToForward(remote)).toEqual({ kind: "remote", bind_port: 9000, dest_host: "localhost", dest_port: 3000 });
+  });
+
   it("recusa a porta que outro túnel da sessão já usa", () => {
     expect(tunnelFormProblem(local, [8080])).toContain("já é usada");
   });
@@ -30,6 +40,11 @@ describe("formulário de túnel avulso", () => {
   it("só os túneis escutando ocupam a porta (fechados e com erro a liberaram)", () => {
     const st = (port: number, o: Partial<ForwardStatus>): ForwardStatus => ({ forward: { kind: "dynamic", bind_port: port }, error: null, closed: false, adhoc: false, ...o });
     expect(takenPorts([st(1, {}), st(2, { closed: true }), st(3, { error: "x" })])).toEqual([1]);
+    // lados diferentes: a porta 9000 do servidor não ocupa a 9000 daqui
+    const rem = st(9000, {}); rem.forward = { kind: "remote", bind_port: 9000, dest_host: "h", dest_port: 1 };
+    expect(takenPorts([st(9000, {}), rem])).toEqual([9000]);
+    expect(takenPorts([st(9000, {}), rem], true)).toEqual([9000]);
+    expect(takenPorts([rem], false)).toEqual([]);
   });
 
   it("reconhece o túnel que já está salvo na conexão", () => {
