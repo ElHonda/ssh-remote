@@ -28,6 +28,7 @@ import { useAskPrompt } from "../lib/prompt-context";
 import { StartupRunner, scriptLines, validateScript } from "../lib/startup-script";
 import { looksLikeShellPrompt } from "../lib/secrets";
 import { describeForward } from "../lib/inherit";
+import { TunnelsPanel } from "./TunnelsPanel";
 import { parseOsc7 } from "../lib/osc7";
 import type { ForwardStatus } from "../types";
 
@@ -70,6 +71,7 @@ export function TerminalPane({ params, api: panel }: IDockviewPanelProps<Termina
   const [logPath, setLogPath] = useState<string | null>(null);
   /** Túneis da conexão e se cada um conseguiu escutar. */
   const [forwards, setForwards] = useState<ForwardStatus[]>([]);
+  const [tunnelsOpen, setTunnelsOpen] = useState(false);
   /** Script de inicialização em andamento (linha atual e total) e o aviso de por que ele parou. */
   const [scriptRun, setScriptRun] = useState<{ step: number; total: number } | null>(null);
   const [scriptNote, setScriptNote] = useState<string | null>(null);
@@ -404,12 +406,21 @@ export function TerminalPane({ params, api: panel }: IDockviewPanelProps<Termina
     >
       <div ref={ref} className="term-host" style={{ background: "var(--term-bg)" }} />
       {forwards.length > 0 && (
-        <div
-          className={`fwd-badge${forwards.some((f) => f.error) ? " bad" : ""}`} role="status" aria-label="Túneis da conexão"
-          title={forwards.map((f) => `${f.error ? "✗" : "✓"} ${describeForward(f.forward)}${f.error ? `\n   ${f.error}` : ""}`).join("\n")}
+        <button
+          type="button" className={`fwd-badge${forwards.some((f) => f.error) ? " bad" : ""}`} aria-label="Túneis da conexão" aria-expanded={tunnelsOpen}
+          title={forwards.map((f) => `${f.error ? "✗" : f.closed ? "○" : "✓"} ${describeForward(f.forward)}${f.error ? `\n   ${f.error}` : f.closed ? " (fechado)" : ""}`).join("\n") + "\n\nClique para ver e fechar os túneis."}
+          onClick={() => setTunnelsOpen((v) => !v)}
         >
-          ⇄ {forwards.filter((f) => !f.error).length}/{forwards.length}
-        </div>
+          ⇄ {forwards.filter((f) => !f.error && !f.closed).length}/{forwards.length}
+        </button>
+      )}
+      {tunnelsOpen && forwards.length > 0 && (
+        <TunnelsPanel
+          forwards={forwards}
+          onClose={(i) => controller.current?.tunnel("close", i)}
+          onReopen={(i) => controller.current?.tunnel("reopen", i)}
+          onDismiss={() => setTunnelsOpen(false)}
+        />
       )}
       {logPath && (
         <button

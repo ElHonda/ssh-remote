@@ -71,6 +71,8 @@ pub fn run() {
             commands::session_write,
             commands::session_resize,
             commands::session_close,
+            commands::session_tunnel_close,
+            commands::session_tunnel_reopen,
             popout::close_popout,
             commands::logs_info,
             commands::logs_open_folder,

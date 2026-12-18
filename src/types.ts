@@ -96,6 +96,8 @@ export interface Forward {
 export interface ForwardStatus {
   forward: Forward;
   error: string | null;
+  /** Fechado pelo usuário (pode ser reaberto); sem erro e sem isto, está escutando. */
+  closed: boolean;
 }
 
 export type Node = Folder | Connection;

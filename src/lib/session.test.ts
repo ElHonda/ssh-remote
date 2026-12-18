@@ -45,6 +45,9 @@ class FakeApi implements SessionApi {
   write(id: string, data: Uint8Array) { this.writes.push({ id, text: new TextDecoder().decode(data) }); }
   resize(id: string, cols: number, rows: number) { this.resizes.push({ id, cols, rows }); }
   close(id: string) { this.closed.push(id); this.live.delete(id); }
+  tunnelCalls: { action: string; id: string; index: number }[] = [];
+  tunnelClose(id: string, index: number) { this.tunnelCalls.push({ action: "close", id, index }); }
+  tunnelReopen(id: string, index: number) { this.tunnelCalls.push({ action: "reopen", id, index }); }
   async trustHost(host: string, port: number, fp: string) { this.trusted.push({ host, port, fp }); }
 
   get last(): PendingOpen { return this.opens[this.opens.length - 1]; }
@@ -124,8 +127,8 @@ describe("log da sessão", () => {
 
 describe("túneis da sessão", () => {
   const status: ForwardStatus[] = [
-    { forward: { kind: "local", bind_port: 8080, dest_host: "db", dest_port: 5432 }, error: null },
-    { forward: { kind: "dynamic", bind_port: 1080 }, error: "porta em uso" },
+    { forward: { kind: "local", bind_port: 8080, dest_host: "db", dest_port: 5432 }, error: null, closed: false },
+    { forward: { kind: "dynamic", bind_port: 1080 }, error: "porta em uso", closed: false },
   ];
 
   it("repassa o resultado ao abrir e esvazia quando a sessão acaba", async () => {
@@ -139,6 +142,26 @@ describe("túneis da sessão", () => {
     m.api.remoteClose(m.api.last, { kind: "exited", code: 0 });
     await settle();
     expect(m.ui.forwards.at(-1)).toEqual([]);
+  });
+
+  it("fechar e reabrir um túnel vai para a sessão conectada (e só para ela)", async () => {
+    const m = make();
+    m.c.tunnel("close", 0); // ainda não conectou
+    m.c.start();
+    await settle();
+    m.c.tunnel("close", 0); // conectando
+    m.api.last.resolve();
+    await settle();
+    m.c.tunnel("close", 1);
+    m.c.tunnel("reopen", 1);
+    expect(m.api.tunnelCalls).toEqual([
+      { action: "close", id: m.api.last.sessionId, index: 1 },
+      { action: "reopen", id: m.api.last.sessionId, index: 1 },
+    ]);
+    m.api.remoteClose(m.api.last, { kind: "exited", code: 0 });
+    await settle();
+    m.c.tunnel("close", 0); // sessão encerrada
+    expect(m.api.tunnelCalls).toHaveLength(2);
   });
 
   it("ignora o resultado de uma sessão que já foi substituída", async () => {

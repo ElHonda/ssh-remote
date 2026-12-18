@@ -547,6 +547,115 @@ async fn local_and_dynamic_forwards_carry_traffic_and_close_with_the_session() {
     assert!(TcpStream::connect(("127.0.0.1", lport)).await.is_err());
 }
 
+/// A próxima lista de túneis que a sessão informa (falha o teste se demorar demais).
+async fn next_forward_status(
+    orx: &mut mpsc::UnboundedReceiver<Output>,
+) -> Vec<ssh_remote_lib::ssh::forward::ForwardStatus> {
+    let fut = async {
+        loop {
+            if let Output::Forwards(s) = orx.recv().await.unwrap() {
+                return s;
+            }
+        }
+    };
+    tokio::time::timeout(std::time::Duration::from_secs(10), fut)
+        .await
+        .expect("a lista de túneis devia chegar")
+}
+
+/// Fechar e reabrir um túnel pela lista: a porta é solta, a conexão em curso cai e o túnel volta a funcionar.
+#[tokio::test]
+#[ignore]
+async fn a_tunnel_can_be_closed_and_reopened_without_touching_the_others_or_the_session() {
+    use ssh_remote_lib::model::{Forward, ForwardKind};
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::net::{TcpListener, TcpStream};
+
+    let echo = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let echo_port = echo.local_addr().unwrap().port();
+    tokio::spawn(async move {
+        loop {
+            let (mut s, _) = echo.accept().await.unwrap();
+            tokio::spawn(async move {
+                let mut buf = [0u8; 256];
+                while let Ok(n) = s.read(&mut buf).await {
+                    if n == 0 || s.write_all(&buf[..n]).await.is_err() {
+                        break;
+                    }
+                }
+            });
+        }
+    });
+    let local = |port| Forward {
+        kind: ForwardKind::Local,
+        bind_port: port,
+        dest_host: "127.0.0.1".into(),
+        dest_port: echo_port,
+    };
+    let (p1, p2) = (free_port(), free_port());
+    let mut t = target(Some(fp()));
+    t.forwards = vec![local(p1), local(p2)];
+    let (otx, mut orx) = mpsc::unbounded_channel();
+    let tx = open_shell(t, 80, 24, otx).await.unwrap();
+    let echoes = |port: u16| async move {
+        let mut c = TcpStream::connect(("127.0.0.1", port)).await?;
+        c.write_all(b"oi").await?;
+        let mut b = [0u8; 2];
+        c.read_exact(&mut b).await?;
+        Ok::<_, std::io::Error>(b == *b"oi")
+    };
+
+    let st = next_forward_status(&mut orx).await;
+    assert!(st.iter().all(|s| s.error.is_none() && !s.closed));
+    assert!(echoes(p1).await.unwrap());
+
+    // Uma conexão em curso no túnel 0 cai quando ele é fechado.
+    let mut open_conn = TcpStream::connect(("127.0.0.1", p1)).await.unwrap();
+    open_conn.write_all(b"oi").await.unwrap();
+    let mut b = [0u8; 2];
+    open_conn.read_exact(&mut b).await.unwrap();
+
+    tx.send(Input::TunnelClose(0)).unwrap();
+    let st = next_forward_status(&mut orx).await;
+    assert!(st[0].closed && st[0].error.is_none() && !st[1].closed);
+    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+    assert!(
+        TcpStream::connect(("127.0.0.1", p1)).await.is_err(),
+        "a porta foi solta"
+    );
+    let mut rest = Vec::new();
+    let n = tokio::time::timeout(
+        std::time::Duration::from_secs(3),
+        open_conn.read_to_end(&mut rest),
+    )
+    .await
+    .expect("a conexão em curso devia cair")
+    .unwrap_or(0);
+    assert_eq!(n, 0);
+    assert!(echoes(p2).await.unwrap(), "o outro túnel segue funcionando");
+
+    tx.send(Input::TunnelReopen(0)).unwrap();
+    let st = next_forward_status(&mut orx).await;
+    assert!(!st[0].closed && st[0].error.is_none());
+    assert!(echoes(p1).await.unwrap());
+
+    // Índice inexistente é ignorado; reabrir com a porta ocupada informa o erro e deixa fechado o que falhou.
+    tx.send(Input::TunnelClose(9)).unwrap();
+    tx.send(Input::TunnelClose(1)).unwrap();
+    let _ = next_forward_status(&mut orx).await;
+    let squat = TcpListener::bind(("127.0.0.1", p2)).await.unwrap();
+    tx.send(Input::TunnelReopen(1)).unwrap();
+    let st = next_forward_status(&mut orx).await;
+    assert!(st[1].error.as_deref().unwrap().contains("escutar"));
+    drop(squat);
+    tx.send(Input::TunnelReopen(1)).unwrap();
+    let st = next_forward_status(&mut orx).await;
+    assert!(st[1].error.is_none() && !st[1].closed);
+    assert!(echoes(p2).await.unwrap());
+
+    tx.send(Input::Close).unwrap();
+}
+
 #[tokio::test]
 #[ignore]
 async fn chmod_changes_one_item_or_a_whole_tree_and_never_follows_links() {
