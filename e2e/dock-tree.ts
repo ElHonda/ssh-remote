@@ -3258,6 +3258,28 @@ try {
     await expect(panel.locator("li").first()).toHaveAttribute("data-state", "ok");
   });
 
+  await scenario("túnel remoto: endereço de escuta inválido é recusado ao salvar e no formulário avulso; o aviso diz que sem GatewayPorts a escuta é só localhost", async (page) => {
+    const dlg = await editConn(page, "web-01", "Túneis");
+    await addTunnel(dlg, 1, "Remoto", "9000", "localhost", "3000", "0.0.0.0; rm");
+    await expect(dlg.getByRole("group", { name: "Túnel 1" }).locator(".fwd-sum")).toContainText("escuta só em localhost, sem avisar");
+    await dlg.getByRole("button", { name: "Salvar" }).click();
+    await expect(dlg.locator(".error")).toContainText("endereço de escuta é inválido");
+    expect(await savedForwards(page, "web-01")).toEqual([]);
+    await dlg.getByRole("button", { name: "Cancelar" }).click();
+    await openSession(page, "web-01");
+    await page.locator(".xterm").last().click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Túneis desta sessão…" }).click();
+    const panel = page.getByRole("dialog", { name: "Túneis da sessão" });
+    await panel.getByLabel("Tipo do novo túnel").selectOption("remote");
+    await panel.getByLabel("Endereço de escuta no servidor").fill("a b");
+    await panel.getByLabel("Porta no servidor").fill("9000");
+    await panel.getByLabel("Destino neste computador").fill("localhost");
+    await panel.getByLabel("Porta do destino").fill("3000");
+    await panel.getByRole("button", { name: "Abrir túnel" }).click();
+    await expect(panel.getByRole("alert")).toContainText("endereço de escuta");
+    expect(await mock<unknown[]>(page, "tunnelOps")).toEqual([]);
+  });
+
   await scenario("túnel remoto: destino fora deste computador pede confirmação (recusar não abre) e porta ocupada no servidor mostra o erro", async (page) => {
     const dlg = await editConn(page, "web-01", "Túneis");
     await addTunnel(dlg, 1, "Remoto", "9000", "192.168.0.10", "3000");
