@@ -133,11 +133,17 @@ export function inheritedTitle<T>(view: Resolved<T> | null | undefined): string 
 export const viewField = <K extends keyof FolderView>(view: FolderView | null, key: K): FolderView[K] | null =>
   view ? view[key] : null;
 
+/** Endereço de escuta no servidor para túnel remoto (vazio/ausente → 127.0.0.1). */
+export function listenHost(f: Forward): string {
+  const h = (f.bind_host ?? "").trim();
+  return h || "127.0.0.1";
+}
+
 /** Texto curto de um túnel (ex.: «127.0.0.1:8080 → db:5432», «SOCKS5 em 127.0.0.1:1080» ou «servidor 127.0.0.1:9000 → localhost:3000»). */
 export function describeForward(f: Forward): string {
   if (f.kind === "dynamic") return `SOCKS5 em 127.0.0.1:${f.bind_port}`;
   const dest = `${f.dest_host ?? ""}:${f.dest_port ?? ""}`;
-  return f.kind === "remote" ? `servidor 127.0.0.1:${f.bind_port} → ${dest}` : `127.0.0.1:${f.bind_port} → ${dest}`;
+  return f.kind === "remote" ? `servidor ${listenHost(f)}:${f.bind_port} → ${dest}` : `127.0.0.1:${f.bind_port} → ${dest}`;
 }
 
 /** O endereço é deste próprio computador (localhost, 127.x.x.x, ::1)? */
@@ -148,6 +154,12 @@ export function isLoopbackHost(host: string | undefined): boolean {
 
 /** Um túnel remoto cujo destino não é este computador: o servidor passará a alcançar a rede daqui (pede confirmação). */
 export const remoteReachesNetwork = (f: Forward): boolean => f.kind === "remote" && !isLoopbackHost(f.dest_host);
+
+/** Túnel remoto cuja escuta no servidor não é só localhost (0.0.0.0, IP, etc.): a porta fica alcançável de fora. */
+export const remoteBindExposesNetwork = (f: Forward): boolean => f.kind === "remote" && !isLoopbackHost(listenHost(f));
+
+/** Precisa confirmar antes de abrir: destino fora do loopback ou escuta exposta no servidor. */
+export const remoteNeedsConfirm = (f: Forward): boolean => remoteReachesNetwork(f) || remoteBindExposesNetwork(f);
 
 /** Erro de configuração dos túneis (texto para o usuário) ou null. A porta local (local e SOCKS5) e a do servidor (remoto) são espaços separados. */
 export function validateForwards(list: Forward[] | undefined): string | null {

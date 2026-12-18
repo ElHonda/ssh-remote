@@ -520,6 +520,11 @@ function ConnectionForm({ target, onSave, onCancel, connections }: Props & { tar
                             <option value="remote">Remoto: o servidor escuta uma porta e leva a um destino daqui</option>
                           </select>
                         </label>
+                        {f.kind === "remote" && (
+                          <label className="fwd-host">Endereço de escuta no servidor
+                            <input aria-label="Endereço de escuta no servidor" placeholder="127.0.0.1" spellCheck={false} value={f.bind_host ?? ""} onChange={(e) => upd({ bind_host: e.target.value })} />
+                          </label>
+                        )}
                         {f.kind !== "dynamic" && (
                           <label className="fwd-host">{f.kind === "remote" ? "Destino neste computador, como ele o enxerga" : "Endereço do serviço, como o servidor o enxerga"}
                             <input aria-label="Host de destino" placeholder="ex.: db.interno ou 127.0.0.1" spellCheck={false} value={f.dest_host ?? ""} onChange={(e) => upd({ dest_host: e.target.value })} />
@@ -538,12 +543,12 @@ function ConnectionForm({ target, onSave, onCancel, connections }: Props & { tar
                         {f.kind === "local"
                           ? <>Quem conectar em <code>127.0.0.1:{f.bind_port || "…"}</code> neste computador chega em <code>{f.dest_host?.trim() || "…"}:{f.dest_port || "…"}</code>, <b>a partir do servidor</b>. Para um serviço que roda no próprio servidor, use <code>127.0.0.1</code>.</>
                           : f.kind === "remote"
-                            ? <>Quem conectar em <code>127.0.0.1:{f.bind_port || "…"}</code> <b>no servidor</b> chega em <code>{f.dest_host?.trim() || "…"}:{f.dest_port || "…"}</code>, <b>a partir deste computador</b>. Este túnel <b>não abre sozinho</b>: abra-o na lista de túneis da sessão.</>
+                            ? <>Quem conectar em <code>{(f.bind_host ?? "").trim() || "127.0.0.1"}:{f.bind_port || "…"}</code> <b>no servidor</b> chega em <code>{f.dest_host?.trim() || "…"}:{f.dest_port || "…"}</code>, <b>a partir deste computador</b>. Vazio ou <code>127.0.0.1</code> = só o servidor; <code>0.0.0.0</code> = todas as interfaces (exige <code>GatewayPorts</code> no sshd). Este túnel <b>não abre sozinho</b>: abra-o na lista de túneis da sessão.</>
                             : <>Configure o navegador ou o programa para usar o proxy SOCKS5 <code>127.0.0.1:{f.bind_port || "…"}</code>; o tráfego sai pelo servidor.</>}
                       </p>
                       {f.kind === "remote" && (
                         <p className="hint fwd-warn" role="note">
-                          <b>Atenção:</b> um túnel remoto deixa quem tem acesso ao servidor alcançar <code>{f.dest_host?.trim() || "o destino"}</code> a partir deste computador. Use só com servidores em que você confia.
+                          <b>Atenção:</b> um túnel remoto deixa quem alcança <code>{(f.bind_host ?? "").trim() || "127.0.0.1"}:{f.bind_port || "…"}</code> no servidor chegar a <code>{f.dest_host?.trim() || "o destino"}</code> a partir deste computador. Use só com servidores em que você confia.
                         </p>
                       )}
                       <button type="button" className="fwd-remove" aria-label={`Remover túnel ${i + 1}`} onClick={() => set("forwards", (c.forwards ?? []).filter((_, j) => j !== i))}>Remover túnel</button>

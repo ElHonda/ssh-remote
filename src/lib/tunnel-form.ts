@@ -4,11 +4,13 @@ import type { Forward, ForwardStatus } from "../types";
 export interface TunnelForm {
   kind: "local" | "dynamic" | "remote";
   bindPort: string;
+  /** Só remoto: endereço de escuta no servidor (vazio = 127.0.0.1). */
+  bindHost: string;
   destHost: string;
   destPort: string;
 }
 
-export const EMPTY_TUNNEL_FORM: TunnelForm = { kind: "local", bindPort: "", destHost: "", destPort: "" };
+export const EMPTY_TUNNEL_FORM: TunnelForm = { kind: "local", bindPort: "", bindHost: "", destHost: "", destPort: "" };
 
 const portOf = (s: string): number | null => {
   const t = s.trim();
@@ -33,9 +35,13 @@ export function tunnelFormProblem(f: TunnelForm, taken: number[]): string | null
 /** O túnel que o formulário descreve (chame só depois de `tunnelFormProblem` devolver null). */
 export function formToForward(f: TunnelForm): Forward {
   const bind_port = portOf(f.bindPort) ?? 0;
-  return f.kind === "dynamic"
-    ? { kind: "dynamic", bind_port }
-    : { kind: f.kind, bind_port, dest_host: f.destHost.trim(), dest_port: portOf(f.destPort) ?? 0 };
+  if (f.kind === "dynamic") return { kind: "dynamic", bind_port };
+  const out: Forward = { kind: f.kind, bind_port, dest_host: f.destHost.trim(), dest_port: portOf(f.destPort) ?? 0 };
+  if (f.kind === "remote") {
+    const h = f.bindHost.trim();
+    if (h) out.bind_host = h;
+  }
+  return out;
 }
 
 /**
@@ -46,7 +52,14 @@ export function takenPorts(list: ForwardStatus[], remote = false): number[] {
   return list.filter((s) => !s.closed && !s.error && (s.forward.kind === "remote") === remote).map((s) => s.forward.bind_port);
 }
 
-/** O túnel já está entre os salvos da conexão (mesmo tipo, porta e destino)? */
+const sameListen = (a: Forward, b: Forward) =>
+  a.kind !== "remote" || ((a.bind_host ?? "").trim() || "127.0.0.1") === ((b.bind_host ?? "").trim() || "127.0.0.1");
+
+/** O túnel já está entre os salvos da conexão (mesmo tipo, porta, escuta e destino)? */
 export function isSaved(f: Forward, saved: Forward[] | undefined): boolean {
-  return (saved ?? []).some((s) => s.kind === f.kind && s.bind_port === f.bind_port && (f.kind === "dynamic" || (s.dest_host === f.dest_host && s.dest_port === f.dest_port)));
+  return (saved ?? []).some((s) =>
+    s.kind === f.kind
+    && s.bind_port === f.bind_port
+    && sameListen(s, f)
+    && (f.kind === "dynamic" || (s.dest_host === f.dest_host && s.dest_port === f.dest_port)));
 }

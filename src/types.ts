@@ -89,8 +89,10 @@ export interface Connection {
  */
 export interface Forward {
   kind: "local" | "dynamic" | "remote";
-  /** Porta onde escuta em 127.0.0.1: neste computador (local, dinâmico) ou no servidor (remoto). */
+  /** Porta onde escuta: neste computador (local, dinâmico) ou no servidor (remoto). */
   bind_port: number;
+  /** Endereço de escuta no servidor (só remoto). Vazio/ausente = 127.0.0.1. */
+  bind_host?: string;
   /** Destino: visto pelo servidor (local) ou por este computador (remoto). */
   dest_host?: string;
   dest_port?: number;
