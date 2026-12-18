@@ -110,7 +110,7 @@ const chapter: Chapter = {
       ],
       notes: [
         { kind: "atencao", text: "O túnel remoto **muda o servidor** (ele passa a escutar uma porta) e deixa quem alcança essa escuta **chegar ao destino a partir do seu computador**. Por isso ele **nunca abre sozinho**: os remotos salvos na conexão ficam **fechados** até você clicar em **Abrir** na lista, e o aplicativo **pergunta antes** se o destino não for este computador (`localhost`) ou se a escuta não for só localhost (`0.0.0.0`, IP…). Use só com servidores em que você confia." },
-        { kind: "dica", text: "O servidor precisa permitir o encaminhamento remoto (`AllowTcpForwarding`, ligado por padrão). Escuta fora de localhost (`0.0.0.0` ou o IP da máquina) exige também `GatewayPorts clientspecified` ou `yes` no sshd. Se a porta já estiver em uso ou ele recusar, a lista mostra o erro. A porta do servidor é independente das portas daqui: um remoto e um local podem usar o mesmo número." },
+        { kind: "dica", text: "O servidor precisa permitir o encaminhamento remoto (`AllowTcpForwarding`, ligado por padrão). Escuta fora de localhost (`0.0.0.0` ou o IP da máquina) só funciona com `GatewayPorts clientspecified` (ou `yes`) no sshd: **sem isso o servidor ignora o endereço e escuta só em localhost, sem avisar** (o aplicativo não tem como saber). Se a porta já estiver em uso ou ele recusar, a lista mostra o erro. A porta do servidor é independente das portas daqui: um remoto e um local podem usar o mesmo número." },
       ],
     });
   },
