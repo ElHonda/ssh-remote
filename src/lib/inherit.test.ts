@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   authSummary, completedHost, defaultsFromForm, emptyDefaultsForm, folderPasswordAction, formFromDefaults,
-  describeForward, isLoopbackHost, listenHost, remoteBindExposesNetwork, remoteNeedsConfirm, remoteReachesNetwork, hostPartProblem, inheritedHint, validateConnection, validateForwards, validateDefaultsForm, type DefaultsForm,
+  bindHostOk, describeForward, isLoopbackHost, listenHost, remoteBindExposesNetwork, remoteNeedsConfirm, remoteReachesNetwork, hostPartProblem, inheritedHint, validateConnection, validateForwards, validateDefaultsForm, type DefaultsForm,
 } from "./inherit";
 import { isNoop, plural, summaryLines, syncLines } from "./format";
 import { NO_INHERIT, type Connection, type FolderDefaults, type MergeSummary } from "../types";
@@ -265,6 +265,15 @@ describe("túnel remoto (-R)", () => {
     expect(remoteNeedsConfirm({ ...remote, dest_host: "192.168.0.10" })).toBe(true);
   });
 
+
+  it("valida o endereço de escuta (nome ou IP; vazio vale) só nos remotos", () => {
+    for (const ok of [undefined, "", "  ", "localhost", "0.0.0.0", "::", "[::1]", "10.0.0.5", "*", "host-1.exemplo_x"]) expect(bindHostOk(ok), String(ok)).toBe(true);
+    for (const bad of ["a b", "0.0.0.0;x", "a/b", "é", "a".repeat(254)]) expect(bindHostOk(bad), bad).toBe(false);
+    expect(validateForwards([{ ...remote, bind_host: "a b" }])).toContain("endereço de escuta");
+    expect(validateForwards([{ ...remote, bind_host: "0.0.0.0" }])).toBeNull();
+    // em local o campo não é usado: não derruba o túnel
+    expect(validateForwards([{ kind: "local", bind_port: 1, dest_host: "db", dest_port: 1, bind_host: "a b" }])).toBeNull();
+  });
 
   it("descreve o caminho do servidor até o destino daqui", () => {
     expect(describeForward(remote)).toBe("servidor 127.0.0.1:9000 → localhost:3000");

@@ -161,6 +161,12 @@ export const remoteBindExposesNetwork = (f: Forward): boolean => f.kind === "rem
 /** Precisa confirmar antes de abrir: destino fora do loopback ou escuta exposta no servidor. */
 export const remoteNeedsConfirm = (f: Forward): boolean => remoteReachesNetwork(f) || remoteBindExposesNetwork(f);
 
+/** O endereço de escuta aceita nome ou IP (letras, dígitos e `. : _ - [ ] *`, até 253); vazio vale (= 127.0.0.1). */
+export const bindHostOk = (h: string | undefined): boolean => {
+  const t = (h ?? "").trim();
+  return t === "" || (t.length <= 253 && /^[A-Za-z0-9._:\-[\]*]+$/.test(t));
+};
+
 /** Erro de configuração dos túneis (texto para o usuário) ou null. A porta local (local e SOCKS5) e a do servidor (remoto) são espaços separados. */
 export function validateForwards(list: Forward[] | undefined): string | null {
   const seenLocal = new Set<number>();
@@ -172,6 +178,7 @@ export function validateForwards(list: Forward[] | undefined): string | null {
     const seen = remote ? seenRemote : seenLocal;
     if (seen.has(f.bind_port)) return remote ? `Túnel remoto: a porta ${f.bind_port} do servidor aparece em mais de um túnel` : `Túnel: a porta local ${f.bind_port} aparece em mais de um túnel`;
     seen.add(f.bind_port);
+    if (remote && !bindHostOk(f.bind_host)) return `Túnel remoto da porta ${f.bind_port}: o endereço de escuta é inválido (use um nome ou IP, como 127.0.0.1 ou 0.0.0.0)`;
     if (f.kind !== "dynamic") {
       if (!(f.dest_host ?? "").trim()) return `Túnel da porta ${f.bind_port}: informe o host de destino`;
       if (!portOk(f.dest_port)) return `Túnel da porta ${f.bind_port}: a porta de destino deve ser entre 1 e 65535`;

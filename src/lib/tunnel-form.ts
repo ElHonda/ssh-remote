@@ -1,3 +1,4 @@
+import { bindHostOk } from "./inherit";
 import type { Forward, ForwardStatus } from "../types";
 
 /** Campos do formulário «Novo túnel» (texto, como digitado). */
@@ -25,6 +26,7 @@ export function tunnelFormProblem(f: TunnelForm, taken: number[]): string | null
   const bind = portOf(f.bindPort);
   if (bind === null) return remote ? "A porta no servidor deve ser um número de 1 a 65535." : "A porta neste computador deve ser um número de 1 a 65535.";
   if (taken.includes(bind)) return remote ? `A porta ${bind} do servidor já é usada por outro túnel remoto desta sessão.` : `A porta ${bind} já é usada por outro túnel desta sessão.`;
+  if (remote && !bindHostOk(f.bindHost)) return "O endereço de escuta no servidor é inválido (use um nome ou IP, como 127.0.0.1 ou 0.0.0.0).";
   if (f.kind !== "dynamic") {
     if (!f.destHost.trim()) return remote ? "Informe o endereço do destino, como este computador o enxerga." : "Informe o endereço do serviço, como o servidor o enxerga.";
     if (portOf(f.destPort) === null) return remote ? "A porta do destino deve ser um número de 1 a 65535." : "A porta do serviço deve ser um número de 1 a 65535.";

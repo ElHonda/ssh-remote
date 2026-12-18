@@ -31,6 +31,14 @@ describe("formulário de túnel avulso", () => {
     expect(isSaved({ kind: "remote", bind_port: 9000, bind_host: "0.0.0.0", dest_host: "localhost", dest_port: 3000 }, [{ kind: "remote", bind_port: 9000, dest_host: "localhost", dest_port: 3000 }])).toBe(false);
   });
 
+  it("remoto: recusa um endereço de escuta com caracteres estranhos", () => {
+    const remote = { ...EMPTY_TUNNEL_FORM, kind: "remote" as const, bindPort: "9000", destHost: "localhost", destPort: "3000" };
+    expect(tunnelFormProblem({ ...remote, bindHost: "0.0.0.0" }, [])).toBeNull();
+    expect(tunnelFormProblem({ ...remote, bindHost: "a b" }, [])).toContain("endereço de escuta");
+    // o campo só vale no remoto
+    expect(tunnelFormProblem({ ...local, bindHost: "a b" }, [])).toBeNull();
+  });
+
   it("recusa a porta que outro túnel da sessão já usa", () => {
     expect(tunnelFormProblem(local, [8080])).toContain("já é usada");
   });

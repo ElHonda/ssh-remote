@@ -35,13 +35,19 @@ export function TunnelsPanel({ forwards, saved, onClose, onReopen, onOpen, onSav
   const allowed = async (f: Forward): Promise<boolean> => {
     if (!remoteNeedsConfirm(f)) return true;
     const listen = `${listenHost(f)}:${f.bind_port}`;
-    const parts: string[] = [];
-    if (remoteReachesNetwork(f)) parts.push(`alcançar ${f.dest_host}:${f.dest_port} a partir deste computador`);
-    if (remoteBindExposesNetwork(f)) parts.push(`a porta ${listen} no servidor ficar alcançável por quem chega nesse endereço (não só localhost)`);
     return (await confirm({
       tone: "warning",
       title: "Abrir túnel remoto?",
-      message: <>O túnel fará {parts.join(" e ")}. Quem usa esse caminho enquanto o túnel estiver aberto terá acesso pelo servidor.</>,
+      message: (
+        <>
+          Enquanto este túnel estiver aberto:
+          <ul>
+            {remoteReachesNetwork(f) && <li>o servidor passará a alcançar <b>{f.dest_host}:{f.dest_port}</b> a partir deste computador;</li>}
+            {remoteBindExposesNetwork(f) && <li>a porta <b>{listen}</b> do servidor ficará aberta a quem chegar nesse endereço, não só ao próprio servidor (se o sshd permitir, com <code>GatewayPorts</code>).</li>}
+          </ul>
+          Quem usar esse caminho terá acesso pelo servidor.
+        </>
+      ),
       confirmLabel: "Abrir túnel",
     })).ok;
   };
@@ -112,7 +118,7 @@ export function TunnelsPanel({ forwards, saved, onClose, onReopen, onOpen, onSav
               onKeyDown={(e) => { if (e.key === "Enter") void open(); }} />
           </div>
         )}
-        {remote && <p className="hint fwd-warn" role="note">O servidor passará a alcançar o destino a partir deste computador. Escuta em 0.0.0.0 exige GatewayPorts no sshd.</p>}
+        {remote && <p className="hint fwd-warn" role="note">O servidor passará a alcançar o destino a partir deste computador. Escuta em 0.0.0.0 só vale com GatewayPorts no sshd (senão ele escuta só em localhost).</p>}
         {problem && <p role="alert" className="error">{problem}</p>}
         <button type="button" className="primary" onClick={() => void open()}>Abrir túnel</button>
       </fieldset>
