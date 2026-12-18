@@ -483,18 +483,21 @@ async fn local_and_dynamic_forwards_carry_traffic_and_close_with_the_session() {
         Forward {
             kind: ForwardKind::Local,
             bind_port: lport,
+            bind_host: String::new(),
             dest_host: "127.0.0.1".into(),
             dest_port: echo_port,
         },
         Forward {
             kind: ForwardKind::Dynamic,
             bind_port: dport,
+            bind_host: String::new(),
             dest_host: String::new(),
             dest_port: 0,
         },
         Forward {
             kind: ForwardKind::Dynamic,
             bind_port: busy_port,
+            bind_host: String::new(),
             dest_host: String::new(),
             dest_port: 0,
         },
@@ -589,6 +592,7 @@ async fn a_tunnel_can_be_closed_and_reopened_without_touching_the_others_or_the_
     let local = |port| Forward {
         kind: ForwardKind::Local,
         bind_port: port,
+        bind_host: String::new(),
         dest_host: "127.0.0.1".into(),
         dest_port: echo_port,
     };
@@ -684,6 +688,7 @@ async fn an_adhoc_tunnel_opens_on_a_live_session_and_reports_bad_ones() {
     t.forwards = vec![Forward {
         kind: ForwardKind::Dynamic,
         bind_port: saved_port,
+        bind_host: String::new(),
         dest_host: String::new(),
         dest_port: 0,
     }];
@@ -697,6 +702,7 @@ async fn an_adhoc_tunnel_opens_on_a_live_session_and_reports_bad_ones() {
     let local = |bind_port| Forward {
         kind: ForwardKind::Local,
         bind_port,
+        bind_host: String::new(),
         dest_host: "127.0.0.1".into(),
         dest_port: echo_port,
     };
@@ -764,6 +770,7 @@ async fn a_remote_tunnel_starts_closed_carries_traffic_and_reports_server_refusa
     let remote = |port: u16, dest: u16| Forward {
         kind: ForwardKind::Remote,
         bind_port: port,
+        bind_host: String::new(),
         dest_host: "127.0.0.1".into(),
         dest_port: dest,
     };

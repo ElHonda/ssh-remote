@@ -116,12 +116,16 @@ pub enum ForwardKind {
     Remote,
 }
 
-/// Túnel salvo na conexão: abre junto com a sessão e fecha com ela. Escuta só em 127.0.0.1.
+/// Túnel salvo na conexão: abre junto com a sessão e fecha com ela.
+/// Local e SOCKS5 escutam só em 127.0.0.1 neste computador; remoto (-R) usa `bind_host` no servidor.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Forward {
     pub kind: ForwardKind,
-    /// Porta onde o túnel escuta: neste computador (`Local`, `Dynamic`) ou no servidor (`Remote`); sempre em 127.0.0.1.
+    /// Porta onde o túnel escuta: neste computador (`Local`, `Dynamic`) ou no servidor (`Remote`).
     pub bind_port: u16,
+    /// Endereço de escuta no servidor (`Remote` only). Vazio = `127.0.0.1`. Ignorado nos outros tipos.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub bind_host: String,
     /// Destino (`Local` e `Remote`): visto pelo servidor no `Local`; visto por ESTE computador no `Remote`.
     #[serde(default)]
     pub dest_host: String,
@@ -130,6 +134,16 @@ pub struct Forward {
 }
 
 impl Forward {
+    /// Endereço que o servidor deve escutar no túnel remoto (trim; vazio → `127.0.0.1`).
+    pub fn listen_host(&self) -> &str {
+        let h = self.bind_host.trim();
+        if h.is_empty() {
+            "127.0.0.1"
+        } else {
+            h
+        }
+    }
+
     /// Erro de configuração (texto para o usuário) ou `None` se o túnel é válido.
     pub fn validate(&self) -> Option<String> {
         if self.bind_port == 0 {
@@ -327,9 +341,16 @@ mod forward_tests {
         )
         .unwrap();
         assert_eq!(r.kind, ForwardKind::Remote);
+        assert!(r.bind_host.is_empty());
+        assert_eq!(r.listen_host(), "127.0.0.1");
         assert!(serde_json::to_string(&r)
             .unwrap()
             .contains(r#""kind":"remote""#));
+        let exposed: Forward = serde_json::from_str(
+            r#"{"kind":"remote","bind_port":9090,"bind_host":"0.0.0.0","dest_host":"localhost","dest_port":3000}"#,
+        )
+        .unwrap();
+        assert_eq!(exposed.listen_host(), "0.0.0.0");
         let again: Connection = serde_json::from_str(&serde_json::to_string(&c).unwrap()).unwrap();
         assert_eq!(again, c);
     }

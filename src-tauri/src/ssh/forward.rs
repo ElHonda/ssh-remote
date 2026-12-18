@@ -1,6 +1,7 @@
-//! Túneis (port forwarding) salvos na conexão: local (-L) e dinâmico (-D, proxy SOCKS5).
-//! Escutam SEMPRE em 127.0.0.1 (nunca expõem a porta à rede) e fecham junto com a sessão.
-//! O app não executa nada no servidor: só abre canais `direct-tcpip` pelo SSH já autenticado.
+//! Túneis (port forwarding) salvos na conexão: local (-L), dinâmico (-D, proxy SOCKS5) e remoto (-R).
+//! Local e SOCKS5 escutam SEMPRE em 127.0.0.1 neste computador; o remoto pede ao servidor escutar
+//! em `bind_host` (padrão 127.0.0.1). Fecham junto com a sessão.
+//! O app não executa nada no servidor: só abre canais `direct-tcpip` / pedidos `tcpip-forward` pelo SSH.
 
 use std::collections::HashMap;
 use std::net::SocketAddr;
@@ -224,6 +225,7 @@ impl Tunnels {
     /// Pede ao servidor que escute a porta do túnel remoto e registra a rota. Devolve o erro, se houver.
     async fn open_remote(&self, e: &mut Entry) -> Option<String> {
         let port = e.forward.bind_port as u32;
+        let host = e.forward.listen_host().to_string();
         // A rota entra ANTES do pedido: o servidor pode trazer uma conexão logo que aceitar.
         if !self.routes.register(
             port,
@@ -234,7 +236,7 @@ impl Tunnels {
                 "a porta {port} do servidor já é usada por outro túnel remoto desta sessão"
             ));
         }
-        match self.session.tcpip_forward("127.0.0.1", port).await {
+        match self.session.tcpip_forward(&host, port).await {
             Ok(_) => {
                 e.remote_open = true;
                 None
@@ -243,9 +245,9 @@ impl Tunnels {
                 self.routes.unregister(port);
                 Some(match err {
                     russh::Error::RequestDenied => format!(
-                        "o servidor recusou escutar a porta {port} (ela já está em uso lá ou o encaminhamento remoto está desativado no servidor)"
+                        "o servidor recusou escutar em {host}:{port} (porta em uso, encaminhamento remoto desativado ou GatewayPorts não permite esse endereço)"
                     ),
-                    other => format!("não foi possível abrir a porta {port} no servidor: {other}"),
+                    other => format!("não foi possível abrir {host}:{port} no servidor: {other}"),
                 })
             }
         }
@@ -256,7 +258,7 @@ impl Tunnels {
         if e.remote_open {
             let _ = self
                 .session
-                .cancel_tcpip_forward("127.0.0.1", e.forward.bind_port as u32)
+                .cancel_tcpip_forward(e.forward.listen_host(), e.forward.bind_port as u32)
                 .await;
         }
     }
@@ -511,10 +513,15 @@ mod tests {
         let remote = Forward {
             kind: ForwardKind::Remote,
             bind_port: 9000,
+            bind_host: String::new(),
             dest_host: "localhost".into(),
             dest_port: 3000,
         };
         assert_eq!(remote.validate(), None);
+        assert_eq!(remote.listen_host(), "127.0.0.1");
+        let mut exposed = remote.clone();
+        exposed.bind_host = "0.0.0.0".into();
+        assert_eq!(exposed.listen_host(), "0.0.0.0");
         let mut f = remote.clone();
         f.bind_port = 0;
         assert!(f.validate().unwrap().contains("remoto"));
@@ -531,6 +538,7 @@ mod tests {
         let ok = Forward {
             kind: ForwardKind::Local,
             bind_port: 8080,
+            bind_host: String::new(),
             dest_host: "db".into(),
             dest_port: 5432,
         };
@@ -547,6 +555,7 @@ mod tests {
         let socks = Forward {
             kind: ForwardKind::Dynamic,
             bind_port: 1080,
+            bind_host: String::new(),
             dest_host: String::new(),
             dest_port: 0,
         };
