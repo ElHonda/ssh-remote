@@ -303,6 +303,11 @@
         const h = (f.bind_host || "").trim() || "127.0.0.1";
         return `o servidor recusou escutar em ${h}:${f.bind_port} (porta em uso, encaminhamento remoto desativado ou GatewayPorts não permite esse endereço)`;
       }
+      // O servidor simulado tem GatewayPorts desligado: um IP específico é aceito e depois a conferência do app falha.
+      const h = (f.bind_host || "").trim().replace(/^\[|\]$/g, "");
+      if (/^(\d{1,3}(\.\d{1,3}){3}|[0-9a-f:]*:[0-9a-f:]*)$/i.test(h) && !["127.0.0.1", "::1", "0.0.0.0", "::"].includes(h)) {
+        return `o servidor aceitou o túnel, mas não escuta em ${h}:${f.bind_port}: o sshd provavelmente está com GatewayPorts desligado e escutou só em localhost (use GatewayPorts clientspecified ou yes no servidor, ou deixe o endereço de escuta vazio)`;
+      }
       return null;
     }
     return f.bind_port === 22 || s.tunnels.some(sameSide) ? tunnelBusy(f) : null;

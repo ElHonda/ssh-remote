@@ -3261,7 +3261,7 @@ try {
   await scenario("túnel remoto: endereço de escuta inválido é recusado ao salvar e no formulário avulso; o aviso diz que sem GatewayPorts a escuta é só localhost", async (page) => {
     const dlg = await editConn(page, "web-01", "Túneis");
     await addTunnel(dlg, 1, "Remoto", "9000", "localhost", "3000", "0.0.0.0; rm");
-    await expect(dlg.getByRole("group", { name: "Túnel 1" }).locator(".fwd-sum")).toContainText("escuta só em localhost, sem avisar");
+    await expect(dlg.getByRole("group", { name: "Túnel 1" }).locator(".fwd-sum")).toContainText("escuta só em localhost");
     await dlg.getByRole("button", { name: "Salvar" }).click();
     await expect(dlg.locator(".error")).toContainText("endereço de escuta é inválido");
     expect(await savedForwards(page, "web-01")).toEqual([]);
@@ -3278,6 +3278,23 @@ try {
     await panel.getByRole("button", { name: "Abrir túnel" }).click();
     await expect(panel.getByRole("alert")).toContainText("endereço de escuta");
     expect(await mock<unknown[]>(page, "tunnelOps")).toEqual([]);
+  });
+
+  await scenario("túnel remoto: IP de escuta que o servidor ignora (GatewayPorts) é detectado, o túnel não fica aberto e o motivo aparece", async (page) => {
+    const dlg = await editConn(page, "web-01", "Túneis");
+    await addTunnel(dlg, 1, "Remoto", "9090", "localhost", "3000", "10.0.0.5");
+    await dlg.getByRole("button", { name: "Salvar" }).click();
+    await expect.poll(async () => (await savedForwards(page, "web-01")).length).toBe(1);
+    await openSession(page, "web-01");
+    await page.locator(".fwd-badge").click();
+    const panel = page.getByRole("dialog", { name: "Túneis da sessão" });
+    await panel.getByRole("button", { name: /Abrir o túnel servidor 10\.0\.0\.5:9090/ }).click();
+    const ask = page.getByRole("alertdialog", { name: "Abrir túnel remoto?" });
+    await ask.getByRole("button", { name: "Abrir túnel" }).click();
+    const row = panel.locator("li").first();
+    await expect(row).toHaveAttribute("data-state", "error");
+    await expect(row).toContainText("GatewayPorts");
+    await expect(row).toContainText("10.0.0.5:9090");
   });
 
   await scenario("túnel remoto: destino fora deste computador pede confirmação (recusar não abre) e porta ocupada no servidor mostra o erro", async (page) => {
