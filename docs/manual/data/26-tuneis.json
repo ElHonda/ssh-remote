@@ -80,7 +80,7 @@
         },
         {
           "kind": "dica",
-          "text": "O servidor precisa permitir o encaminhamento remoto (`AllowTcpForwarding`, ligado por padrão). Escuta fora de localhost (`0.0.0.0` ou o IP da máquina) exige também `GatewayPorts clientspecified` ou `yes` no sshd. Se a porta já estiver em uso ou ele recusar, a lista mostra o erro. A porta do servidor é independente das portas daqui: um remoto e um local podem usar o mesmo número."
+          "text": "O servidor precisa permitir o encaminhamento remoto (`AllowTcpForwarding`, ligado por padrão). Escuta fora de localhost (`0.0.0.0` ou o IP da máquina) só funciona com `GatewayPorts clientspecified` (ou `yes`) no sshd: **sem isso o servidor ignora o endereço e escuta só em localhost, sem avisar** (o aplicativo não tem como saber). Se a porta já estiver em uso ou ele recusar, a lista mostra o erro. A porta do servidor é independente das portas daqui: um remoto e um local podem usar o mesmo número."
         }
       ],
       "legend": [
