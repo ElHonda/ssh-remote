@@ -1685,18 +1685,19 @@ No fim da lista, **Novo túnel** abre um túnel **agora**, na sessão em andamen
 
 ### 26.5 Túnel remoto (-R): o caminho inverso
 
-O **Remoto** faz o contrário: é o **servidor** que passa a escutar uma porta (em `127.0.0.1` dele) e **leva cada conexão a um destino do seu computador**, por exemplo, para o servidor acessar um sistema que roda na sua máquina em `localhost:3000`. Escolha **Remoto**, a **porta no servidor** e o **destino neste computador** (endereço e porta). Quem conectar na porta **do servidor** chega no destino **daqui**.
+O **Remoto** faz o contrário: é o **servidor** que passa a escutar uma porta e **leva cada conexão a um destino do seu computador**, por exemplo, para o servidor acessar um sistema que roda na sua máquina em `localhost:3000`. Escolha **Remoto**, o **endereço de escuta no servidor** (vazio ou `127.0.0.1` = só o próprio servidor; `0.0.0.0` = todas as interfaces), a **porta no servidor** e o **destino neste computador**. Quem conectar nesse endereço:porta **do servidor** chega no destino **daqui**.
 
 ![Túnel remoto (-R): o caminho inverso](img/26-remoto.png)
 
 **Na imagem:**
 
 1. **Remoto**: o servidor escuta.
-2. A porta que o **servidor** vai abrir.
+2. Onde o **servidor** escuta (`127.0.0.1` ou `0.0.0.0`).
+3. A porta que o **servidor** vai abrir.
 
-> **Atenção:** O túnel remoto **muda o servidor** (ele passa a escutar uma porta) e deixa quem tem acesso a ele **alcançar o destino a partir do seu computador**. Por isso ele **nunca abre sozinho**: os remotos salvos na conexão ficam **fechados** até você clicar em **Abrir** na lista, e o aplicativo **pergunta antes** se o destino não for este computador (`localhost`). Use só com servidores em que você confia.
+> **Atenção:** O túnel remoto **muda o servidor** (ele passa a escutar uma porta) e deixa quem alcança essa escuta **chegar ao destino a partir do seu computador**. Por isso ele **nunca abre sozinho**: os remotos salvos na conexão ficam **fechados** até você clicar em **Abrir** na lista, e o aplicativo **pergunta antes** se o destino não for este computador (`localhost`) ou se a escuta não for só localhost (`0.0.0.0`, IP…). Use só com servidores em que você confia.
 
-> **Dica:** O servidor precisa permitir o encaminhamento remoto (`AllowTcpForwarding`, que vem ligado por padrão). Se a porta já estiver em uso no servidor ou ele recusar, a lista mostra o erro e dá para tentar de novo depois. A porta do servidor é independente das portas daqui: um remoto e um local podem usar o mesmo número.
+> **Dica:** O servidor precisa permitir o encaminhamento remoto (`AllowTcpForwarding`, ligado por padrão). Escuta fora de localhost (`0.0.0.0` ou o IP da máquina) exige também `GatewayPorts clientspecified` ou `yes` no sshd. Se a porta já estiver em uso ou ele recusar, a lista mostra o erro. A porta do servidor é independente das portas daqui: um remoto e um local podem usar o mesmo número.
 
 ## 27. Sincronizar entre computadores
 

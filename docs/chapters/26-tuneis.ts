@@ -94,21 +94,23 @@ const chapter: Chapter = {
 
     // Túnel remoto (-R): o servidor escuta e leva a um destino daqui.
     await panel.getByLabel("Tipo do novo túnel").selectOption("remote");
+    await panel.getByLabel("Endereço de escuta no servidor").fill("127.0.0.1");
     await panel.getByLabel("Porta no servidor").fill("9000");
     await panel.getByLabel("Destino neste computador").fill("localhost");
     await panel.getByLabel("Porta do destino").fill("3000");
     await m.step(page, {
       title: "Túnel remoto (-R): o caminho inverso",
-      text: `O **Remoto** faz o contrário: é o **servidor** que passa a escutar uma porta (em \`127.0.0.1\` dele) e **leva cada conexão a um destino do seu computador**, por exemplo, para o servidor acessar um sistema que roda na sua máquina em \`localhost:3000\`. Escolha **Remoto**, a **porta no servidor** e o **destino neste computador** (endereço e porta). Quem conectar na porta **do servidor** chega no destino **daqui**.`,
+      text: `O **Remoto** faz o contrário: é o **servidor** que passa a escutar uma porta e **leva cada conexão a um destino do seu computador**, por exemplo, para o servidor acessar um sistema que roda na sua máquina em \`localhost:3000\`. Escolha **Remoto**, o **endereço de escuta no servidor** (vazio ou \`127.0.0.1\` = só o próprio servidor; \`0.0.0.0\` = todas as interfaces), a **porta no servidor** e o **destino neste computador**. Quem conectar nesse endereço:porta **do servidor** chega no destino **daqui**.`,
       shot: "remoto",
       crop: page.locator(".pane").first(),
       callouts: [
         { target: panel.getByLabel("Tipo do novo túnel"), at: "tl", label: "**Remoto**: o servidor escuta." },
+        { target: panel.getByLabel("Endereço de escuta no servidor"), at: "tl", label: "Onde o **servidor** escuta (\`127.0.0.1\` ou \`0.0.0.0\`)." },
         { target: panel.getByLabel("Porta no servidor"), at: "tl", label: "A porta que o **servidor** vai abrir." },
       ],
       notes: [
-        { kind: "atencao", text: "O túnel remoto **muda o servidor** (ele passa a escutar uma porta) e deixa quem tem acesso a ele **alcançar o destino a partir do seu computador**. Por isso ele **nunca abre sozinho**: os remotos salvos na conexão ficam **fechados** até você clicar em **Abrir** na lista, e o aplicativo **pergunta antes** se o destino não for este computador (`localhost`). Use só com servidores em que você confia." },
-        { kind: "dica", text: "O servidor precisa permitir o encaminhamento remoto (`AllowTcpForwarding`, que vem ligado por padrão). Se a porta já estiver em uso no servidor ou ele recusar, a lista mostra o erro e dá para tentar de novo depois. A porta do servidor é independente das portas daqui: um remoto e um local podem usar o mesmo número." },
+        { kind: "atencao", text: "O túnel remoto **muda o servidor** (ele passa a escutar uma porta) e deixa quem alcança essa escuta **chegar ao destino a partir do seu computador**. Por isso ele **nunca abre sozinho**: os remotos salvos na conexão ficam **fechados** até você clicar em **Abrir** na lista, e o aplicativo **pergunta antes** se o destino não for este computador (`localhost`) ou se a escuta não for só localhost (`0.0.0.0`, IP…). Use só com servidores em que você confia." },
+        { kind: "dica", text: "O servidor precisa permitir o encaminhamento remoto (`AllowTcpForwarding`, ligado por padrão). Escuta fora de localhost (`0.0.0.0` ou o IP da máquina) exige também `GatewayPorts clientspecified` ou `yes` no sshd. Se a porta já estiver em uso ou ele recusar, a lista mostra o erro. A porta do servidor é independente das portas daqui: um remoto e um local podem usar o mesmo número." },
       ],
     });
   },
