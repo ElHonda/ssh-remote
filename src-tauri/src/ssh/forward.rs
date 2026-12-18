@@ -35,6 +35,9 @@ struct Route {
     port: u16,
     /// Conexões em curso deste túnel; descartar a rota as derruba.
     conns: JoinSet<()>,
+    /// Sondagens de escuta ainda por chegar: o servidor traz a conexão de teste de volta e ela é recusada
+    /// sem tocar o destino (ver `verify_listen`).
+    probes: u32,
 }
 
 /// Rotas dos túneis remotos da sessão. Compartilhada com o handler do SSH, que consulta aqui quando o servidor
@@ -59,6 +62,7 @@ impl RemoteRoutes {
                 host,
                 port,
                 conns: JoinSet::new(),
+                probes: 0,
             },
         );
         true
@@ -66,6 +70,34 @@ impl RemoteRoutes {
 
     fn unregister(&self, server_port: u32) {
         self.lock().remove(&server_port); // descartar a rota aborta as conexões
+    }
+
+    /// Anuncia uma sondagem a caminho nesta porta.
+    fn expect_probe(&self, server_port: u32) {
+        if let Some(r) = self.lock().get_mut(&server_port) {
+            r.probes += 1;
+        }
+    }
+
+    /// Há sondagem a caminho? Se sim, consome uma: o handler recusa essa conexão sem alcançar o destino.
+    pub(crate) fn take_probe(&self, server_port: u32) -> bool {
+        match self.lock().get_mut(&server_port) {
+            Some(r) if r.probes > 0 => {
+                r.probes -= 1;
+                true
+            }
+            _ => false,
+        }
+    }
+
+    fn probes_pending(&self, server_port: u32) -> bool {
+        self.lock().get(&server_port).is_some_and(|r| r.probes > 0)
+    }
+
+    fn clear_probes(&self, server_port: u32) {
+        if let Some(r) = self.lock().get_mut(&server_port) {
+            r.probes = 0;
+        }
     }
 
     /// Destino registrado para a porta do servidor.
@@ -110,6 +142,22 @@ pub(crate) async fn relay_remote(
     reply.accept().await;
     let mut stream = channel.into_stream();
     let _ = copy_bidirectional(&mut sock, &mut stream).await;
+}
+
+/// IP que vale sondar: um IP específico, que não seja o loopback padrão (127.0.0.1 / ::1, onde o sshd escuta de
+/// qualquer jeito) nem coringa (0.0.0.0, ::, *): para esses o app não sabe qual endereço o servidor tem.
+fn probe_addr(f: &Forward) -> Option<std::net::IpAddr> {
+    if f.kind != ForwardKind::Remote {
+        return None;
+    }
+    let h = f
+        .listen_host()
+        .trim_start_matches('[')
+        .trim_end_matches(']');
+    let ip: std::net::IpAddr = h.parse().ok()?;
+    let std_loopback =
+        ip == std::net::IpAddr::from([127, 0, 0, 1]) || ip == std::net::Ipv6Addr::LOCALHOST;
+    (!ip.is_unspecified() && !std_loopback).then_some(ip)
 }
 
 struct Entry {
@@ -239,6 +287,13 @@ impl Tunnels {
         match self.session.tcpip_forward(&host, port).await {
             Ok(_) => {
                 e.remote_open = true;
+                // O sshd responde «ok» mesmo quando ignora o endereço (GatewayPorts no): confere se escuta mesmo.
+                if let Some(problem) = self.verify_listen(&e.forward).await {
+                    self.cancel_remote(e).await;
+                    e.remote_open = false;
+                    self.routes.unregister(port);
+                    return Some(problem);
+                }
                 None
             }
             Err(err) => {
@@ -249,6 +304,46 @@ impl Tunnels {
                     ),
                     other => format!("não foi possível abrir {host}:{port} no servidor: {other}"),
                 })
+            }
+        }
+    }
+
+    /// Confere se o servidor escuta no IP pedido (só quando `bind_host` é um IP específico). Pelo próprio canal SSH
+    /// (`direct-tcpip` do servidor para ele mesmo): sem comando no servidor e sem passar por firewall. A conexão de
+    /// teste volta pelo túnel e é recusada sem alcançar o destino. `Some(erro)` só quando há certeza de que não escuta;
+    /// se a sondagem não for conclusiva (tempo esgotado, etc.), o túnel segue aberto.
+    async fn verify_listen(&self, f: &Forward) -> Option<String> {
+        let ip = probe_addr(f)?;
+        let port = f.bind_port as u32;
+        self.routes.expect_probe(port);
+        let probe = tokio::time::timeout(
+            Duration::from_secs(5),
+            self.session
+                .channel_open_direct_tcpip(ip.to_string(), port, "127.0.0.1", 0),
+        )
+        .await;
+        match probe {
+            Ok(Ok(ch)) => {
+                let _ = ch.close().await;
+                // Espera a conexão de teste voltar e ser descartada (no máximo 2 s).
+                for _ in 0..20 {
+                    if !self.routes.probes_pending(port) {
+                        break;
+                    }
+                    tokio::time::sleep(Duration::from_millis(100)).await;
+                }
+                self.routes.clear_probes(port);
+                None
+            }
+            Ok(Err(russh::Error::ChannelOpenFailure(_))) => {
+                self.routes.clear_probes(port);
+                Some(format!(
+                    "o servidor aceitou o túnel, mas não escuta em {ip}:{port}: o sshd provavelmente está com GatewayPorts desligado e escutou só em localhost (use GatewayPorts clientspecified ou yes no servidor, ou deixe o endereço de escuta vazio)"
+                ))
+            }
+            _ => {
+                self.routes.clear_probes(port);
+                None
             }
         }
     }
@@ -506,6 +601,35 @@ mod tests {
             rx.await.is_err(),
             "a conexão em curso foi abortada com a rota"
         );
+    }
+
+    #[test]
+    fn only_a_specific_non_standard_ip_is_worth_probing() {
+        let mk = |kind, host: &str| Forward {
+            kind,
+            bind_port: 9000,
+            bind_host: host.into(),
+            dest_host: "localhost".into(),
+            dest_port: 3000,
+        };
+        let r = |h: &str| probe_addr(&mk(ForwardKind::Remote, h));
+        assert_eq!(r("10.0.0.5"), Some("10.0.0.5".parse().unwrap()));
+        assert_eq!(r(" 127.0.0.2 "), Some("127.0.0.2".parse().unwrap()));
+        assert_eq!(r("[2001:db8::1]"), Some("2001:db8::1".parse().unwrap()));
+        for none in [
+            "",
+            "127.0.0.1",
+            "::1",
+            "[::1]",
+            "0.0.0.0",
+            "::",
+            "*",
+            "localhost",
+            "srv.interno",
+        ] {
+            assert_eq!(r(none), None, "{none:?} não se sonda");
+        }
+        assert_eq!(probe_addr(&mk(ForwardKind::Local, "10.0.0.5")), None);
     }
 
     #[test]

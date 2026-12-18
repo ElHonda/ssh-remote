@@ -235,6 +235,11 @@ impl client::Handler for Client {
         reply: client::ChannelOpenHandle,
         _session: &mut client::Session,
     ) -> Result<(), Self::Error> {
+        // Conexão de teste do próprio app (checagem de GatewayPorts): recusa sem alcançar o destino.
+        if self.remotes.take_probe(connected_port) {
+            reply.reject(russh::ChannelOpenFailure::ConnectFailed).await;
+            return Ok(());
+        }
         let Some((host, port)) = self.remotes.dest(connected_port) else {
             reply
                 .reject(russh::ChannelOpenFailure::AdministrativelyProhibited)
