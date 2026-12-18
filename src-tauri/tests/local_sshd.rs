@@ -856,6 +856,113 @@ async fn a_remote_tunnel_starts_closed_carries_traffic_and_reports_server_refusa
     tx.send(Input::Close).unwrap();
 }
 
+/// Com `GatewayPorts no`, pedir um IP específico (aqui 127.0.0.2) faz o sshd responder «ok» e escutar só em
+/// 127.0.0.1. O app confere pelo próprio canal, fecha o túnel e explica; o destino nunca é tocado pela conferência.
+#[tokio::test]
+#[ignore]
+async fn a_remote_bind_to_a_specific_ip_is_checked_and_closed_when_the_server_ignores_it() {
+    use ssh_remote_lib::model::{Forward, ForwardKind};
+    use tokio::net::TcpStream;
+
+    use tokio::net::TcpListener;
+    // «destino» que conta conexões: a conferência não pode chegar nele.
+    let dest = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let dest_port = dest.local_addr().unwrap().port();
+    let hits = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let h2 = hits.clone();
+    tokio::spawn(async move {
+        while dest.accept().await.is_ok() {
+            h2.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        }
+    });
+
+    let port = free_port();
+    let mut t = target(Some(fp()));
+    t.forwards = vec![Forward {
+        kind: ForwardKind::Remote,
+        bind_port: port,
+        bind_host: "127.0.0.2".into(),
+        dest_host: "127.0.0.1".into(),
+        dest_port,
+    }];
+    let (otx, mut orx) = mpsc::unbounded_channel();
+    let tx = open_shell(t, 80, 24, otx).await.unwrap();
+    let _ = next_forward_status(&mut orx).await; // começa fechado
+    tx.send(Input::TunnelReopen(0)).unwrap();
+    let st = next_forward_status(&mut orx).await;
+    let err = st[0].error.as_deref().unwrap_or_default();
+    assert!(
+        err.contains("GatewayPorts") && err.contains("127.0.0.2"),
+        "{err:?}"
+    );
+    assert!(!st[0].closed);
+    // o túnel foi cancelado no servidor: nada escuta mais na porta
+    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+    assert!(TcpStream::connect(("127.0.0.1", port)).await.is_err());
+    assert_eq!(
+        hits.load(std::sync::atomic::Ordering::SeqCst),
+        0,
+        "a conferência não toca o destino"
+    );
+    tx.send(Input::Close).unwrap();
+}
+
+/// Num sshd com `GatewayPorts clientspecified`, o mesmo pedido (127.0.0.2) é respeitado: a conferência passa, o túnel
+/// fica aberto e leva tráfego pelo IP pedido, sem que a sondagem apareça como conexão ao destino.
+#[tokio::test]
+#[ignore]
+async fn a_remote_bind_to_a_specific_ip_stays_open_when_the_server_honours_gatewayports() {
+    use ssh_remote_lib::model::{Forward, ForwardKind};
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::net::{TcpListener, TcpStream};
+
+    let echo = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let echo_port = echo.local_addr().unwrap().port();
+    let accepted = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let a2 = accepted.clone();
+    tokio::spawn(async move {
+        while let Ok((mut s, _)) = echo.accept().await {
+            a2.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            tokio::spawn(async move {
+                let mut b = [0u8; 16];
+                while let Ok(n) = s.read(&mut b).await {
+                    if n == 0 || s.write_all(&b[..n]).await.is_err() {
+                        break;
+                    }
+                }
+            });
+        }
+    });
+
+    let port = free_port();
+    let mut t = target(Some(fp()));
+    t.port = std::env::var("SSHR_TEST_PORT_GW").unwrap().parse().unwrap();
+    t.forwards = vec![Forward {
+        kind: ForwardKind::Remote,
+        bind_port: port,
+        bind_host: "127.0.0.2".into(),
+        dest_host: "127.0.0.1".into(),
+        dest_port: echo_port,
+    }];
+    let (otx, mut orx) = mpsc::unbounded_channel();
+    let tx = open_shell(t, 80, 24, otx).await.unwrap();
+    let _ = next_forward_status(&mut orx).await;
+    tx.send(Input::TunnelReopen(0)).unwrap();
+    let st = next_forward_status(&mut orx).await;
+    assert!(st[0].error.is_none() && !st[0].closed, "{:?}", st[0].error);
+    assert_eq!(
+        accepted.load(std::sync::atomic::Ordering::SeqCst),
+        0,
+        "a conferência não toca o destino"
+    );
+    let mut c = TcpStream::connect(("127.0.0.2", port)).await.unwrap();
+    c.write_all(b"ok").await.unwrap();
+    let mut buf = [0u8; 2];
+    c.read_exact(&mut buf).await.unwrap();
+    assert_eq!(&buf, b"ok");
+    tx.send(Input::Close).unwrap();
+}
+
 /// Com `GatewayPorts no` (padrão do sshd), pedir `0.0.0.0` NÃO dá erro: o servidor ignora o endereço e escuta só em
 /// loopback. O app não tem como saber; por isso a documentação e a confirmação não prometem exposição.
 #[tokio::test]
