@@ -3070,10 +3070,11 @@ try {
 
   // ---- túneis (port forwarding) ----
   const savedForwards = async (page: Page, id: string) => (find((await disk(page)).roots, (n) => n.id === id) as { forwards?: unknown[] }).forwards ?? [];
-  const addTunnel = async (dlg: ReturnType<Page["locator"]>, i: number, kind: "Local" | "SOCKS5" | "Remoto", port: string, host = "", dest = "") => {
+  const addTunnel = async (dlg: ReturnType<Page["locator"]>, i: number, kind: "Local" | "SOCKS5" | "Remoto", port: string, host = "", dest = "", bindHost = "") => {
     await dlg.getByRole("button", { name: "Adicionar túnel" }).click();
     const row = dlg.getByRole("group", { name: `Túnel ${i}` });
     await row.getByLabel("Tipo do túnel").selectOption(kind === "Local" ? "local" : kind === "Remoto" ? "remote" : "dynamic");
+    if (kind === "Remoto" && bindHost) await row.getByLabel("Endereço de escuta no servidor").fill(bindHost);
     await row.getByLabel(kind === "Remoto" ? "Porta no servidor" : "Porta local").fill(port);
     if (kind !== "SOCKS5") { await row.getByLabel("Host de destino").fill(host); await row.getByLabel("Porta de destino").fill(dest); }
   };
@@ -3212,10 +3213,12 @@ try {
     await addTunnel(dlg, 2, "Local", "8080", "db.interno", "5432");
     const card = dlg.getByRole("group", { name: "Túnel 1" });
     await expect(card).toContainText("Porta no servidor");
+    await expect(card).toContainText("Endereço de escuta no servidor");
     await expect(card).toContainText("Destino neste computador");
     await expect(card.locator(".fwd-sum")).toContainText("no servidor");
     await expect(card.locator(".fwd-sum")).toContainText("não abre sozinho");
-    await expect(card.getByRole("note")).toContainText("alcançar");
+    await expect(card.locator(".fwd-sum")).toContainText("GatewayPorts");
+    await expect(card.getByRole("note")).toContainText("alcança");
     await dlg.getByRole("button", { name: "Salvar" }).click();
     await expect.poll(async () => (await savedForwards(page, "web-01")).length).toBe(2);
     expect((await savedForwards(page, "web-01"))[0]).toMatchObject({ kind: "remote", bind_port: 9000, dest_host: "localhost", dest_port: 3000 });
@@ -3234,6 +3237,25 @@ try {
     await expect(row).toHaveAttribute("data-state", "ok");
     await expect(row).toContainText("Escutando no servidor");
     await expect(badge).toHaveText(/2\/2/);
+  });
+
+  await scenario("túnel remoto: escuta em 0.0.0.0 grava o bind_host e pede confirmação ao abrir", async (page) => {
+    const dlg = await editConn(page, "web-01", "Túneis");
+    await addTunnel(dlg, 1, "Remoto", "9090", "localhost", "3000", "0.0.0.0");
+    const card = dlg.getByRole("group", { name: "Túnel 1" });
+    await expect(card.locator(".fwd-sum")).toContainText("0.0.0.0:9090");
+    await dlg.getByRole("button", { name: "Salvar" }).click();
+    await expect.poll(async () => (await savedForwards(page, "web-01")).length).toBe(1);
+    expect((await savedForwards(page, "web-01"))[0]).toMatchObject({ kind: "remote", bind_port: 9090, bind_host: "0.0.0.0", dest_host: "localhost", dest_port: 3000 });
+    await openSession(page, "web-01");
+    await page.locator(".fwd-badge").click();
+    const panel = page.getByRole("dialog", { name: "Túneis da sessão" });
+    await expect(panel.locator("li").first()).toContainText("servidor 0.0.0.0:9090 → localhost:3000");
+    await panel.getByRole("button", { name: /Abrir o túnel servidor 0\.0\.0\.0:9090/ }).click();
+    const ask = page.getByRole("alertdialog", { name: "Abrir túnel remoto?" });
+    await expect(ask).toContainText("0.0.0.0:9090");
+    await ask.getByRole("button", { name: "Abrir túnel" }).click();
+    await expect(panel.locator("li").first()).toHaveAttribute("data-state", "ok");
   });
 
   await scenario("túnel remoto: destino fora deste computador pede confirmação (recusar não abre) e porta ocupada no servidor mostra o erro", async (page) => {
@@ -3274,6 +3296,7 @@ try {
     // remoto: rótulos próprios e aviso; a 9000 do SERVIDOR é outro espaço, então é aceita
     await panel.getByLabel("Tipo do novo túnel").selectOption("remote");
     await expect(panel.getByRole("note")).toContainText("alcançar o destino");
+    await expect(panel.getByLabel("Endereço de escuta no servidor")).toBeVisible();
     await panel.getByLabel("Porta no servidor").fill("9000");
     await panel.getByRole("button", { name: "Abrir túnel" }).click();
     await expect(panel.getByRole("alert")).toContainText("destino");

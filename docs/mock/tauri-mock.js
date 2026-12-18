@@ -299,7 +299,10 @@
     const sameSide = (t) => t !== self && !t.closed && !t.error && (t.forward.kind === "remote") === (f.kind === "remote") && t.forward.bind_port === f.bind_port;
     if (f.kind === "remote") {
       if (s.tunnels.some(sameSide)) return `a porta ${f.bind_port} do servidor já é usada por outro túnel remoto desta sessão`;
-      if (f.bind_port === 22) return `o servidor recusou escutar a porta ${f.bind_port} (ela já está em uso lá ou o encaminhamento remoto está desativado no servidor)`;
+      if (f.bind_port === 22) {
+        const h = (f.bind_host || "").trim() || "127.0.0.1";
+        return `o servidor recusou escutar em ${h}:${f.bind_port} (porta em uso, encaminhamento remoto desativado ou GatewayPorts não permite esse endereço)`;
+      }
       return null;
     }
     return f.bind_port === 22 || s.tunnels.some(sameSide) ? tunnelBusy(f) : null;

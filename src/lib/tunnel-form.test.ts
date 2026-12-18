@@ -19,13 +19,16 @@ describe("formulário de túnel avulso", () => {
   });
 
   it("remoto: textos próprios, mesmo destino obrigatório e o túnel montado com o tipo certo", () => {
-    const remote = { kind: "remote" as const, bindPort: "9000", destHost: "localhost", destPort: "3000" };
+    const remote = { ...EMPTY_TUNNEL_FORM, kind: "remote" as const, bindPort: "9000", destHost: "localhost", destPort: "3000" };
     expect(tunnelFormProblem(remote, [])).toBeNull();
     expect(tunnelFormProblem({ ...remote, bindPort: "" }, [])).toContain("porta no servidor");
     expect(tunnelFormProblem({ ...remote, destHost: "" }, [])).toContain("destino");
     expect(tunnelFormProblem({ ...remote, destPort: "x" }, [])).toContain("porta do destino");
     expect(tunnelFormProblem(remote, [9000])).toContain("servidor já é usada");
     expect(formToForward(remote)).toEqual({ kind: "remote", bind_port: 9000, dest_host: "localhost", dest_port: 3000 });
+    expect(formToForward({ ...remote, bindHost: " 0.0.0.0 " })).toEqual({ kind: "remote", bind_port: 9000, bind_host: "0.0.0.0", dest_host: "localhost", dest_port: 3000 });
+    expect(isSaved({ kind: "remote", bind_port: 9000, dest_host: "localhost", dest_port: 3000 }, [{ kind: "remote", bind_port: 9000, bind_host: "", dest_host: "localhost", dest_port: 3000 }])).toBe(true);
+    expect(isSaved({ kind: "remote", bind_port: 9000, bind_host: "0.0.0.0", dest_host: "localhost", dest_port: 3000 }, [{ kind: "remote", bind_port: 9000, dest_host: "localhost", dest_port: 3000 }])).toBe(false);
   });
 
   it("recusa a porta que outro túnel da sessão já usa", () => {

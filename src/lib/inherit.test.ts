@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   authSummary, completedHost, defaultsFromForm, emptyDefaultsForm, folderPasswordAction, formFromDefaults,
-  describeForward, isLoopbackHost, remoteReachesNetwork, hostPartProblem, inheritedHint, validateConnection, validateForwards, validateDefaultsForm, type DefaultsForm,
+  describeForward, isLoopbackHost, listenHost, remoteBindExposesNetwork, remoteNeedsConfirm, remoteReachesNetwork, hostPartProblem, inheritedHint, validateConnection, validateForwards, validateDefaultsForm, type DefaultsForm,
 } from "./inherit";
 import { isNoop, plural, summaryLines, syncLines } from "./format";
 import { NO_INHERIT, type Connection, type FolderDefaults, type MergeSummary } from "../types";
@@ -253,6 +253,18 @@ describe("resumo da sincronização", () => {
 
 describe("túnel remoto (-R)", () => {
   const remote = { kind: "remote" as const, bind_port: 9000, dest_host: "localhost", dest_port: 3000 };
+
+  it("listenHost usa 127.0.0.1 quando bind_host está vazio e respeita o valor informado", () => {
+    expect(listenHost(remote)).toBe("127.0.0.1");
+    expect(listenHost({ ...remote, bind_host: " 0.0.0.0 " })).toBe("0.0.0.0");
+    expect(describeForward({ ...remote, bind_host: "10.51.195.121" })).toBe("servidor 10.51.195.121:9000 → localhost:3000");
+    expect(remoteBindExposesNetwork(remote)).toBe(false);
+    expect(remoteBindExposesNetwork({ ...remote, bind_host: "0.0.0.0" })).toBe(true);
+    expect(remoteNeedsConfirm(remote)).toBe(false);
+    expect(remoteNeedsConfirm({ ...remote, bind_host: "0.0.0.0" })).toBe(true);
+    expect(remoteNeedsConfirm({ ...remote, dest_host: "192.168.0.10" })).toBe(true);
+  });
+
 
   it("descreve o caminho do servidor até o destino daqui", () => {
     expect(describeForward(remote)).toBe("servidor 127.0.0.1:9000 → localhost:3000");
