@@ -821,12 +821,13 @@ async fn a_remote_tunnel_starts_closed_carries_traffic_and_reports_server_refusa
         TcpStream::connect(("127.0.0.1", rport)).await.is_err(),
         "o servidor soltou a porta"
     );
+    // A conexão em curso termina (EOF). O eco do `x` enviado antes pode ou não chegar primeiro: não é o que se testa.
     let mut rest = Vec::new();
-    let n = tokio::time::timeout(std::time::Duration::from_secs(5), c.read_to_end(&mut rest))
+    tokio::time::timeout(std::time::Duration::from_secs(5), c.read_to_end(&mut rest))
         .await
         .expect("a conexão em curso devia cair")
-        .unwrap_or(0);
-    assert_eq!(n, 0);
+        .ok();
+    assert!(rest.is_empty() || rest == b"x", "{rest:?}");
 
     // Porta já ocupada no servidor: erro claro na lista, sem derrubar a sessão. Depois de livre, reabre.
     let squat = TcpListener::bind(("127.0.0.1", rport)).await.unwrap();
@@ -852,6 +853,46 @@ async fn a_remote_tunnel_starts_closed_carries_traffic_and_reports_server_refusa
         .unwrap()
         .contains("outro túnel remoto"));
 
+    tx.send(Input::Close).unwrap();
+}
+
+/// Com `GatewayPorts no` (padrão do sshd), pedir `0.0.0.0` NÃO dá erro: o servidor ignora o endereço e escuta só em
+/// loopback. O app não tem como saber; por isso a documentação e a confirmação não prometem exposição.
+#[tokio::test]
+#[ignore]
+async fn a_remote_bind_host_of_all_interfaces_is_silently_loopback_only_without_gatewayports() {
+    use ssh_remote_lib::model::{Forward, ForwardKind};
+    use tokio::net::TcpStream;
+
+    let port = free_port();
+    let mut t = target(Some(fp()));
+    t.forwards = vec![Forward {
+        kind: ForwardKind::Remote,
+        bind_port: port,
+        bind_host: "0.0.0.0".into(),
+        dest_host: "127.0.0.1".into(),
+        dest_port: free_port(),
+    }];
+    let (otx, mut orx) = mpsc::unbounded_channel();
+    let tx = open_shell(t, 80, 24, otx).await.unwrap();
+    let _ = next_forward_status(&mut orx).await; // começa fechado
+    tx.send(Input::TunnelReopen(0)).unwrap();
+    let st = next_forward_status(&mut orx).await;
+    assert!(st[0].error.is_none() && !st[0].closed, "{:?}", st[0].error);
+    assert!(TcpStream::connect(("127.0.0.1", port)).await.is_ok());
+    // Um endereço não-loopback desta máquina (se houver) NÃO alcança a porta: o sshd escutou só em loopback.
+    let lan = std::net::UdpSocket::bind("0.0.0.0:0")
+        .and_then(|s| s.connect("192.0.2.1:9").map(|_| s))
+        .and_then(|s| s.local_addr())
+        .map(|a| a.ip())
+        .ok()
+        .filter(|ip| !ip.is_loopback() && !ip.is_unspecified());
+    if let Some(ip) = lan {
+        assert!(
+            TcpStream::connect((ip, port)).await.is_err(),
+            "sem GatewayPorts o sshd não deveria escutar em {ip}"
+        );
+    }
     tx.send(Input::Close).unwrap();
 }
 
