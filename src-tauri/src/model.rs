@@ -144,6 +144,16 @@ impl Forward {
         }
     }
 
+    /// O endereço de escuta do túnel remoto é aceitável? Vazio vale (= 127.0.0.1). Aceita nome de host ou IP
+    /// (`localhost`, `0.0.0.0`, `::`, `[::1]`, `10.0.0.5`, `*`): só letras, dígitos e `. : _ - [ ] *`, até 253.
+    fn bind_host_ok(&self) -> bool {
+        let h = self.bind_host.trim();
+        h.is_empty()
+            || (h.len() <= 253
+                && h.chars()
+                    .all(|c| c.is_ascii_alphanumeric() || ".:_-[]*".contains(c)))
+    }
+
     /// Erro de configuração (texto para o usuário) ou `None` se o túnel é válido.
     pub fn validate(&self) -> Option<String> {
         if self.bind_port == 0 {
@@ -152,6 +162,12 @@ impl Forward {
             } else {
                 "a porta local do túnel deve ser entre 1 e 65535".into()
             });
+        }
+        if self.kind == ForwardKind::Remote && !self.bind_host_ok() {
+            return Some(format!(
+                "o endereço de escuta do túnel remoto da porta {} é inválido (use um nome ou IP, como 127.0.0.1 ou 0.0.0.0)",
+                self.bind_port
+            ));
         }
         if self.kind != ForwardKind::Dynamic {
             if self.dest_host.trim().is_empty() {

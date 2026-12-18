@@ -522,6 +522,33 @@ mod tests {
         let mut exposed = remote.clone();
         exposed.bind_host = "0.0.0.0".into();
         assert_eq!(exposed.listen_host(), "0.0.0.0");
+        for ok in [
+            "localhost",
+            "0.0.0.0",
+            "::",
+            "[::1]",
+            "10.0.0.5",
+            "*",
+            " 127.0.0.1 ",
+            "",
+        ] {
+            let mut f = remote.clone();
+            f.bind_host = ok.into();
+            assert_eq!(f.validate(), None, "{ok:?} deveria valer");
+        }
+        for bad in ["a b", "0.0.0.0;x", "ho\nst", "a/b", "é", &"a".repeat(254)] {
+            let mut f = remote.clone();
+            f.bind_host = bad.into();
+            assert!(
+                f.validate().unwrap().contains("endereço de escuta"),
+                "{bad:?} deveria ser recusado"
+            );
+        }
+        // Nos outros tipos o campo é ignorado (não derruba um túnel local por um valor que não usa).
+        let mut local = remote.clone();
+        local.kind = ForwardKind::Local;
+        local.bind_host = "a b".into();
+        assert_eq!(local.validate(), None);
         let mut f = remote.clone();
         f.bind_port = 0;
         assert!(f.validate().unwrap().contains("remoto"));
