@@ -133,24 +133,53 @@ export function inheritedTitle<T>(view: Resolved<T> | null | undefined): string 
 export const viewField = <K extends keyof FolderView>(view: FolderView | null, key: K): FolderView[K] | null =>
   view ? view[key] : null;
 
-/**
- * Valida o formulário de conexão. `inheritsUser`: o usuário virá de uma pasta que o define, então
- * o campo próprio pode ficar vazio. Porta herdada também dispensa a porta própria.
- */
-/** Texto curto de um túnel (ex.: «127.0.0.1:8080 → db:5432» ou «SOCKS5 em 127.0.0.1:1080»). */
-export function describeForward(f: Forward): string {
-  return f.kind === "dynamic" ? `SOCKS5 em 127.0.0.1:${f.bind_port}` : `127.0.0.1:${f.bind_port} → ${f.dest_host ?? ""}:${f.dest_port ?? ""}`;
+/** Endereço de escuta no servidor para túnel remoto (vazio/ausente → 127.0.0.1). */
+export function listenHost(f: Forward): string {
+  const h = (f.bind_host ?? "").trim();
+  return h || "127.0.0.1";
 }
 
-/** Erro de configuração dos túneis (texto para o usuário) ou null. */
+/** Texto curto de um túnel (ex.: «127.0.0.1:8080 → db:5432», «SOCKS5 em 127.0.0.1:1080» ou «servidor 127.0.0.1:9000 → localhost:3000»). */
+export function describeForward(f: Forward): string {
+  if (f.kind === "dynamic") return `SOCKS5 em 127.0.0.1:${f.bind_port}`;
+  const dest = `${f.dest_host ?? ""}:${f.dest_port ?? ""}`;
+  return f.kind === "remote" ? `servidor ${listenHost(f)}:${f.bind_port} → ${dest}` : `127.0.0.1:${f.bind_port} → ${dest}`;
+}
+
+/** O endereço é deste próprio computador (localhost, 127.x.x.x, ::1)? */
+export function isLoopbackHost(host: string | undefined): boolean {
+  const h = (host ?? "").trim().toLowerCase().replace(/^\[|\]$/g, "");
+  return h === "localhost" || h === "::1" || /^127(\.\d{1,3}){3}$/.test(h);
+}
+
+/** Um túnel remoto cujo destino não é este computador: o servidor passará a alcançar a rede daqui (pede confirmação). */
+export const remoteReachesNetwork = (f: Forward): boolean => f.kind === "remote" && !isLoopbackHost(f.dest_host);
+
+/** Túnel remoto cuja escuta no servidor não é só localhost (0.0.0.0, IP, etc.): a porta fica alcançável de fora. */
+export const remoteBindExposesNetwork = (f: Forward): boolean => f.kind === "remote" && !isLoopbackHost(listenHost(f));
+
+/** Precisa confirmar antes de abrir: destino fora do loopback ou escuta exposta no servidor. */
+export const remoteNeedsConfirm = (f: Forward): boolean => remoteReachesNetwork(f) || remoteBindExposesNetwork(f);
+
+/** O endereço de escuta aceita nome ou IP (letras, dígitos e `. : _ - [ ] *`, até 253); vazio vale (= 127.0.0.1). */
+export const bindHostOk = (h: string | undefined): boolean => {
+  const t = (h ?? "").trim();
+  return t === "" || (t.length <= 253 && /^[A-Za-z0-9._:\-[\]*]+$/.test(t));
+};
+
+/** Erro de configuração dos túneis (texto para o usuário) ou null. A porta local (local e SOCKS5) e a do servidor (remoto) são espaços separados. */
 export function validateForwards(list: Forward[] | undefined): string | null {
-  const seen = new Set<number>();
+  const seenLocal = new Set<number>();
+  const seenRemote = new Set<number>();
   const portOk = (n: unknown) => Number.isInteger(n) && (n as number) >= 1 && (n as number) <= 65535;
   for (const f of list ?? []) {
-    if (!portOk(f.bind_port)) return "Túnel: a porta local deve ser entre 1 e 65535";
-    if (seen.has(f.bind_port)) return `Túnel: a porta local ${f.bind_port} aparece em mais de um túnel`;
+    const remote = f.kind === "remote";
+    if (!portOk(f.bind_port)) return remote ? "Túnel remoto: a porta no servidor deve ser entre 1 e 65535" : "Túnel: a porta local deve ser entre 1 e 65535";
+    const seen = remote ? seenRemote : seenLocal;
+    if (seen.has(f.bind_port)) return remote ? `Túnel remoto: a porta ${f.bind_port} do servidor aparece em mais de um túnel` : `Túnel: a porta local ${f.bind_port} aparece em mais de um túnel`;
     seen.add(f.bind_port);
-    if (f.kind === "local") {
+    if (remote && !bindHostOk(f.bind_host)) return `Túnel remoto da porta ${f.bind_port}: o endereço de escuta é inválido (use um nome ou IP, como 127.0.0.1 ou 0.0.0.0)`;
+    if (f.kind !== "dynamic") {
       if (!(f.dest_host ?? "").trim()) return `Túnel da porta ${f.bind_port}: informe o host de destino`;
       if (!portOk(f.dest_port)) return `Túnel da porta ${f.bind_port}: a porta de destino deve ser entre 1 e 65535`;
     }
@@ -158,6 +187,10 @@ export function validateForwards(list: Forward[] | undefined): string | null {
   return null;
 }
 
+/**
+ * Valida o formulário de conexão. `inheritsUser`: o usuário virá de uma pasta que o define, então
+ * o campo próprio pode ficar vazio. Porta herdada também dispensa a porta própria.
+ */
 export function validateConnection(c: Connection, inheritsUser = false): string | null {
   const inh = c.inherit ?? NO_INHERIT;
   if (!c.name.trim()) return "Informe um nome";

@@ -48,6 +48,7 @@ npx tsx docs/status.ts                                                          
 ## Regras do projeto
 
 - **Nada é executado no servidor sem ação explícita do usuário.** O aplicativo não roda comandos no host por conta própria: só o que o usuário digita, o script de inicialização que ele escreveu e as operações de SFTP que ele aciona. Uma funcionalidade nova que escreva no host precisa de confirmação clara e dizer o que vai acontecer.
+- **Túnel remoto (`-R`) é a exceção que muda o servidor, e por isso é explícito.** Ele faz o servidor escutar uma porta e alcançar algo deste computador: nunca abre sozinho (os salvos começam **fechados** até o usuário abri-los), pede confirmação quando o destino não é este computador **ou** a escuta no servidor (`bind_host`) não é só localhost, e o app só atende portas que o usuário abriu, sempre indo ao destino que ele registrou (nunca a um que o servidor peça). Qualquer mudança nessa parte mantém essas três travas.
 - **Segredos:** senhas só no cofre; nunca em arquivos de configuração, logs ou mensagens de erro. Importações de terceiros **nunca** trazem scripts, e arquivos de tema são **só dados** (cores validadas).
 - **Dados reais não entram no repositório.** Para exemplos e testes use dados fictícios em `tests/fixtures/` (o `.gitignore` já protege exports do mRemoteNG na raiz).
 - **Rust:** `cargo clippy -D warnings` limpo e sem `unwrap` em dados externos. **Frontend:** regras de negócio em funções puras em `src/lib` com testes.

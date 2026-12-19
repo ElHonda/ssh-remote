@@ -6,7 +6,7 @@ import { openSession, ready, treeRow } from "../lib/actions";
 const chapter: Chapter = {
   id: "tuneis",
   title: "Túneis (port forwarding)",
-  intro: `Precisa acessar um banco de dados, um painel web ou outro serviço que só o servidor enxerga? Um **túnel** leva uma porta do **seu computador** até lá, pela própria conexão SSH. Os túneis ficam salvos **na conexão**, abrem **junto com a sessão** e fecham quando ela termina. O aplicativo **não executa nada no servidor**: só abre os canais do SSH.`,
+  intro: `Precisa acessar um banco de dados, um painel web ou outro serviço que só o servidor enxerga? Um **túnel** leva uma porta do **seu computador** até lá, pela própria conexão SSH. Os túneis ficam salvos **na conexão**, abrem **junto com a sessão** e fecham quando ela termina (os **remotos** só abrem quando você pedir). O aplicativo **não executa nada no servidor**: só abre os canais do SSH.`,
   async run(m) {
     const page = await m.open(labSeed());
     await ready(page);
@@ -89,6 +89,28 @@ const chapter: Chapter = {
       notes: [
         { kind: "atencao", text: "Um túnel **avulso some** quando a sessão acaba ou **reconecta** (o app só reabre sozinho os túneis **salvos**). Use **Salvar** para guardá-lo na conexão." },
         { kind: "dica", text: "Uma porta já usada por outro túnel da sessão é recusada no formulário; se o sistema já a usa, o túnel aparece na lista com o erro, e **Reabrir** tenta de novo." },
+      ],
+    });
+
+    // Túnel remoto (-R): o servidor escuta e leva a um destino daqui.
+    await panel.getByLabel("Tipo do novo túnel").selectOption("remote");
+    await panel.getByLabel("Endereço de escuta no servidor").fill("127.0.0.1");
+    await panel.getByLabel("Porta no servidor").fill("9000");
+    await panel.getByLabel("Destino neste computador").fill("localhost");
+    await panel.getByLabel("Porta do destino").fill("3000");
+    await m.step(page, {
+      title: "Túnel remoto (-R): o caminho inverso",
+      text: `O **Remoto** faz o contrário: é o **servidor** que passa a escutar uma porta e **leva cada conexão a um destino do seu computador**, por exemplo, para o servidor acessar um sistema que roda na sua máquina em \`localhost:3000\`. Escolha **Remoto**, o **endereço de escuta no servidor** (vazio ou \`127.0.0.1\` = só o próprio servidor; \`0.0.0.0\` = todas as interfaces), a **porta no servidor** e o **destino neste computador**. Quem conectar nesse endereço:porta **do servidor** chega no destino **daqui**.`,
+      shot: "remoto",
+      crop: page.locator(".pane").first(),
+      callouts: [
+        { target: panel.getByLabel("Tipo do novo túnel"), at: "tl", label: "**Remoto**: o servidor escuta." },
+        { target: panel.getByLabel("Endereço de escuta no servidor"), at: "tl", label: "Onde o **servidor** escuta (\`127.0.0.1\` ou \`0.0.0.0\`)." },
+        { target: panel.getByLabel("Porta no servidor"), at: "tl", label: "A porta que o **servidor** vai abrir." },
+      ],
+      notes: [
+        { kind: "atencao", text: "O túnel remoto **muda o servidor** (ele passa a escutar uma porta) e deixa quem alcança essa escuta **chegar ao destino a partir do seu computador**. Por isso ele **nunca abre sozinho**: os remotos salvos na conexão ficam **fechados** até você clicar em **Abrir** na lista, e o aplicativo **pergunta antes** se o destino não for este computador (`localhost`) ou se a escuta não for só localhost (`0.0.0.0`, IP…). Use só com servidores em que você confia." },
+        { kind: "dica", text: "O servidor precisa permitir o encaminhamento remoto (`AllowTcpForwarding`, ligado por padrão). Escuta fora de localhost (`0.0.0.0` ou o IP da máquina) só funciona com `GatewayPorts clientspecified` (ou `yes`) no sshd: **sem isso o servidor ignora o endereço e escuta só em localhost**. Com um **IP específico** o aplicativo confere pelo próprio túnel e, se o servidor não escuta ali, fecha o túnel e mostra o motivo; com `0.0.0.0` ele não tem como saber (o endereço da máquina é desconhecido) e o túnel abre com o aviso. Se a porta já estiver em uso ou ele recusar, a lista mostra o erro. A porta do servidor é independente das portas daqui: um remoto e um local podem usar o mesmo número." },
       ],
     });
   },

@@ -483,18 +483,21 @@ async fn local_and_dynamic_forwards_carry_traffic_and_close_with_the_session() {
         Forward {
             kind: ForwardKind::Local,
             bind_port: lport,
+            bind_host: String::new(),
             dest_host: "127.0.0.1".into(),
             dest_port: echo_port,
         },
         Forward {
             kind: ForwardKind::Dynamic,
             bind_port: dport,
+            bind_host: String::new(),
             dest_host: String::new(),
             dest_port: 0,
         },
         Forward {
             kind: ForwardKind::Dynamic,
             bind_port: busy_port,
+            bind_host: String::new(),
             dest_host: String::new(),
             dest_port: 0,
         },
@@ -589,6 +592,7 @@ async fn a_tunnel_can_be_closed_and_reopened_without_touching_the_others_or_the_
     let local = |port| Forward {
         kind: ForwardKind::Local,
         bind_port: port,
+        bind_host: String::new(),
         dest_host: "127.0.0.1".into(),
         dest_port: echo_port,
     };
@@ -684,6 +688,7 @@ async fn an_adhoc_tunnel_opens_on_a_live_session_and_reports_bad_ones() {
     t.forwards = vec![Forward {
         kind: ForwardKind::Dynamic,
         bind_port: saved_port,
+        bind_host: String::new(),
         dest_host: String::new(),
         dest_port: 0,
     }];
@@ -697,6 +702,7 @@ async fn an_adhoc_tunnel_opens_on_a_live_session_and_reports_bad_ones() {
     let local = |bind_port| Forward {
         kind: ForwardKind::Local,
         bind_port,
+        bind_host: String::new(),
         dest_host: "127.0.0.1".into(),
         dest_port: echo_port,
     };
@@ -736,6 +742,265 @@ async fn an_adhoc_tunnel_opens_on_a_live_session_and_reports_bad_ones() {
     }
     tokio::time::sleep(std::time::Duration::from_millis(300)).await;
     assert!(TcpStream::connect(("127.0.0.1", saved_port)).await.is_err());
+}
+
+/// Túnel remoto (-R) contra o sshd local: o servidor (esta mesma máquina) escuta e leva ao eco local.
+#[tokio::test]
+#[ignore]
+async fn a_remote_tunnel_starts_closed_carries_traffic_and_reports_server_refusals() {
+    use ssh_remote_lib::model::{Forward, ForwardKind};
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::net::{TcpListener, TcpStream};
+
+    let echo = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let echo_port = echo.local_addr().unwrap().port();
+    tokio::spawn(async move {
+        loop {
+            let (mut s, _) = echo.accept().await.unwrap();
+            tokio::spawn(async move {
+                let mut buf = [0u8; 256];
+                while let Ok(n) = s.read(&mut buf).await {
+                    if n == 0 || s.write_all(&buf[..n]).await.is_err() {
+                        break;
+                    }
+                }
+            });
+        }
+    });
+    let remote = |port: u16, dest: u16| Forward {
+        kind: ForwardKind::Remote,
+        bind_port: port,
+        bind_host: String::new(),
+        dest_host: "127.0.0.1".into(),
+        dest_port: dest,
+    };
+    let (rport, dead_port) = (free_port(), free_port());
+    let mut t = target(Some(fp()));
+    t.forwards = vec![remote(rport, echo_port), remote(dead_port, free_port())];
+    let (otx, mut orx) = mpsc::unbounded_channel();
+    let tx = open_shell(t, 80, 24, otx).await.unwrap();
+
+    // Os remotos salvos NÃO abrem sozinhos: o servidor não escuta nada até o usuário abrir.
+    let st = next_forward_status(&mut orx).await;
+    assert!(st.iter().all(|s| s.closed && s.error.is_none() && !s.adhoc));
+    assert!(TcpStream::connect(("127.0.0.1", rport)).await.is_err());
+
+    // Abrir: o servidor passa a escutar e leva ao destino local.
+    tx.send(Input::TunnelReopen(0)).unwrap();
+    let st = next_forward_status(&mut orx).await;
+    assert!(!st[0].closed && st[0].error.is_none());
+    assert!(st[1].closed);
+    let mut c = TcpStream::connect(("127.0.0.1", rport)).await.unwrap();
+    c.write_all(b"ola-R").await.unwrap();
+    let mut b = [0u8; 5];
+    c.read_exact(&mut b).await.unwrap();
+    assert_eq!(&b, b"ola-R");
+
+    // Destino inexistente: o servidor aceita e fecha a conexão, e a sessão segue de pé.
+    tx.send(Input::TunnelReopen(1)).unwrap();
+    let st = next_forward_status(&mut orx).await;
+    assert!(st[1].error.is_none());
+    let mut d = TcpStream::connect(("127.0.0.1", dead_port)).await.unwrap();
+    let mut rest = Vec::new();
+    let n = tokio::time::timeout(std::time::Duration::from_secs(5), d.read_to_end(&mut rest))
+        .await
+        .expect("a conexão sem destino devia fechar")
+        .unwrap_or(0);
+    assert_eq!(n, 0);
+    assert!(
+        c.write_all(b"x").await.is_ok(),
+        "a conexão boa não foi afetada"
+    );
+
+    // Fechar: o servidor solta a porta e a conexão em curso cai.
+    tx.send(Input::TunnelClose(0)).unwrap();
+    let st = next_forward_status(&mut orx).await;
+    assert!(st[0].closed);
+    tokio::time::sleep(std::time::Duration::from_millis(400)).await;
+    assert!(
+        TcpStream::connect(("127.0.0.1", rport)).await.is_err(),
+        "o servidor soltou a porta"
+    );
+    // A conexão em curso termina (EOF). O eco do `x` enviado antes pode ou não chegar primeiro: não é o que se testa.
+    let mut rest = Vec::new();
+    tokio::time::timeout(std::time::Duration::from_secs(5), c.read_to_end(&mut rest))
+        .await
+        .expect("a conexão em curso devia cair")
+        .ok();
+    assert!(rest.is_empty() || rest == b"x", "{rest:?}");
+
+    // Porta já ocupada no servidor: erro claro na lista, sem derrubar a sessão. Depois de livre, reabre.
+    let squat = TcpListener::bind(("127.0.0.1", rport)).await.unwrap();
+    tx.send(Input::TunnelReopen(0)).unwrap();
+    let st = next_forward_status(&mut orx).await;
+    assert!(
+        st[0].error.as_deref().unwrap().contains("recusou"),
+        "{:?}",
+        st[0].error
+    );
+    drop(squat);
+    tx.send(Input::TunnelReopen(0)).unwrap();
+    let st = next_forward_status(&mut orx).await;
+    assert!(st[0].error.is_none() && !st[0].closed);
+
+    // Dois remotos na mesma porta do servidor: o segundo é recusado localmente.
+    tx.send(Input::TunnelOpen(remote(rport, echo_port)))
+        .unwrap();
+    let st = next_forward_status(&mut orx).await;
+    assert!(st[2]
+        .error
+        .as_deref()
+        .unwrap()
+        .contains("outro túnel remoto"));
+
+    tx.send(Input::Close).unwrap();
+}
+
+/// Com `GatewayPorts no`, pedir um IP específico (aqui 127.0.0.2) faz o sshd responder «ok» e escutar só em
+/// 127.0.0.1. O app confere pelo próprio canal, fecha o túnel e explica; o destino nunca é tocado pela conferência.
+#[tokio::test]
+#[ignore]
+async fn a_remote_bind_to_a_specific_ip_is_checked_and_closed_when_the_server_ignores_it() {
+    use ssh_remote_lib::model::{Forward, ForwardKind};
+    use tokio::net::TcpStream;
+
+    use tokio::net::TcpListener;
+    // «destino» que conta conexões: a conferência não pode chegar nele.
+    let dest = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let dest_port = dest.local_addr().unwrap().port();
+    let hits = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let h2 = hits.clone();
+    tokio::spawn(async move {
+        while dest.accept().await.is_ok() {
+            h2.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        }
+    });
+
+    let port = free_port();
+    let mut t = target(Some(fp()));
+    t.forwards = vec![Forward {
+        kind: ForwardKind::Remote,
+        bind_port: port,
+        bind_host: "127.0.0.2".into(),
+        dest_host: "127.0.0.1".into(),
+        dest_port,
+    }];
+    let (otx, mut orx) = mpsc::unbounded_channel();
+    let tx = open_shell(t, 80, 24, otx).await.unwrap();
+    let _ = next_forward_status(&mut orx).await; // começa fechado
+    tx.send(Input::TunnelReopen(0)).unwrap();
+    let st = next_forward_status(&mut orx).await;
+    let err = st[0].error.as_deref().unwrap_or_default();
+    assert!(
+        err.contains("GatewayPorts") && err.contains("127.0.0.2"),
+        "{err:?}"
+    );
+    assert!(!st[0].closed);
+    // o túnel foi cancelado no servidor: nada escuta mais na porta
+    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+    assert!(TcpStream::connect(("127.0.0.1", port)).await.is_err());
+    assert_eq!(
+        hits.load(std::sync::atomic::Ordering::SeqCst),
+        0,
+        "a conferência não toca o destino"
+    );
+    tx.send(Input::Close).unwrap();
+}
+
+/// Num sshd com `GatewayPorts clientspecified`, o mesmo pedido (127.0.0.2) é respeitado: a conferência passa, o túnel
+/// fica aberto e leva tráfego pelo IP pedido, sem que a sondagem apareça como conexão ao destino.
+#[tokio::test]
+#[ignore]
+async fn a_remote_bind_to_a_specific_ip_stays_open_when_the_server_honours_gatewayports() {
+    use ssh_remote_lib::model::{Forward, ForwardKind};
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::net::{TcpListener, TcpStream};
+
+    let echo = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let echo_port = echo.local_addr().unwrap().port();
+    let accepted = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let a2 = accepted.clone();
+    tokio::spawn(async move {
+        while let Ok((mut s, _)) = echo.accept().await {
+            a2.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            tokio::spawn(async move {
+                let mut b = [0u8; 16];
+                while let Ok(n) = s.read(&mut b).await {
+                    if n == 0 || s.write_all(&b[..n]).await.is_err() {
+                        break;
+                    }
+                }
+            });
+        }
+    });
+
+    let port = free_port();
+    let mut t = target(Some(fp()));
+    t.port = std::env::var("SSHR_TEST_PORT_GW").unwrap().parse().unwrap();
+    t.forwards = vec![Forward {
+        kind: ForwardKind::Remote,
+        bind_port: port,
+        bind_host: "127.0.0.2".into(),
+        dest_host: "127.0.0.1".into(),
+        dest_port: echo_port,
+    }];
+    let (otx, mut orx) = mpsc::unbounded_channel();
+    let tx = open_shell(t, 80, 24, otx).await.unwrap();
+    let _ = next_forward_status(&mut orx).await;
+    tx.send(Input::TunnelReopen(0)).unwrap();
+    let st = next_forward_status(&mut orx).await;
+    assert!(st[0].error.is_none() && !st[0].closed, "{:?}", st[0].error);
+    assert_eq!(
+        accepted.load(std::sync::atomic::Ordering::SeqCst),
+        0,
+        "a conferência não toca o destino"
+    );
+    let mut c = TcpStream::connect(("127.0.0.2", port)).await.unwrap();
+    c.write_all(b"ok").await.unwrap();
+    let mut buf = [0u8; 2];
+    c.read_exact(&mut buf).await.unwrap();
+    assert_eq!(&buf, b"ok");
+    tx.send(Input::Close).unwrap();
+}
+
+/// Com `GatewayPorts no` (padrão do sshd), pedir `0.0.0.0` NÃO dá erro: o servidor ignora o endereço e escuta só em
+/// loopback. O app não tem como saber; por isso a documentação e a confirmação não prometem exposição.
+#[tokio::test]
+#[ignore]
+async fn a_remote_bind_host_of_all_interfaces_is_silently_loopback_only_without_gatewayports() {
+    use ssh_remote_lib::model::{Forward, ForwardKind};
+    use tokio::net::TcpStream;
+
+    let port = free_port();
+    let mut t = target(Some(fp()));
+    t.forwards = vec![Forward {
+        kind: ForwardKind::Remote,
+        bind_port: port,
+        bind_host: "0.0.0.0".into(),
+        dest_host: "127.0.0.1".into(),
+        dest_port: free_port(),
+    }];
+    let (otx, mut orx) = mpsc::unbounded_channel();
+    let tx = open_shell(t, 80, 24, otx).await.unwrap();
+    let _ = next_forward_status(&mut orx).await; // começa fechado
+    tx.send(Input::TunnelReopen(0)).unwrap();
+    let st = next_forward_status(&mut orx).await;
+    assert!(st[0].error.is_none() && !st[0].closed, "{:?}", st[0].error);
+    assert!(TcpStream::connect(("127.0.0.1", port)).await.is_ok());
+    // Um endereço não-loopback desta máquina (se houver) NÃO alcança a porta: o sshd escutou só em loopback.
+    let lan = std::net::UdpSocket::bind("0.0.0.0:0")
+        .and_then(|s| s.connect("192.0.2.1:9").map(|_| s))
+        .and_then(|s| s.local_addr())
+        .map(|a| a.ip())
+        .ok()
+        .filter(|ip| !ip.is_loopback() && !ip.is_unspecified());
+    if let Some(ip) = lan {
+        assert!(
+            TcpStream::connect((ip, port)).await.is_err(),
+            "sem GatewayPorts o sshd não deveria escutar em {ip}"
+        );
+    }
+    tx.send(Input::Close).unwrap();
 }
 
 #[tokio::test]

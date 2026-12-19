@@ -79,15 +79,21 @@ export interface Connection {
   startup_script?: string | null;
   /** Esquema de cores do terminal (id embutido ou `ext:<nome>`); ausente = o das Preferências (em pasta: a pasta não define). */
   terminal_scheme?: string | null;
-  /** Túneis (port forwarding) desta conexão; abrem com a sessão. Não são herdados nem importados. */
+  /** Túneis (port forwarding) desta conexão; abrem com a sessão (os remotos só quando o usuário os abre). Não são herdados nem importados. */
   forwards?: Forward[];
 }
 
-/** Túnel local (-L: porta local → host:porta visto pelo servidor) ou dinâmico (-D: proxy SOCKS5 local). */
+/**
+ * Túnel local (-L: porta local → host:porta visto pelo servidor), dinâmico (-D: proxy SOCKS5 local) ou remoto
+ * (-R: o SERVIDOR escuta uma porta e leva cada conexão a um destino deste computador).
+ */
 export interface Forward {
-  kind: "local" | "dynamic";
-  /** Porta onde escuta em 127.0.0.1. */
+  kind: "local" | "dynamic" | "remote";
+  /** Porta onde escuta: neste computador (local, dinâmico) ou no servidor (remoto). */
   bind_port: number;
+  /** Endereço de escuta no servidor (só remoto). Vazio/ausente = 127.0.0.1. */
+  bind_host?: string;
+  /** Destino: visto pelo servidor (local) ou por este computador (remoto). */
   dest_host?: string;
   dest_port?: number;
 }

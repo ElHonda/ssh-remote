@@ -8,7 +8,7 @@ SSHD=${SSHD:-$(command -v sshd || echo /usr/sbin/sshd)}
 
 PORT=${SSHR_TEST_PORT:-2222}
 DIR=$(mktemp -d)
-trap '[ -f "$DIR/sshd.pid" ] && kill "$(cat "$DIR/sshd.pid")" 2>/dev/null; [ -n "${SSH_AGENT_PID:-}" ] && kill "$SSH_AGENT_PID" 2>/dev/null; rm -rf "$DIR"' EXIT
+trap '[ -f "$DIR/sshd.pid" ] && kill "$(cat "$DIR/sshd.pid")" 2>/dev/null; [ -f "$DIR/sshd-gw.pid" ] && kill "$(cat "$DIR/sshd-gw.pid")" 2>/dev/null; [ -n "${SSH_AGENT_PID:-}" ] && kill "$SSH_AGENT_PID" 2>/dev/null; rm -rf "$DIR"' EXIT
 
 ssh-keygen -q -t ed25519 -N "" -f "$DIR/hostkey"
 ssh-keygen -q -t ed25519 -N "" -f "$DIR/client"
@@ -30,6 +30,11 @@ Subsystem sftp ${SFTP_SERVER:-$(ls /usr/lib/openssh/sftp-server /usr/lib/ssh/sft
 CFG
 
 "$SSHD" -f "$DIR/sshd_config" -E "$DIR/sshd.log"
+# Segundo sshd, igual mas com GatewayPorts clientspecified (testa a escuta em IP específico que o servidor respeita).
+PORT_GW=$((PORT + 1))
+sed -e "s/^Port .*/Port $PORT_GW/" -e "s#^PidFile .*#PidFile $DIR/sshd-gw.pid#" "$DIR/sshd_config" > "$DIR/sshd_config_gw"
+echo "GatewayPorts clientspecified" >> "$DIR/sshd_config_gw"
+"$SSHD" -f "$DIR/sshd_config_gw" -E "$DIR/sshd-gw.log"
 sleep 1
 
 # Agente efêmero só com a chave sem passphrase.
@@ -37,6 +42,7 @@ eval "$(ssh-agent -s)" > /dev/null
 ssh-add -q "$DIR/client"
 
 export SSHR_TEST_PORT=$PORT
+export SSHR_TEST_PORT_GW=$PORT_GW
 export SSHR_TEST_KEY_ENC="$DIR/client_enc"
 export SSHR_TEST_KEY="$DIR/client"
 export SSHR_TEST_FP=$(ssh-keygen -lf "$DIR/hostkey.pub" | awk '{print $2}')

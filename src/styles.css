@@ -699,3 +699,4 @@ button.fwd-badge { font-family: inherit; cursor: pointer; }
 .tunnel-new-row input.port { flex: 0 0 72px; }
 .tunnel-new .error { margin: 0; font-size: 11px; }
 .tunnel-new > button { align-self: flex-end; }
+.fwd-warn { margin: 0; color: var(--warn); }
