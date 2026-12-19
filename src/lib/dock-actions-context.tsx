@@ -1,4 +1,5 @@
 import { createContext, useContext } from "react";
+import type { Forward } from "../types";
 
 /** Ações da área de painéis que o cabeçalho e as abas (dockview) precisam chamar no App. */
 export interface DockActions {
@@ -26,8 +27,12 @@ export interface DockActions {
   schemeOf: (connId: string) => string;
   /** Dá à aba o nome digitado (em branco volta ao nome da conexão). */
   renameTab: (panelId: string, input: string) => void;
+  /** Túneis salvos na conexão. */
+  savedForwards: (connId: string) => Forward[] | undefined;
+  /** Grava um túnel (aberto só para a sessão) na conexão. Devolve o motivo se não der, ou null. */
+  saveForward: (connId: string, forward: Forward) => string | null;
 }
 
 const noop = () => undefined;
-export const DockActionsContext = createContext<DockActions>({ duplicateSession: noop, closeTab: noop, openTabMenu: noop, openTerminalMenu: noop, openBroadcast: noop, openSnippets: noop, notify: noop, popoutOpened: noop, colorOf: () => undefined, schemeOf: () => "", renameTab: noop, prepareConnection: async () => true });
+export const DockActionsContext = createContext<DockActions>({ duplicateSession: noop, closeTab: noop, openTabMenu: noop, openTerminalMenu: noop, openBroadcast: noop, openSnippets: noop, notify: noop, popoutOpened: noop, colorOf: () => undefined, schemeOf: () => "", renameTab: noop, savedForwards: () => undefined, saveForward: () => null, prepareConnection: async () => true });
 export const useDockActions = () => useContext(DockActionsContext);

@@ -46,6 +46,8 @@ class FakeApi implements SessionApi {
   resize(id: string, cols: number, rows: number) { this.resizes.push({ id, cols, rows }); }
   close(id: string) { this.closed.push(id); this.live.delete(id); }
   tunnelCalls: { action: string; id: string; index: number }[] = [];
+  opened: { id: string; forward: unknown }[] = [];
+  tunnelOpen(id: string, forward: unknown) { this.opened.push({ id, forward }); }
   tunnelClose(id: string, index: number) { this.tunnelCalls.push({ action: "close", id, index }); }
   tunnelReopen(id: string, index: number) { this.tunnelCalls.push({ action: "reopen", id, index }); }
   async trustHost(host: string, port: number, fp: string) { this.trusted.push({ host, port, fp }); }
@@ -127,8 +129,8 @@ describe("log da sessão", () => {
 
 describe("túneis da sessão", () => {
   const status: ForwardStatus[] = [
-    { forward: { kind: "local", bind_port: 8080, dest_host: "db", dest_port: 5432 }, error: null, closed: false },
-    { forward: { kind: "dynamic", bind_port: 1080 }, error: "porta em uso", closed: false },
+    { forward: { kind: "local", bind_port: 8080, dest_host: "db", dest_port: 5432 }, error: null, closed: false, adhoc: false },
+    { forward: { kind: "dynamic", bind_port: 1080 }, error: "porta em uso", closed: false, adhoc: false },
   ];
 
   it("repassa o resultado ao abrir e esvazia quando a sessão acaba", async () => {
@@ -162,6 +164,22 @@ describe("túneis da sessão", () => {
     await settle();
     m.c.tunnel("close", 0); // sessão encerrada
     expect(m.api.tunnelCalls).toHaveLength(2);
+  });
+
+  it("o túnel avulso só vai para a sessão conectada", async () => {
+    const m = make();
+    const f = { kind: "dynamic" as const, bind_port: 1080 };
+    m.c.openTunnel(f); // ainda não conectou
+    m.c.start();
+    await settle();
+    m.api.last.resolve();
+    await settle();
+    m.c.openTunnel(f);
+    expect(m.api.opened).toEqual([{ id: m.api.last.sessionId, forward: f }]);
+    m.api.remoteClose(m.api.last, { kind: "exited", code: 0 });
+    await settle();
+    m.c.openTunnel(f);
+    expect(m.api.opened).toHaveLength(1);
   });
 
   it("ignora o resultado de uma sessão que já foi substituída", async () => {

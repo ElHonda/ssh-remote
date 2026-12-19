@@ -1,4 +1,4 @@
-import type { CmdError, ForwardStatus, PromptRequest } from "../types";
+import type { CmdError, Forward, ForwardStatus, PromptRequest } from "../types";
 
 /** Por que a sessão terminou (espelha `CloseInfo` do backend). */
 export type CloseInfo =
@@ -27,6 +27,7 @@ export interface SessionApi {
   resize(sessionId: string, cols: number, rows: number): void;
   close(sessionId: string): void | Promise<void>;
   /** Fecha / reabre um túnel da sessão; a lista nova volta por `onForwards`. */
+  tunnelOpen?(sessionId: string, forward: Forward): void | Promise<void>;
   tunnelClose?(sessionId: string, index: number): void | Promise<void>;
   tunnelReopen?(sessionId: string, index: number): void | Promise<void>;
   trustHost(host: string, port: number, fingerprint: string): Promise<void>;
@@ -153,6 +154,12 @@ export class SessionController {
     if (this.disposed || this.state.phase !== "connected" || !this.current) return false;
     this.api.write(this.current, new TextEncoder().encode(data));
     return true;
+  }
+
+  /** Abre um túnel avulso (vale só para esta sessão) na sessão conectada. */
+  openTunnel(forward: Forward): void {
+    if (this.disposed || this.state.phase !== "connected" || !this.current) return;
+    void this.api.tunnelOpen?.(this.current, forward);
   }
 
   /** Fecha (`close`) ou reabre (`reopen`) o túnel de índice `index` da sessão conectada. */

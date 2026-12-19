@@ -1047,7 +1047,7 @@ try {
   await scenario("botão direito no terminal abre o menu do app (e não o do navegador)", async (page) => {
     await openSession(page, "web-01");
     await termMenu(page);
-    await expect(page.getByRole("menuitem")).toHaveText(["Copiar", "Colar", "Selecionar tudo", "Buscar no terminal (Ctrl+Shift+F)", "Duplicar sessão", "Abrir arquivos desta conexão", "Abrir arquivos na pasta atual do terminal", "Fechar aba"]);
+    await expect(page.getByRole("menuitem")).toHaveText(["Copiar", "Colar", "Selecionar tudo", "Buscar no terminal (Ctrl+Shift+F)", "Duplicar sessão", "Túneis desta sessão…", "Abrir arquivos desta conexão", "Abrir arquivos na pasta atual do terminal", "Fechar aba"]);
     await expect(page.getByRole("menuitem", { name: "Copiar" })).toBeDisabled(); // sem seleção
     await page.keyboard.press("Escape");
     await expect(page.getByRole("menu")).toBeHidden();
@@ -1450,7 +1450,7 @@ try {
       await setMouse(page, label);
       await rightClick(page, true);
       await expect(page.getByRole("menu")).toBeVisible();
-      await expect(page.getByRole("menuitem")).toHaveText(["Copiar", "Colar", "Selecionar tudo", "Buscar no terminal (Ctrl+Shift+F)", "Duplicar sessão", "Abrir arquivos desta conexão", "Abrir arquivos na pasta atual do terminal", "Fechar aba"]);
+      await expect(page.getByRole("menuitem")).toHaveText(["Copiar", "Colar", "Selecionar tudo", "Buscar no terminal (Ctrl+Shift+F)", "Duplicar sessão", "Túneis desta sessão…", "Abrir arquivos desta conexão", "Abrir arquivos na pasta atual do terminal", "Fechar aba"]);
       await page.keyboard.press("Escape");
     }
   });
@@ -3126,6 +3126,84 @@ try {
     // Esc fecha a lista
     await page.keyboard.press("Escape");
     await expect(panel).toHaveCount(0);
+  });
+
+  await scenario("túneis avulsos: abre pelo menu do terminal (sem túneis salvos), valida o formulário e some o erro ao corrigir", async (page) => {
+    await openSession(page, "web-01");
+    await expect(page.locator(".fwd-badge")).toHaveCount(0); // sem túneis salvos não há selo
+    await page.locator(".xterm").last().click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Túneis desta sessão…" }).click();
+    const panel = page.getByRole("dialog", { name: "Túneis da sessão" });
+    await expect(panel).toContainText("Nenhum túnel aberto");
+    await panel.getByRole("button", { name: "Abrir túnel" }).click();
+    await expect(panel.getByRole("alert")).toContainText("porta neste computador");
+    await panel.getByLabel("Porta neste computador").fill("8080");
+    await expect(panel.getByRole("alert")).toHaveCount(0); // digitar limpa o aviso
+    await panel.getByRole("button", { name: "Abrir túnel" }).click();
+    await expect(panel.getByRole("alert")).toContainText("endereço do serviço");
+    await panel.getByLabel("Endereço do serviço").fill("db.interno");
+    await panel.getByLabel("Porta do serviço").fill("70000");
+    await panel.getByRole("button", { name: "Abrir túnel" }).click();
+    await expect(panel.getByRole("alert")).toContainText("porta do serviço");
+    expect(await mock<unknown[]>(page, "tunnelOps")).toEqual([]); // nada foi aberto com o formulário inválido
+  });
+
+  await scenario("túneis avulsos: abre local e SOCKS5, aparecem como avulsos, porta repetida é recusada e fechar/reabrir funciona", async (page) => {
+    await openSession(page, "web-01");
+    await page.locator(".xterm").last().click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Túneis desta sessão…" }).click();
+    const panel = page.getByRole("dialog", { name: "Túneis da sessão" });
+    await panel.getByLabel("Porta neste computador").fill("8080");
+    await panel.getByLabel("Endereço do serviço").fill("db.interno");
+    await panel.getByLabel("Porta do serviço").fill("5432");
+    await panel.getByLabel("Porta do serviço").press("Enter"); // Enter também abre
+    await expect(panel.locator("li")).toHaveCount(1);
+    await expect(panel.locator("li").first()).toContainText("127.0.0.1:8080 → db.interno:5432");
+    await expect(panel.locator("li").first()).toContainText("avulso (só esta sessão)");
+    await expect(panel.locator("li").first()).toHaveAttribute("data-state", "ok");
+    await expect(page.locator(".fwd-badge")).toHaveText(/1\/1/); // o selo aparece com o primeiro túnel
+    await expect(panel.getByLabel("Porta neste computador")).toHaveValue(""); // o formulário zera
+    await panel.getByLabel("Tipo do novo túnel").selectOption("dynamic");
+    await expect(panel.getByLabel("Endereço do serviço")).toHaveCount(0);
+    await panel.getByLabel("Porta neste computador").fill("8080"); // já usada por outro túnel da sessão
+    await panel.getByRole("button", { name: "Abrir túnel" }).click();
+    await expect(panel.getByRole("alert")).toContainText("já é usada por outro túnel");
+    await panel.getByLabel("Porta neste computador").fill("1080");
+    await panel.getByRole("button", { name: "Abrir túnel" }).click();
+    await expect(panel.locator("li")).toHaveCount(2);
+    await expect(panel.locator("li").nth(1)).toContainText("SOCKS5 em 127.0.0.1:1080");
+    // porta ocupada de verdade (o simulador trata a 22 assim): a lista mostra o erro e o selo fica vermelho
+    await panel.getByLabel("Porta neste computador").fill("22");
+    await panel.getByRole("button", { name: "Abrir túnel" }).click();
+    await expect(panel.locator("li").nth(2)).toHaveAttribute("data-state", "error");
+    await expect(page.locator(".fwd-badge")).toHaveClass(/bad/);
+    // fechar o primeiro libera a porta 8080 para um novo
+    await panel.getByRole("button", { name: /Fechar o túnel 127\.0\.0\.1:8080/ }).click();
+    await expect(panel.locator("li").first()).toHaveAttribute("data-state", "closed");
+    await panel.getByLabel("Porta neste computador").fill("8080");
+    await panel.getByRole("button", { name: "Abrir túnel" }).click();
+    await expect(panel.locator("li")).toHaveCount(4);
+    expect((await mock<{ op: string }[]>(page, "tunnelOps")).map((o) => o.op)).toEqual(["open", "open", "open", "close", "open"]);
+    // nada disso foi gravado na conexão
+    expect(await savedForwards(page, "web-01")).toEqual([]);
+  });
+
+  await scenario("túneis avulsos: «Salvar» grava o túnel na conexão (uma vez) e o diálogo da conexão passa a mostrá-lo", async (page) => {
+    await openSession(page, "web-01");
+    await page.locator(".xterm").last().click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Túneis desta sessão…" }).click();
+    const panel = page.getByRole("dialog", { name: "Túneis da sessão" });
+    await panel.getByLabel("Tipo do novo túnel").selectOption("dynamic");
+    await panel.getByLabel("Porta neste computador").fill("1080");
+    await panel.getByRole("button", { name: "Abrir túnel" }).click();
+    await panel.getByRole("button", { name: /Salvar na conexão o túnel SOCKS5/ }).click();
+    await expect.poll(async () => (await savedForwards(page, "web-01")).length).toBe(1);
+    expect((await savedForwards(page, "web-01"))[0]).toMatchObject({ kind: "dynamic", bind_port: 1080 });
+    await expect(panel.locator("li").first()).toContainText("já salvo na conexão");
+    await expect(panel.getByRole("button", { name: /Salvar na conexão/ })).toHaveCount(0); // não salva duas vezes
+    await page.keyboard.press("Escape");
+    const dlg = await editConn(page, "web-01", "Túneis");
+    await expect(dlg.getByRole("group", { name: "Túnel 1" })).toBeVisible();
   });
 
   await scenario("túneis: os campos têm rótulo claro, o endereço cabe o que se digita e o resumo mostra o caminho", async (page) => {

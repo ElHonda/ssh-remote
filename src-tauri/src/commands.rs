@@ -3,7 +3,7 @@ use crate::import::apply;
 use crate::import::merge::{plan_merge, MergeMode, MergePlan, MergeSummary};
 use crate::import::{native, sshconfig};
 use crate::keystore::{auto_unlock, AutoUnlock, OsStore, SecretStore};
-use crate::model::{ImportReport, Node};
+use crate::model::{Forward, ImportReport, Node};
 use crate::resolve::{self, Effective, FolderView};
 use crate::session_log::{self, LogFormat, LogSpec, SessionLog};
 use crate::sessions::{Prompts, Sessions};
@@ -748,6 +748,13 @@ pub fn session_resize(state: State<'_, AppState>, session_id: String, cols: u32,
 #[tauri::command]
 pub fn session_tunnel_close(state: State<'_, AppState>, session_id: String, index: usize) {
     state.sessions.send(&session_id, Input::TunnelClose(index));
+}
+
+/// Abre um túnel avulso na sessão (não é gravado na conexão). Um túnel inválido ou com a porta ocupada aparece
+/// na lista com o erro, como os salvos.
+#[tauri::command]
+pub fn session_tunnel_open(state: State<'_, AppState>, session_id: String, forward: Forward) {
+    state.sessions.send(&session_id, Input::TunnelOpen(forward));
 }
 
 /// Reabre um túnel fechado ou que falhou.

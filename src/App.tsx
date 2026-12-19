@@ -1,3 +1,4 @@
+import { validateForwards } from "./lib/inherit";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   DockviewReact, type DockviewApi, type DockviewDidDropEvent, type DockviewDndOverlayEvent, type DockviewReadyEvent,
@@ -425,6 +426,16 @@ export default function App() {
     closeTab,
     openTabMenu: (panelId, x, y, doc) => setTabMenu({ panelId, x, y, doc }),
     openTerminalMenu: (panelId, x, y, doc) => setTermMenu({ panelId, x, y, doc }),
+    savedForwards: (connId) => { const n = findNode(nodesRef.current, connId); return n?.kind === "connection" ? n.forwards : undefined; },
+    saveForward: (connId, forward) => {
+      const n = findNode(nodesRef.current, connId);
+      if (n?.kind !== "connection") return "A conexão não existe mais.";
+      const next = [...(n.forwards ?? []), forward];
+      const problem = validateForwards(next);
+      if (problem) return problem;
+      persist(updateNode(nodesRef.current, { ...n, forwards: next }));
+      return null;
+    },
     openBroadcast: () => setModal({ kind: "broadcast" }),
     openSnippets: () => setModal({ kind: "snippets" }),
     notify: (text, tone) => setStatusRaw({ text, tone: tone ?? "info" }),
@@ -440,7 +451,7 @@ export default function App() {
     renameTab: (panelId, input) => renameTab(panelId, input),
     schemeOf: (connId) => effective[connId]?.terminal_scheme?.value ?? findConnection(nodes, connId)?.terminal_scheme ?? "",
     prepareConnection: (connId) => prepareRef.current(connId),
-  }), [lookup, openNode, closeTab, colors, effective, nodes]);
+  }), [lookup, openNode, closeTab, colors, effective, nodes, persist]);
 
   const tabMenuItems = (panelId: string): MenuItem[] => {
     const panel = dock.current?.getPanel(panelId);
@@ -501,6 +512,7 @@ export default function App() {
       { label: "Selecionar tudo", onSelect: () => term?.selectAll() },
       { label: `Buscar no terminal (${shortcutKeys("search")})`, onSelect: () => term?.openSearch() },
       { label: "Duplicar sessão", disabled: !panel || !connId, onSelect: () => { if (panel && connId) dockActions.duplicateSession(connId, panel.group.id); } },
+      { label: "Túneis desta sessão…", disabled: !term, onSelect: () => term?.openTunnels() },
       { label: "Abrir arquivos desta conexão", disabled: !connId, onSelect: () => { const c = connId ? lookup(connId) : undefined; if (c) void openFiles(c); } },
       {
         label: "Abrir arquivos na pasta atual do terminal", disabled: !connId || !term?.cwd(),

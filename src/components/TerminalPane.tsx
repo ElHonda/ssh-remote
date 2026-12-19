@@ -43,7 +43,7 @@ export function TerminalPane({ params, api: panel }: IDockviewPanelProps<Termina
   const controller = useRef<SessionController | null>(null);
   const [state, setState] = useState<SessionState>({ phase: "connecting", attempt: 0 });
   const [passphraseAsk, setPassphraseAsk] = useState<{ path: string; resolve: (v: string | null) => void } | null>(null);
-  const { closeTab, openTerminalMenu, colorOf, schemeOf } = useDockActions();
+  const { closeTab, openTerminalMenu, colorOf, schemeOf, savedForwards, saveForward } = useDockActions();
   const { settings, theme, update: updateSettings } = useSettings();
   const updateSettingsRef = useRef(updateSettings);
   updateSettingsRef.current = updateSettings;
@@ -362,6 +362,7 @@ export function TerminalPane({ params, api: panel }: IDockviewPanelProps<Termina
     },
     selectAll: () => { termRef.current?.term.selectAll(); },
     cwd: () => shellCwd.current,
+    openTunnels: () => setTunnelsOpen(true),
     alternateScreen: () => termRef.current?.term.buffer.active.type === "alternate",
     sendText: (text, run) => {
       const t = termRef.current;
@@ -414,9 +415,12 @@ export function TerminalPane({ params, api: panel }: IDockviewPanelProps<Termina
           ⇄ {forwards.filter((f) => !f.error && !f.closed).length}/{forwards.length}
         </button>
       )}
-      {tunnelsOpen && forwards.length > 0 && (
+      {tunnelsOpen && (
         <TunnelsPanel
           forwards={forwards}
+          saved={savedForwards(params.connId)}
+          onOpen={(f) => controller.current?.openTunnel(f)}
+          onSave={(f) => saveForward(params.connId, f)}
           onClose={(i) => controller.current?.tunnel("close", i)}
           onReopen={(i) => controller.current?.tunnel("reopen", i)}
           onDismiss={() => setTunnelsOpen(false)}

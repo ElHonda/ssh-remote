@@ -21,10 +21,13 @@ pub struct ForwardStatus {
     pub forward: Forward,
     pub error: Option<String>,
     pub closed: bool,
+    /// Aberto só para esta sessão (não vem da conexão): some quando a sessão acaba ou reconecta.
+    pub adhoc: bool,
 }
 
 struct Entry {
     forward: Forward,
+    adhoc: bool,
     error: Option<String>,
     closed: bool,
     task: Option<JoinHandle<()>>,
@@ -61,15 +64,16 @@ impl Tunnels {
             entries: Vec::new(),
         };
         for f in forwards {
-            t.add(f.clone()).await;
+            t.add(f.clone(), false).await;
         }
         t
     }
 
     /// Abre mais um túnel (inclusive avulso, que não está salvo na conexão) e devolve o índice dele.
-    pub(crate) async fn add(&mut self, forward: Forward) -> usize {
+    pub(crate) async fn add(&mut self, forward: Forward, adhoc: bool) -> usize {
         let mut e = Entry {
             forward,
+            adhoc,
             error: None,
             closed: false,
             task: None,
@@ -117,6 +121,7 @@ impl Tunnels {
         }
         let mut e = Entry {
             forward: self.entries[index].forward.clone(),
+            adhoc: self.entries[index].adhoc,
             error: None,
             closed: false,
             task: None,
@@ -134,6 +139,7 @@ impl Tunnels {
                 forward: e.forward.clone(),
                 error: e.error.clone(),
                 closed: e.closed,
+                adhoc: e.adhoc,
             })
             .collect()
     }

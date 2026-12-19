@@ -1668,6 +1668,21 @@ Clicar no selo abre a **lista de túneis da sessão**, com o **estado** de cada 
 
 > **Dica:** Fechar um túnel aqui vale só para esta sessão: o túnel continua **salvo na conexão** e volta a abrir na próxima vez que você conectar.
 
+### 26.4 Túnel avulso: abrir na hora, sem salvar
+
+No fim da lista, **Novo túnel** abre um túnel **agora**, na sessão em andamento, sem mexer na conexão: escolha **Local** ou **SOCKS5**, a **porta neste computador** e, no Local, o **endereço e a porta do serviço** (como o servidor os enxerga). A lista mostra o túnel como **avulso**. Sem nenhum túnel salvo, a lista abre pelo menu do botão direito do terminal, em **Túneis desta sessão…**.
+
+![Túnel avulso: abrir na hora, sem salvar](img/26-avulso.png)
+
+**Na imagem:**
+
+1. **Abrir túnel**: vale só para esta sessão.
+2. **Salvar** grava o túnel na conexão.
+
+> **Atenção:** Um túnel **avulso some** quando a sessão acaba ou **reconecta** (o app só reabre sozinho os túneis **salvos**). Use **Salvar** para guardá-lo na conexão.
+
+> **Dica:** Uma porta já usada por outro túnel da sessão é recusada no formulário; se o sistema já a usa, o túnel aparece na lista com o erro, e **Reabrir** tenta de novo.
+
 ## 27. Sincronizar entre computadores
 
 Usa o aplicativo em mais de um computador? A **sincronização** mantém **conexões, pastas e senhas do cofre** iguais nos dois, usando uma **pasta compartilhada** que você já tem (Dropbox, OneDrive, Syncthing, pasta de rede…). Não há servidor do aplicativo no meio: ele grava na pasta **um único arquivo cifrado** pela **senha de sincronização**.

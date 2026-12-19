@@ -312,9 +312,9 @@
     setTimeout(() => s.alive && emit(s.out, bytes(banner(s))), 30);
     // Túneis da conexão: a porta 22 simula «porta ocupada»; os demais escutam.
     const fwds = found.conn.forwards ?? [];
+    s.tunnels = []; s.onForward = a.onForward;
     if (fwds.length && a.onForward) {
-      s.tunnels = fwds.map((f) => ({ forward: f, error: f.bind_port === 22 ? `não foi possível escutar em 127.0.0.1:${f.bind_port}: Address already in use (os error 98)` : null, closed: false }));
-      s.onForward = a.onForward;
+      s.tunnels = fwds.map((f) => ({ forward: f, error: f.bind_port === 22 ? `não foi possível escutar em 127.0.0.1:${f.bind_port}: Address already in use (os error 98)` : null, closed: false, adhoc: false }));
       setTimeout(() => s.alive && emit(a.onForward, clone(s.tunnels)), 40);
     }
     // Log da sessão: a conexão vence a preferência global (padrão: ligado), como no backend.
@@ -727,6 +727,15 @@
     session_write: writeSession,
     session_resize: () => {},
     // Fecha / reabre um túnel da sessão e devolve a lista nova pelo mesmo canal de túneis (a porta 22 segue «ocupada»).
+    // Túnel avulso: vai ao fim da lista; porta 22 ou porta que outro túnel da sessão já escuta = «ocupada».
+    session_tunnel_open: ({ sessionId, forward }) => {
+      const s = mem.sessions.get(sessionId); if (!s) return;
+      mem.tunnelOps.push({ op: "open", sessionId, forward });
+      const p = forward.bind_port;
+      const busy = p === 22 || s.tunnels.some((t) => !t.closed && !t.error && t.forward.bind_port === p);
+      s.tunnels.push({ forward, error: busy ? `não foi possível escutar em 127.0.0.1:${p}: Address already in use (os error 98)` : null, closed: false, adhoc: true });
+      emit(s.onForward, clone(s.tunnels));
+    },
     session_tunnel_close: ({ sessionId, index }) => {
       const s = mem.sessions.get(sessionId); const t = s?.tunnels?.[index]; if (!t) return;
       mem.tunnelOps.push({ op: "close", sessionId, index });

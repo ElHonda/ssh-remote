@@ -1,5 +1,5 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
-import type { CmdError, Effective, ForwardStatus, FolderView, ImportPreview, MergeMode, Node, PromptRequest, Settings, Snippet, SyncReport, SyncStatus } from "../types";
+import type { CmdError, Effective, Forward, ForwardStatus, FolderView, ImportPreview, MergeMode, Node, PromptRequest, Settings, Snippet, SyncReport, SyncStatus } from "../types";
 import type { CloseInfo, SessionApi } from "./session";
 import type { SftpEntry } from "./sftp";
 import type { ThemeImportResult, ThemeListing } from "./external-themes";
@@ -78,6 +78,7 @@ export const api = {
   sessionResize: (sessionId: string, cols: number, rows: number) =>
     invoke<void>("session_resize", { sessionId, cols, rows }),
   sessionClose: (sessionId: string) => invoke<void>("session_close", { sessionId }),
+  sessionTunnelOpen: (sessionId: string, forward: Forward) => invoke<void>("session_tunnel_open", { sessionId, forward }),
   sessionTunnelClose: (sessionId: string, index: number) => invoke<void>("session_tunnel_close", { sessionId, index }),
   sessionTunnelReopen: (sessionId: string, index: number) => invoke<void>("session_tunnel_reopen", { sessionId, index }),
   /** SFTP (painel de arquivos): tudo por ação do usuário. Devolve a pasta inicial. */
@@ -169,6 +170,7 @@ export const sessionApi: SessionApi = {
   write: (sessionId, data) => void api.sessionWrite(sessionId, Array.from(data)),
   resize: (sessionId, cols, rows) => void api.sessionResize(sessionId, cols, rows),
   close: (sessionId) => api.sessionClose(sessionId),
+  tunnelOpen: (sessionId, forward) => api.sessionTunnelOpen(sessionId, forward),
   tunnelClose: (sessionId, index) => api.sessionTunnelClose(sessionId, index),
   tunnelReopen: (sessionId, index) => api.sessionTunnelReopen(sessionId, index),
   trustHost: (host, port, fp) => api.trustHost(host, port, fp),
