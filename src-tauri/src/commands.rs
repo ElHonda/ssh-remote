@@ -663,6 +663,37 @@ pub async fn test_connection(
     session::probe(&target).await.map_err(Into::into)
 }
 
+/// Id reservado do terminal local (não é uma conexão salva).
+pub const LOCAL_SHELL_ID: &str = "local:shell";
+
+fn local_spec(id: &str) -> Option<crate::local_pty::LocalSpec> {
+    (id == LOCAL_SHELL_ID).then(crate::local_pty::default_shell)
+}
+
+/// O shell que o «Terminal local» abre neste sistema (para o menu e a aba).
+#[derive(Serialize)]
+pub struct LocalShellInfo {
+    pub id: &'static str,
+    pub label: String,
+    /// `windows`, `macos` ou `linux`: o frontend ajusta o texto do menu.
+    pub os: &'static str,
+}
+
+#[tauri::command]
+pub fn local_shell_info() -> LocalShellInfo {
+    LocalShellInfo {
+        id: LOCAL_SHELL_ID,
+        label: crate::local_pty::default_shell().label,
+        os: if cfg!(windows) {
+            "windows"
+        } else if cfg!(target_os = "macos") {
+            "macos"
+        } else {
+            "linux"
+        },
+    }
+}
+
 /// Motivo do fim da sessão, como o frontend recebe.
 #[derive(Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
@@ -697,12 +728,18 @@ pub async fn session_open(
     on_prompt: Channel<PromptEvent>,
     on_forward: Channel<Vec<ForwardStatus>>,
 ) -> Result<Option<String>, CmdError> {
-    let target =
-        target_for(&state, &id, passphrase)?.with_prompter(make_prompter(&state, on_prompt));
     let (otx, mut orx) = mpsc::unbounded_channel::<Output>();
-    let tx = session::open_shell(target.clone(), cols, rows, otx).await?;
+    let (tx, log) = if let Some(spec) = local_spec(&id) {
+        // Terminal local: sem host, senha nem túneis; só o shell escolhido pelo usuário ao abrir a aba.
+        let tx = crate::local_pty::open_local(&spec, cols, rows, otx)?;
+        (tx, start_local_log(&spec).await)
+    } else {
+        let target =
+            target_for(&state, &id, passphrase)?.with_prompter(make_prompter(&state, on_prompt));
+        let tx = session::open_shell(target.clone(), cols, rows, otx).await?;
+        (tx, start_session_log(&id, &target).await)
+    };
     state.sessions.insert(session_id.clone(), tx);
-    let log = start_session_log(&id, &target).await;
     let log_path = log.as_ref().map(|l| l.path.to_string_lossy().into_owned());
     let registry = state.sessions.clone();
     tauri::async_runtime::spawn(async move {
@@ -1351,6 +1388,24 @@ fn close_reason_text(r: &CloseReason) -> String {
 
 /// Abre o log da sessão se estiver ligado (a escolha da conexão vence a preferência global). Falha de
 /// disco nunca impede a sessão: ela só fica sem log.
+/// Log do terminal local: só a preferência global (não há conexão com opções próprias).
+async fn start_local_log(spec: &crate::local_pty::LocalSpec) -> Option<SessionLog> {
+    let settings = store::load_settings();
+    if !settings.session_log {
+        return None;
+    }
+    let format = LogFormat::parse(&settings.log_format);
+    let dir = session_log::connection_dir(&logs_root(&settings), "Terminal local");
+    SessionLog::start(LogSpec {
+        dir,
+        format,
+        header: format!("# SSH Remote — Terminal local ({})", spec.label),
+        max_file_bytes: session_log::MAX_FILE_BYTES,
+    })
+    .await
+    .ok()
+}
+
 async fn start_session_log(conn_id: &str, target: &Target) -> Option<SessionLog> {
     let conns = store::load_connections();
     let settings = store::load_settings();
@@ -1418,6 +1473,7 @@ pub fn logs_info() -> LogsInfo {
 fn log_dir_of(conn_id: Option<&str>) -> std::path::PathBuf {
     let root = logs_root(&store::load_settings());
     match conn_id {
+        Some(LOCAL_SHELL_ID) => session_log::connection_dir(&root, "Terminal local"),
         Some(id) => {
             let conns = store::load_connections();
             match resolve::find_with_path(&conns.roots, id) {
