@@ -12,6 +12,7 @@ import { SortHeader } from "./SortHeader";
 import { useSortedEntries, useTypeAhead } from "../lib/use-file-list";
 import { ContextMenu, type MenuItem } from "./ContextMenu";
 import { NameDialog } from "./NameDialog";
+import { isWslEndpoint, wslEndpoint } from "../lib/wsl";
 import { PermissionsDialog } from "./PermissionsDialog";
 import { EditBar } from "./EditBar";
 import { useRemoteEdits } from "../lib/use-remote-edits";
@@ -59,6 +60,7 @@ export const FilePane = forwardRef<PaneHandle, Props>(function FilePane({ side, 
   const prepareRef = useRef(prepareConnection);
   prepareRef.current = prepareConnection;
 
+  const wslDistro = (() => { const c = connections.find((x) => x.id === source); return c?.protocol === "wsl" ? c.host : null; })();
   const ops = pathOps(source === "local" ? "local" : "remote");
   const opsRef = useRef(ops);
   opsRef.current = ops;
@@ -126,7 +128,7 @@ export const FilePane = forwardRef<PaneHandle, Props>(function FilePane({ side, 
   // ---- origem: este computador ou uma conexão -----------------------------------------------
   useEffect(() => {
     let live = true;
-    const id = source === "local" ? "local" : `pane-${side}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const id = source === "local" ? "local" : wslDistro ? wslEndpoint(wslDistro) : `pane-${side}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     epRef.current = null;
     setPhase({ kind: "connecting" });
     setEntries([]); setSelected([]); setCwd(""); setPathText(""); setListError(null);
@@ -135,6 +137,8 @@ export const FilePane = forwardRef<PaneHandle, Props>(function FilePane({ side, 
         let home: string;
         if (source === "local") {
           home = await api.fsHome("local");
+        } else if (wslDistro) {
+          home = await api.fsHome(id); // a distro é lida pelo caminho de rede do Windows: sem SFTP, sem cofre
         } else {
           if (!(await prepareRef.current(source))) throw new Error("Cofre bloqueado: desbloqueie para conectar.");
           home = await openSftp(source, id, {
@@ -158,7 +162,7 @@ export const FilePane = forwardRef<PaneHandle, Props>(function FilePane({ side, 
     return () => {
       live = false;
       if (epRef.current === id) epRef.current = null;
-      if (id !== "local") void api.sftpClose(id);
+      if (id !== "local" && !isWslEndpoint(id)) void api.sftpClose(id);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [source, attempt]);
@@ -183,7 +187,7 @@ export const FilePane = forwardRef<PaneHandle, Props>(function FilePane({ side, 
   const remove = async (targets: SftpEntry[]) => {
     const ep = epRef.current;
     if (!ep || targets.length === 0) return;
-    const where = source === "local" ? "deste computador" : "do servidor";
+    const where = source === "local" ? "deste computador" : wslDistro ? "da distribuição WSL" : "do servidor";
     const dirs = targets.filter((t) => t.kind === "dir" && !t.symlink);
     const ok = (await confirmRef.current({
       tone: "danger", title: targets.length === 1 ? `Apagar ${where}?` : `Apagar ${targets.length} itens ${where}?`,
@@ -249,7 +253,7 @@ export const FilePane = forwardRef<PaneHandle, Props>(function FilePane({ side, 
       x: e.clientX, y: e.clientY, doc: e.currentTarget.ownerDocument,
       items: [
         ...(one?.kind === "dir" ? [{ label: "Abrir", onSelect: () => open(one) }] : []),
-        ...(one?.kind === "file" && source !== "local" ? [{ label: "Editar", onSelect: () => void startEdit(one) }] : []),
+        ...(one?.kind === "file" && source !== "local" && !wslDistro ? [{ label: "Editar", onSelect: () => void startEdit(one) }] : []),
         { label: `Copiar para o outro lado (F5)`, onSelect: () => onCopy(side) },
         { label: `Mover para o outro lado (F6)`, onSelect: () => onMove(side) },
         { label: "Renomear", disabled: !one, onSelect: () => one && setNameAsk({ kind: "rename", entry: one }) },
@@ -301,7 +305,7 @@ export const FilePane = forwardRef<PaneHandle, Props>(function FilePane({ side, 
     <div className="pane-source">
       <select aria-label={`Origem do painel ${side === "left" ? "esquerdo" : "direito"}`} value={source} onChange={(e) => onSource(e.target.value)}>
         <option value="local">Este computador</option>
-        {connections.map((c) => <option key={c.id} value={c.id}>{c.name} ({c.host})</option>)}
+        {connections.map((c) => <option key={c.id} value={c.id}>{c.protocol === "wsl" ? `${c.name} (WSL: ${c.host})` : `${c.name} (${c.host})`}</option>)}
       </select>
     </div>
   );

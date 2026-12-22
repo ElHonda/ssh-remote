@@ -369,7 +369,7 @@ export default function App() {
     dock.current?.addPanel({
       id: `files-${c.id}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       component: "sftp", title: `Arquivos · ${c.name}`,
-      params: { connId: c.id, host: effectiveRef.current[c.id]?.host?.value ?? c.host, port: c.port, mode: lastFilesMode(), left: "local", right: c.id, ...(path ? { path } : {}) },
+      params: { connId: c.id, host: effectiveRef.current[c.id]?.host?.value ?? c.host, port: c.port, mode: c.protocol === "wsl" ? "dual" : lastFilesMode(), left: "local", right: c.id, ...(path ? { path } : {}) },
       ...(mainPosition() ? { position: mainPosition() } : {}),
     });
   }, [needsVault, ensureVault, mainPosition]);
@@ -499,7 +499,7 @@ export default function App() {
     }
     return [
       { label: "Conectar", onSelect: () => void openNode(n) },
-      { label: "Abrir arquivos (SFTP)", onSelect: () => void openFiles(n) },
+      { label: n.protocol === "wsl" ? "Abrir arquivos (WSL)" : "Abrir arquivos (SFTP)", onSelect: () => void openFiles(n) },
       { label: "Testar (só autentica)", onSelect: () => void testNode(n) },
       { label: "Duplicar", onSelect: () => void duplicateNode(n) },
       { label: "Editar", onSelect: () => void editNode(n) },

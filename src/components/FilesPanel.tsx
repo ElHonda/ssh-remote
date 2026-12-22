@@ -2,6 +2,7 @@ import type { IDockviewPanelProps } from "dockview";
 import { isFilesMode, rememberFilesMode, type FilesMode } from "../lib/files-view";
 import { SftpCommander } from "./SftpCommander";
 import { SftpPane } from "./SftpPane";
+import { useConnectionList } from "../lib/connections-context";
 
 export interface FilesParams {
   connId: string;
@@ -19,7 +20,10 @@ export interface FilesParams {
 /** A aba de arquivos de uma conexão, na visão escolhida (lista simples ou dois painéis). */
 export function FilesPanel(props: IDockviewPanelProps<FilesParams>) {
   const { params, api } = props;
-  const mode: FilesMode = isFilesMode(params.mode) ? params.mode : "simple";
+  const connections = useConnectionList();
+  // A distribuição WSL só abre nos dois painéis (a lista simples é feita para SFTP).
+  const wsl = connections.find((c) => c.id === params.connId)?.protocol === "wsl";
+  const mode: FilesMode = wsl ? "dual" : isFilesMode(params.mode) ? params.mode : "simple";
   const change = (next: FilesMode) => {
     rememberFilesMode(next);
     api.updateParameters({ ...params, mode: next, left: params.left ?? "local", right: params.right ?? params.connId });

@@ -80,8 +80,19 @@
     for (let i = 1; i < parts.length; i++) { const d = "/" + parts.slice(0, i).join("/"); if (!mem.localFs.has(d)) mem.localFs.set(d, { kind: "dir", modified: 1_731_100_000 }); }
     mem.localFs.set(path, { kind: "file", size: size ?? 1024, modified: Math.floor(Date.now() / 1000) });
   };
-  const epFs = (ep) => (ep === "local" ? mem.localFs : sftpOf(ep).fs);
-  const epName = (ep) => (ep === "local" ? "local" : mem.sftps.get(ep)?.connId ?? ep);
+  // Distribuição WSL (origem `wsl:<distro>`): árvore Linux própria de cada distro, lida pelo caminho de rede do Windows.
+  mem.wslFs = new Map();
+  const wslFsOf = (ep) => {
+    if (!mem.wslFs.has(ep)) mem.wslFs.set(ep, new Map([
+      ["/", { kind: "dir" }], ["/home", { kind: "dir" }], ["/home/dev", { kind: "dir", modified: 1_731_100_000 }],
+      ["/home/dev/projeto", { kind: "dir", modified: 1_731_100_100 }],
+      ["/home/dev/projeto/main.rs", { kind: "file", size: 4096, modified: 1_731_100_150 }],
+      ["/home/dev/script.sh", { kind: "file", size: 120, modified: 1_731_100_200, mode: 0o644 }],
+    ]));
+    return mem.wslFs.get(ep);
+  };
+  const epFs = (ep) => (ep === "local" ? mem.localFs : ep.startsWith("wsl:") ? wslFsOf(ep) : sftpOf(ep).fs);
+  const epName = (ep) => (ep === "local" ? "local" : ep.startsWith("wsl:") ? ep : mem.sftps.get(ep)?.connId ?? ep);
   const listMap = (fs, path) => [...fs.entries()]
     .filter(([p]) => p !== path && p.startsWith(path === "/" ? "/" : path + "/") && !p.slice(path === "/" ? 1 : path.length + 1).includes("/"))
     .map(([p, n]) => ({ name: p.slice(p.lastIndexOf("/") + 1), path: p, kind: n.kind, symlink: !!n.symlink, size: n.size ?? 0, modified: n.modified ?? 1_700_000_000, mode: n.mode ?? (n.kind === "dir" ? 0o755 : 0o644) }))
@@ -606,7 +617,7 @@
       } finally { mem.transfers.delete(transferId); }
     },
     // ---- dois painéis: "local" (este computador, falso) ou uma sessão SFTP ----
-    fs_home: ({ ep }) => (ep === "local" ? "/home/usuario" : "/home/deploy"),
+    fs_home: ({ ep }) => (ep === "local" ? "/home/usuario" : ep.startsWith("wsl:") ? "/home/dev" : "/home/deploy"),
     fs_resolve: ({ ep, path }) => {
       const fs = epFs(ep);
       if (path === "" && ep === "local") return "";
@@ -621,7 +632,8 @@
       const node = fs.get(dir);
       if (!node || node.kind !== "dir") throw typed("message", { message: `não é uma pasta: ${path}` });
       await sleep(10);
-      return listMap(fs, dir);
+      // O caminho de rede do Windows não mostra as permissões rwx de uma distro: a lista vem sem elas.
+      return ep.startsWith("wsl:") ? listMap(fs, dir).map((e) => ({ ...e, mode: null })) : listMap(fs, dir);
     },
     fs_mkdir: ({ ep, dir, name }) => {
       const fs = epFs(ep); const p = (dir === "/" ? "" : dir) + "/" + name;
