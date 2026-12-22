@@ -3384,7 +3384,7 @@ try {
     await dlg.getByLabel("Distribuição do WSL").selectOption("Debian");
     await dlg.getByRole("button", { name: "Salvar" }).click();
     await expect(dlg).toBeHidden();
-    const saved = find((await disk(page)).roots, (n) => n.name === "ubuntu-wsl") as { protocol: string; host: string; forwards?: unknown[]; jump_host: unknown };
+    const saved = find((await disk(page)).roots, (n) => n.name === "ubuntu-wsl") as unknown as { protocol: string; host: string; forwards?: unknown[]; jump_host: unknown };
     expect(saved).toMatchObject({ protocol: "wsl", host: "Debian", jump_host: null });
     expect(saved.forwards ?? []).toEqual([]);
     await expect(treeRow(page, "ubuntu-wsl").locator(".badge")).toHaveText("WSL");
