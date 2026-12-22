@@ -312,7 +312,23 @@
     }
     return f.bind_port === 22 || s.tunnels.some(sameSide) ? tunnelBusy(f) : null;
   };
+  // Terminal local: sem conexão salva; o shell simulado é o do «sistema» do mock (Linux, bash).
+  const LOCAL_ID = "local:shell";
+  const openLocalSession = async (a) => {
+    mem.opened.push({ id: a.id, host: "" });
+    await sleep(30);
+    const s = { prompt: undefined, id: a.sessionId, host: "local", user: "usuario", line: "", out: a.onOutput, close: a.onClose, alive: true, connId: a.id, tunnels: [], local: true };
+    mem.sessions.set(a.sessionId, s);
+    setTimeout(() => s.alive && emit(s.out, bytes(banner(s))), 20);
+    const st = disk.settings ?? {};
+    if (!(st.session_log ?? true)) return null;
+    const root = (st.log_dir || "/home/usuario/.config/ssh-remote/logs").replace(/\/+$/, "");
+    const path = `${root}/Terminal local/2026-11-13_${String(100000 + mem.logFiles.length)}.log`;
+    mem.logFiles.push({ conn: a.id, folder: "Terminal local", path, format: st.log_format ?? "text", size: 2048, cleanup: false });
+    return path;
+  };
   const openSession = async (a) => {
+    if (a.id === LOCAL_ID) return openLocalSession(a);
     const found = findConn(a.id);
     if (!found) throw typed("message", { message: "conexão não encontrada" });
     const eff = resolve(found.conn, found.path);
@@ -744,6 +760,7 @@
     save_settings: ({ settings }) => { disk.settings = clone(settings); save(); },
     save_workspace: ({ layout }) => { disk.workspace = clone(layout); save(); },
     load_workspace: () => clone(disk.workspace) ?? null,
+    local_shell_info: () => ({ id: "local:shell", label: mem.localShell?.label ?? "bash", os: mem.localShell?.os ?? "linux" }),
     session_open: openSession,
     session_write: writeSession,
     session_resize: () => {},
