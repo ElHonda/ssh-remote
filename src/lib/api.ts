@@ -2,6 +2,7 @@ import { Channel, invoke } from "@tauri-apps/api/core";
 import type { CmdError, Effective, Forward, ForwardStatus, FolderView, ImportPreview, MergeMode, Node, PromptRequest, Settings, Snippet, SyncReport, SyncStatus } from "../types";
 import type { CloseInfo, SessionApi } from "./session";
 import type { LocalShellInfo } from "./local-shell";
+import type { WslInfo } from "./wsl";
 import type { SftpEntry } from "./sftp";
 import type { ThemeImportResult, ThemeListing } from "./external-themes";
 
@@ -148,6 +149,8 @@ export const api = {
   logsDelete: (connId?: string) => invoke<{ files: number; bytes: number }>("logs_delete", { connId: connId ?? null }),
   /** O shell que o «Terminal local» abre neste sistema (rótulo e sistema operacional). */
   localShellInfo: () => invoke<LocalShellInfo>("local_shell_info"),
+  /** Distribuições do WSL instaladas (só no Windows; nos outros sistemas vem «indisponível»). */
+  wslDistros: () => invoke<WslInfo>("wsl_distros"),
   sessionOpen: (
     id: string, sessionId: string, cols: number, rows: number, passphrase: string | undefined,
     onOutput: (b: Uint8Array) => void, onClose: (info: CloseInfo) => void, askPrompt: AskPromptFn,

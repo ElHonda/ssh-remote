@@ -760,6 +760,11 @@
     save_settings: ({ settings }) => { disk.settings = clone(settings); save(); },
     save_workspace: ({ layout }) => { disk.workspace = clone(layout); save(); },
     load_workspace: () => clone(disk.workspace) ?? null,
+    // WSL simulado (como no Windows): duas distros; `mem.wsl = { available: false, ... }` simula o WSL ausente.
+    wsl_distros: () => clone(mem.wsl ?? { available: true, distros: [
+      { name: "Ubuntu", default: true, running: true, version: 2 },
+      { name: "Debian", default: false, running: false, version: 2 },
+    ], note: null }),
     local_shell_info: () => ({ id: "local:shell", label: mem.localShell?.label ?? "bash", os: mem.localShell?.os ?? "linux" }),
     session_open: openSession,
     session_write: writeSession,

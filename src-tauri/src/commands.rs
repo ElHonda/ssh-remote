@@ -670,6 +670,12 @@ fn local_spec(id: &str) -> Option<crate::local_pty::LocalSpec> {
     (id == LOCAL_SHELL_ID).then(crate::local_pty::default_shell)
 }
 
+/// Distribuições do WSL (só leitura: `wsl.exe -l -v`). Fora do Windows volta «indisponível».
+#[tauri::command]
+pub async fn wsl_distros() -> crate::wsl::WslInfo {
+    crate::wsl::discover().await
+}
+
 /// O shell que o «Terminal local» abre neste sistema (para o menu e a aba).
 #[derive(Serialize)]
 pub struct LocalShellInfo {

@@ -17,6 +17,7 @@ pub mod sync;
 pub mod target;
 pub mod themes;
 pub mod vault;
+pub mod wsl;
 
 pub fn run() {
     tauri::Builder::default()
@@ -75,6 +76,7 @@ pub fn run() {
             commands::session_tunnel_open,
             commands::session_tunnel_close,
             commands::local_shell_info,
+            commands::wsl_distros,
             commands::session_tunnel_reopen,
             popout::close_popout,
             commands::logs_info,
