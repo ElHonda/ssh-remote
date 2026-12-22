@@ -3372,6 +3372,50 @@ try {
   });
 
   // ---- terminal local ----
+  await scenario("conexão WSL: cria escolhendo a distribuição, sem acesso nem túneis, abre sem cofre e grava o log da conexão", async (page) => {
+    await page.getByTitle("Nova conexão", { exact: false }).first().click();
+    const dlg = page.locator(".modal").first();
+    await dlg.getByLabel("Nome").fill("ubuntu-wsl");
+    await dlg.getByLabel("Protocolo").selectOption("wsl");
+    // o host vira a distribuição (a padrão primeiro) e as abas de acesso e túneis somem
+    await expect(dlg.getByLabel("Distribuição do WSL")).toHaveValue("Ubuntu");
+    await expect(dlg.getByRole("tab", { name: "Acesso" })).toHaveCount(0);
+    await expect(dlg.getByRole("tab", { name: "Túneis" })).toHaveCount(0);
+    await dlg.getByLabel("Distribuição do WSL").selectOption("Debian");
+    await dlg.getByRole("button", { name: "Salvar" }).click();
+    await expect(dlg).toBeHidden();
+    const saved = find((await disk(page)).roots, (n) => n.name === "ubuntu-wsl") as { protocol: string; host: string; forwards?: unknown[]; jump_host: unknown };
+    expect(saved).toMatchObject({ protocol: "wsl", host: "Debian", jump_host: null });
+    expect(saved.forwards ?? []).toEqual([]);
+    await expect(treeRow(page, "ubuntu-wsl").locator(".badge")).toHaveText("WSL");
+    // abre com dois cliques: sem pedir o cofre, mesmo bloqueado
+    await openSession(page, "ubuntu-wsl");
+    await expect(page.locator(".xterm-rows").last()).toContainText("$");
+    const logs = await mock<{ conn: string; folder: string }[]>(page, "logFiles");
+    expect(logs.map((l) => l.folder)).toEqual(["ubuntu-wsl"]);
+    // menu do terminal: sem túneis, mas com arquivos desta conexão
+    await page.locator(".xterm").last().click({ button: "right" });
+    const items = (await page.getByRole("menuitem").allInnerTexts()).map((t) => t.trim());
+    expect(items).not.toContain("Túneis desta sessão…");
+    expect(items).toContain("Abrir arquivos desta conexão");
+    await page.keyboard.press("Escape");
+    // editar de novo mostra o WSL e a distribuição
+    await treeRow(page, "ubuntu-wsl").hover();
+    await treeRow(page, "ubuntu-wsl").getByTitle("Editar").click();
+    const edit = page.locator(".modal").first();
+    await expect(edit.getByLabel("Distribuição do WSL")).toHaveValue("Debian");
+    await edit.getByRole("button", { name: "Cancelar" }).click();
+  });
+
+  await scenario("conexão WSL: sem WSL (Linux, macOS ou desativado) a opção não aparece no cadastro", async (page) => {
+    await mock(page, "setWsl", { available: false, distros: [], note: "o WSL só existe no Windows" });
+    await page.getByTitle("Nova conexão", { exact: false }).first().click();
+    const dlg = page.locator(".modal").first();
+    const opts = await dlg.getByLabel("Protocolo").locator("option").allInnerTexts();
+    expect(opts.some((o) => o.includes("WSL"))).toBe(false);
+    await dlg.getByRole("button", { name: "Cancelar" }).click();
+  });
+
   await scenario("terminal local: o botão abre um shell sem conexão salva, grava o log e o menu mostra só o que vale", async (page) => {
     const btn = page.getByRole("button", { name: "Shell local (bash)", exact: true });
     await expect(btn).toBeVisible();
