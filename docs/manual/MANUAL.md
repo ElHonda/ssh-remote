@@ -32,6 +32,7 @@ Versão 0.1.0. Este manual é gerado automaticamente (`mise run docs`): não edi
 26. [Túneis (port forwarding)](#26-tuneis-port-forwarding)
 27. [Sincronizar entre computadores](#27-sincronizar-entre-computadores)
 28. [Temas da interface (e temas externos)](#28-temas-da-interface-e-temas-externos)
+29. [WSL e terminal local](#29-wsl-e-terminal-local)
 
 ## 1. Conhecendo a tela
 
@@ -1803,3 +1804,57 @@ Em **Preferências > Aparência**, a lista **Tema da interface** mostra uma **am
 > **Dica:** **Formato próprio:** um `.json` com `format: "ssh-remote-theme"`, `version: 1`, `name`, `kind` (`dark` ou `light`), `ui` (`bg`, `fg` e `accent` obrigatórios; `surface`, `elevated`, `hover`, `line`, `muted`, `ok`, `err`, `warn` e `folder` opcionais) e, se quiser, `terminal` com as 20 cores (`background`, `foreground`, `cursor`, `selectionBackground`, as oito normais e as oito `bright*`). Cores em `#rgb` ou `#rrggbb`. Há exemplos prontos e a descrição completa na pasta `docs/temas` do repositório.
 
 > **Dica:** Se o texto ou o destaque do tema não tiverem **contraste** suficiente com o fundo, o aplicativo os ajusta para o tema continuar legível.
+
+## 29. WSL e terminal local
+
+Além das conexões SSH, o aplicativo abre **um shell deste computador** e, no **Windows**, **uma distribuição do WSL** (Ubuntu, Debian…), **sem SSH**: ela vira uma conexão como as outras, com pasta, cor e nome, e também aparece como **origem na tela de arquivos**.
+
+### 29.1 Cadastrando uma distribuição do WSL
+
+Em **Nova conexão**, troque o **Protocolo** para **WSL**. No lugar do host aparece a lista das **distribuições instaladas** (o aplicativo lê isso do próprio Windows, só leitura), com a **padrão** primeiro. As abas **Acesso** e **Túneis** somem: não há usuário, senha, chave nem salto, porque tudo acontece **neste computador**. Nome, pasta, cor, terminal e logs funcionam como nas outras conexões.
+
+![Cadastrando uma distribuição do WSL](img/29-cadastro.png)
+
+**Na imagem:**
+
+1. **WSL** aparece só no Windows com o WSL instalado.
+2. A **distribuição**, lida do Windows.
+
+> **Dica:** Em **Linux e macOS** (ou no Windows sem o WSL) a opção **WSL** não aparece. As conexões WSL já salvas continuam na lista, mas só abrem no Windows.
+
+### 29.2 Abrindo o shell da distribuição
+
+Dê **dois cliques** na conexão: abre uma **aba com o shell da distribuição** (`wsl.exe -d <distribuição>`), com busca, cores, **F2** para renomear e **log da sessão** como as demais. Não pede o cofre. O selo **WSL** na árvore a distingue das conexões SSH.
+
+![Abrindo o shell da distribuição](img/29-shell.png)
+
+**Na imagem:**
+
+1. O selo **WSL**.
+2. A **aba** do shell da distribuição.
+
+> **Atenção:** O shell roda **como o seu usuário, neste computador**: o que você digita vale de verdade. O aplicativo só abre o shell quando você pede. Se a distribuição estiver parada, o Windows a **liga** ao abrir.
+
+### 29.3 Arquivos da distribuição
+
+**Abrir arquivos (WSL)** abre direto a visão em **dois painéis**: **este computador** à esquerda e a **distribuição** à direita, com os **caminhos como no Linux** (`/home/…`). Dá para **copiar, mover, renomear, apagar e criar pastas** entre os lados, e a distribuição também é uma **origem** na lista de qualquer painel. A **lista simples** (botão **Lista**) é das conexões SSH e fica desativada aqui. Os arquivos são lidos pelo **caminho de rede do Windows** (`\\wsl.localhost\<distribuição>`): sem SFTP, sem cofre e sem servidor SSH dentro da distribuição.
+
+![Arquivos da distribuição](img/29-arquivos.png)
+
+**Na imagem:**
+
+1. A **distribuição** como origem.
+
+> **Dica:** **Permissões…** funciona: o aplicativo roda o `chmod` **dentro da distribuição**, só quando você confirma. A lista **não mostra** as permissões (o caminho de rede do Windows não as expõe).
+
+> **Atenção:** Pastas muito grandes são **mais lentas** que no disco do Windows, e abrir a distribuição pelos arquivos também a **liga** se ela estiver parada. Mexer em arquivos do Linux pelo Windows com outros programas pode corromper permissões: prefira este painel ou o próprio shell.
+
+### 29.4 Terminal local
+
+O botão **terminal** da barra lateral abre um **shell deste computador** sem conexão salva: **Terminal local (PowerShell)** no Windows e **Shell local** (o seu `$SHELL`) no Linux e no macOS. Veja também o capítulo *Sessões, abas e painéis*.
+
+![Terminal local](img/29-terminal-local.png)
+
+**Na imagem:**
+
+1. **Terminal local** (Windows) ou **Shell local** (Linux e macOS).
