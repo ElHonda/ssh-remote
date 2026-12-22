@@ -3371,6 +3371,32 @@ try {
     await expect(card.locator(".fwd-sum")).toContainText("proxy SOCKS5");
   });
 
+  // ---- terminal local ----
+  await scenario("terminal local: o botão abre um shell sem conexão salva, grava o log e o menu mostra só o que vale", async (page) => {
+    const btn = page.getByRole("button", { name: "Shell local (bash)", exact: true });
+    await expect(btn).toBeVisible();
+    await btn.click();
+    const rows = page.locator(".xterm-rows").last();
+    await expect(rows).toContainText("$");
+    await expect(page.locator(".dv-default-tab").filter({ hasText: "Shell local (bash)" })).toHaveCount(1);
+    const files = await mock<{ conn: string; folder: string }[]>(page, "logFiles");
+    expect(files.map((f) => [f.conn, f.folder])).toEqual([["local:shell", "Terminal local"]]);
+    // digita e o shell responde (o mock ecoa a linha)
+    await page.locator(".xterm").last().click();
+    await page.keyboard.type("ls");
+    await expect(rows).toContainText("ls");
+    // menu do terminal: sem duplicar, túneis, arquivos remotos nem mouse por conexão
+    await page.locator(".xterm").last().click({ button: "right" });
+    const items = (await page.getByRole("menuitem").allInnerTexts()).map((t) => t.trim());
+    expect(items.some((t) => t.startsWith("Copiar"))).toBe(true);
+    expect(items.some((t) => t.startsWith("Buscar no terminal"))).toBe(true);
+    for (const banned of ["Duplicar sessão", "Túneis desta sessão…", "Abrir arquivos desta conexão"]) expect(items).not.toContain(banned);
+    await page.keyboard.press("Escape");
+    // um segundo clique abre outra aba independente
+    await btn.click();
+    await expect(page.locator(".dv-default-tab").filter({ hasText: "Shell local (bash)" })).toHaveCount(2);
+  });
+
   await scenario("túneis: sem túneis não há selo; remover tira da conexão", async (page) => {
     const dlg = await editConn(page, "web-01", "Túneis");
     await addTunnel(dlg, 1, "SOCKS5", "1080");
