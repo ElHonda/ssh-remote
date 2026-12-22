@@ -87,6 +87,25 @@
       "image": "img/06-arrastar-conexao.png"
     },
     {
+      "title": "Terminal local: um shell deste computador",
+      "text": "O botão **terminal** da barra lateral abre uma aba com um **shell deste computador**, sem SSH e sem conexão salva: **PowerShell** no Windows (**Terminal local**) e o seu **`$SHELL`** no Linux e no macOS (**Shell local**). Ele funciona como as outras abas: busca, copiar e colar, cores, renomear com **F2** e **log da sessão** (na pasta *Terminal local*, se o log estiver ligado nas Preferências).",
+      "notes": [
+        {
+          "kind": "atencao",
+          "text": "O shell local roda **com o seu usuário, neste computador**: o que você digitar ali vale de verdade. O aplicativo não executa nada sozinho: só abre o shell quando você clica."
+        },
+        {
+          "kind": "dica",
+          "text": "Sem túneis, reconexão automática, duplicar sessão nem arquivos remotos: esses recursos são das conexões SSH."
+        }
+      ],
+      "legend": [
+        "**Terminal local** (no Windows) ou **Shell local** (Linux e macOS).",
+        "A **aba**: não pertence a nenhuma conexão."
+      ],
+      "image": "img/06-terminal-local.png"
+    },
+    {
       "title": "Menu da aba: renomear, duplicar e fechar",
       "text": "Clique com o **botão direito** numa aba para abrir o menu. **Renomear** dá um nome seu à aba (por exemplo, “logs do deploy”). O nome escolhido é guardado junto com o layout (veja o passo seguinte). **Duplicar** abre outra sessão no mesmo host e **Fechar** encerra a aba.",
       "legend": [

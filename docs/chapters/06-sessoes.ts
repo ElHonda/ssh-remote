@@ -123,6 +123,23 @@ const chapter: Chapter = {
       ],
     });
 
+    // Terminal local: um shell deste computador, sem conexão salva.
+    const pageL = await m.open(labSeed());
+    await ready(pageL);
+    const localBtn = pageL.getByRole("button", { name: "Shell local (bash)", exact: true });
+    await localBtn.click();
+    await expect(pageL.locator(".xterm-rows").last()).toContainText("$");
+    await m.step(pageL, {
+      title: "Terminal local: um shell deste computador",
+      text: `O botão **terminal** da barra lateral abre uma aba com um **shell deste computador**, sem SSH e sem conexão salva: **PowerShell** no Windows (**Terminal local**) e o seu **\`$SHELL\`** no Linux e no macOS (**Shell local**). Ele funciona como as outras abas: busca, copiar e colar, cores, renomear com **F2** e **log da sessão** (na pasta *Terminal local*, se o log estiver ligado nas Preferências).`,
+      shot: "terminal-local",
+      callouts: [
+        { target: localBtn, at: "tr", label: "**Terminal local** (no Windows) ou **Shell local** (Linux e macOS)." },
+        { target: pageL.locator(".dv-tab", { hasText: "Shell local" }).first(), label: "A **aba**: não pertence a nenhuma conexão." },
+      ],
+      notes: [{ kind: "atencao", text: "O shell local roda **com o seu usuário, neste computador**: o que você digitar ali vale de verdade. O aplicativo não executa nada sozinho: só abre o shell quando você clica." }, { kind: "dica", text: "Sem túneis, reconexão automática, duplicar sessão nem arquivos remotos: esses recursos são das conexões SSH." }],
+    });
+
     // Menu da aba e fechamento com confirmação.
     const page4 = await m.open(labSeed());
     await ready(page4);

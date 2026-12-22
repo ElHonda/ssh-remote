@@ -24,6 +24,7 @@ painéis livres, cofre de senhas cifrado, arquivos por SFTP, túneis e muito mai
 
 **Sessões**
 - **Abas, painéis divididos, painéis flutuantes e janelas separadas**; layout salvo e restaurado.
+- **Terminal local**: uma aba com o shell deste computador (PowerShell no Windows, `$SHELL` no Linux e macOS), sem SSH, com busca, cores e log.
 - **Reconexão automática** com espera crescente, **transmissão de digitação** para vários terminais, busca no terminal e **snippets**.
 - **Assistente de comandos**: sugestão a partir do que você já digitou e autocompletar com **Ctrl+Espaço** (só do que deu certo, só neste computador).
 - **Script de inicialização** por conexão ou pasta e **logs de sessão** em arquivo.
