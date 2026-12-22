@@ -372,7 +372,7 @@ function ConnectionForm({ target, onSave, onCancel, connections }: Props & { tar
                 <select value={c.protocol} onChange={(e) => setProtocol(e.target.value as Connection["protocol"])}>
                   <option value="ssh2">SSH-2 (padrão)</option>
                   <option value="ssh1">SSH-1 (não suportado)</option>
-                  {(wsl?.available || isWsl) && <option value="wsl">WSL (distribuição neste computador)</option>}
+                  {(wsl?.available || isWsl) && <option value="wsl">WSL (neste computador)</option>}
                 </select>
               </label>
             </div>

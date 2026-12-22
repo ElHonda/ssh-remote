@@ -112,7 +112,7 @@ impl Wsl {
         }
         Ok(Wsl {
             distro: distro.into(),
-            root: PathBuf::from(format!(r"\\wsl.localhost\{distro}")),
+            root: unc_root(distro),
         })
     }
 
@@ -139,6 +139,30 @@ impl Wsl {
     pub fn clean(&self, linux: &str) -> Result<String, SshError> {
         normalize(linux)
     }
+}
+
+/// `\\wsl.localhost\<distro>` (Windows 11 e 10 recente) ou, se não existir, `\\wsl$\<distro>` (Windows 10 antigo).
+/// A escolha fica guardada por distro: checar a cada operação seria um vaivém de rede à toa.
+fn unc_root(distro: &str) -> PathBuf {
+    use std::collections::HashMap;
+    use std::sync::{Mutex, OnceLock};
+    static CHOSEN: OnceLock<Mutex<HashMap<String, PathBuf>>> = OnceLock::new();
+    let cache = CHOSEN.get_or_init(Default::default);
+    if let Some(p) = cache.lock().unwrap_or_else(|e| e.into_inner()).get(distro) {
+        return p.clone();
+    }
+    let modern = PathBuf::from(format!(r"\\wsl.localhost\{distro}"));
+    let legacy = PathBuf::from(format!(r"\\wsl$\{distro}"));
+    let pick = if modern.exists() || !legacy.exists() {
+        modern
+    } else {
+        legacy
+    };
+    cache
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .insert(distro.into(), pick.clone());
+    pick
 }
 
 fn normalize(linux: &str) -> Result<String, SshError> {
