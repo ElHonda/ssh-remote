@@ -15,6 +15,8 @@ pub enum TargetError {
     JumpNotFound(String),
     /// SSH-1 foi removido do OpenSSH 7.6.
     Ssh1(String),
+    /// Conexão WSL: abre um shell local, não uma sessão SSH.
+    Wsl(String),
     VaultLocked,
     NoPassword(String),
     NoUser(String),
@@ -39,6 +41,7 @@ impl std::fmt::Display for TargetError {
                     "{name}: sem senha salva; edite a conexão (ou a pasta) para definir uma"
                 )
             }
+            TargetError::Wsl(name) => write!(f, "{name}: é uma distribuição WSL (não usa SSH)"),
             TargetError::NoUser(name) => write!(f, "{name}: sem usuário definido"),
             TargetError::KeyWithoutPath(name) => {
                 write!(f, "{name}: autenticação por chave sem caminho da chave")
@@ -58,6 +61,9 @@ fn build_one(
 ) -> Result<Target, TargetError> {
     if c.protocol == Protocol::Ssh1 {
         return Err(TargetError::Ssh1(c.name.clone()));
+    }
+    if c.protocol == Protocol::Wsl {
+        return Err(TargetError::Wsl(c.name.clone()));
     }
     let user = eff.user.value.trim();
     if user.is_empty() {
@@ -520,6 +526,20 @@ mod tests {
             build_target(&tree, &none(), None, "f", None).unwrap_err(),
             TargetError::NotFound
         );
+    }
+
+    #[test]
+    fn a_wsl_connection_never_becomes_an_ssh_target() {
+        let v = vault_with(&[("s", "x")]);
+        let mut w = with_pw("w", "s");
+        w.protocol = Protocol::Wsl;
+        w.host = "Ubuntu".into();
+        let tree = vec![node(w)];
+        assert_eq!(
+            build_target(&tree, &none(), Some(&v.vault), "w", None).unwrap_err(),
+            TargetError::Wsl("conn-w".into())
+        );
+        assert!(TargetError::Wsl("x".into()).to_string().contains("WSL"));
     }
 
     #[test]

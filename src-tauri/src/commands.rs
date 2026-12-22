@@ -666,8 +666,38 @@ pub async fn test_connection(
 /// Id reservado do terminal local (não é uma conexão salva).
 pub const LOCAL_SHELL_ID: &str = "local:shell";
 
-fn local_spec(id: &str) -> Option<crate::local_pty::LocalSpec> {
-    (id == LOCAL_SHELL_ID).then(crate::local_pty::default_shell)
+/// O que abrir num PTY local: o terminal local (id reservado) ou uma conexão do tipo WSL. `None` = é SSH.
+fn local_launch(
+    id: &str,
+) -> Result<
+    Option<(
+        crate::local_pty::LocalSpec,
+        Option<crate::model::Connection>,
+    )>,
+    CmdError,
+> {
+    if id == LOCAL_SHELL_ID {
+        return Ok(Some((crate::local_pty::default_shell(), None)));
+    }
+    let conns = store::load_connections();
+    let Some((c, _)) = resolve::find_with_path(&conns.roots, id) else {
+        return Ok(None);
+    };
+    if c.protocol != crate::model::Protocol::Wsl {
+        return Ok(None);
+    }
+    if !cfg!(windows) {
+        return Err(msg("o WSL só existe no Windows"));
+    }
+    let distro = c.host.trim();
+    let args = crate::wsl::shell_args(distro)
+        .ok_or_else(|| msg(format!("{}: nome de distribuição inválido", c.name)))?;
+    let spec = crate::local_pty::LocalSpec {
+        program: "wsl.exe".into(),
+        args,
+        label: format!("WSL: {distro}"),
+    };
+    Ok(Some((spec, Some(c.clone()))))
 }
 
 /// Distribuições do WSL (só leitura: `wsl.exe -l -v`). Fora do Windows volta «indisponível».
@@ -735,10 +765,10 @@ pub async fn session_open(
     on_forward: Channel<Vec<ForwardStatus>>,
 ) -> Result<Option<String>, CmdError> {
     let (otx, mut orx) = mpsc::unbounded_channel::<Output>();
-    let (tx, log) = if let Some(spec) = local_spec(&id) {
-        // Terminal local: sem host, senha nem túneis; só o shell escolhido pelo usuário ao abrir a aba.
+    let (tx, log) = if let Some((spec, conn)) = local_launch(&id)? {
+        // Terminal local ou distro WSL: sem host remoto, senha nem túneis; só o shell escolhido ao abrir a aba.
         let tx = crate::local_pty::open_local(&spec, cols, rows, otx)?;
-        (tx, start_local_log(&spec).await)
+        (tx, start_local_log(&spec, conn.as_ref()).await)
     } else {
         let target =
             target_for(&state, &id, passphrase)?.with_prompter(make_prompter(&state, on_prompt));
@@ -1394,18 +1424,31 @@ fn close_reason_text(r: &CloseReason) -> String {
 
 /// Abre o log da sessão se estiver ligado (a escolha da conexão vence a preferência global). Falha de
 /// disco nunca impede a sessão: ela só fica sem log.
-/// Log do terminal local: só a preferência global (não há conexão com opções próprias).
-async fn start_local_log(spec: &crate::local_pty::LocalSpec) -> Option<SessionLog> {
+/// Log do terminal local (só a preferência global) ou de uma conexão WSL (as opções dela vencem a global).
+async fn start_local_log(
+    spec: &crate::local_pty::LocalSpec,
+    conn: Option<&crate::model::Connection>,
+) -> Option<SessionLog> {
     let settings = store::load_settings();
-    if !settings.session_log {
+    if !conn
+        .and_then(|c| c.session_log)
+        .unwrap_or(settings.session_log)
+    {
         return None;
     }
-    let format = LogFormat::parse(&settings.log_format);
-    let dir = session_log::connection_dir(&logs_root(&settings), "Terminal local");
+    let format = LogFormat::parse(
+        conn.and_then(|c| c.log_format.as_deref())
+            .unwrap_or(&settings.log_format),
+    );
+    let name = conn.map_or("Terminal local", |c| c.name.as_str());
+    let dir = session_log::connection_dir(&logs_root(&settings), name);
+    if conn.is_some_and(|c| c.log_cleanup) {
+        session_log::cleanup_connection(&dir);
+    }
     SessionLog::start(LogSpec {
         dir,
         format,
-        header: format!("# SSH Remote — Terminal local ({})", spec.label),
+        header: format!("# SSH Remote — {name} ({})", spec.label),
         max_file_bytes: session_log::MAX_FILE_BYTES,
     })
     .await
