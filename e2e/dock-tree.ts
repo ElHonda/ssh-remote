@@ -3466,6 +3466,40 @@ try {
     expect(await savedForwards(page, "web-01")).toHaveLength(0);
   });
 
+  await scenario("WSL nos arquivos: a distribuição aparece como origem, abre nos dois painéis com caminhos Linux, copia e muda permissões pela distro", async (page) => {
+    await page.getByTitle("Nova conexão", { exact: false }).first().click();
+    const dlg = page.locator(".modal").first();
+    await dlg.getByLabel("Nome").fill("dev-wsl");
+    await dlg.getByLabel("Protocolo").selectOption("wsl");
+    await dlg.getByRole("button", { name: "Salvar" }).click();
+    await expect(dlg).toBeHidden();
+    await rowMenu(page, "dev-wsl");
+    await page.getByRole("menuitem", { name: "Abrir arquivos (WSL)" }).click();
+    // a lista simples não existe para a distro: abre direto nos dois painéis
+    await expect(viewSwitch(page).getByRole("radio", { name: "Lista" })).toBeDisabled();
+    await expect(viewSwitch(page).getByRole("radio", { name: "Dois painéis" })).toHaveAttribute("aria-checked", "true");
+    await expect(sourceOf(page, "left")).toHaveValue("local");
+    await expect(sourceOf(page, "right").locator("option:checked")).toHaveText("dev-wsl (WSL: Ubuntu)");
+    // sem cofre, sem SFTP: lê a distro e mostra caminhos Linux, sem a coluna de permissões preenchida
+    expect(await pnames(page, "right")).toEqual(["projeto", "script.sh"]);
+    await expect(pane(page, "right").getByLabel("Caminho")).toHaveValue("/home/dev");
+    expect(await mock<unknown[]>(page, "sessions")).toEqual([]);
+    // copia daqui para a distro e a lista da distro passa a ter o arquivo
+    await prow(page, "left", "notas-local.txt").click();
+    await page.keyboard.press("F5");
+    await expect(prow(page, "right", "notas-local.txt")).toBeVisible();
+    // permissões: roda pela distro (o log do mock registra o chmod com a origem wsl:)
+    await prow(page, "right", "script.sh").click({ button: "right" });
+    await expect(page.getByRole("menuitem", { name: "Editar" })).toHaveCount(0); // sem edição remota (não é SFTP)
+    await page.getByRole("menuitem", { name: "Permissões…" }).click();
+    const d = page.getByRole("dialog", { name: "Permissões" });
+    await d.getByLabel("Valor octal").fill("755");
+    await d.getByRole("button", { name: "Aplicar" }).click();
+    const chmods = async () => (await mock<{ op: string }[]>(page, "sftpLog")).filter((x) => x.op === "chmod");
+    await expect.poll(async () => (await chmods()).length).toBe(1);
+    expect(await chmods()).toEqual([{ op: "chmod", ep: "wsl:Ubuntu", path: "/home/dev/script.sh", mode: 0o755, recursive: false }]);
+  });
+
   // ---- sincronização por pasta compartilhada ----
   const syncTab = async (page: Page) => { await openPrefs(page); await prefs(page).getByRole("tab", { name: "Sincronização" }).click(); };
   const syncOnDisk = async (page: Page) => (await disk(page)).sync;
