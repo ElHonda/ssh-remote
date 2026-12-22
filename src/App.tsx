@@ -290,6 +290,7 @@ export default function App() {
 
   /** A autenticação efetiva (própria ou herdada) usa senha do cofre? */
   const needsVault = (c: Connection) => {
+    if (c.protocol === "wsl") return false; // shell local: não há senha
     const e = effective[c.id];
     return e ? e.auth.value.method === "password" : !c.use_agent && !c.key_path;
   };
@@ -532,7 +533,7 @@ export default function App() {
     return [
       ...basics,
       { label: "Duplicar sessão", disabled: !panel || !connId, onSelect: () => { if (panel && connId) dockActions.duplicateSession(connId, panel.group.id); } },
-      { label: "Túneis desta sessão…", disabled: !term, onSelect: () => term?.openTunnels() },
+      ...(lookup(connId ?? "")?.protocol === "wsl" ? [] : [{ label: "Túneis desta sessão…", disabled: !term, onSelect: () => term?.openTunnels() }]),
       { label: "Abrir arquivos desta conexão", disabled: !connId, onSelect: () => { const c = connId ? lookup(connId) : undefined; if (c) void openFiles(c); } },
       {
         label: "Abrir arquivos na pasta atual do terminal", disabled: !connId || !term?.cwd(),

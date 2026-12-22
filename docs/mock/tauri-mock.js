@@ -327,10 +327,26 @@
     mem.logFiles.push({ conn: a.id, folder: "Terminal local", path, format: st.log_format ?? "text", size: 2048, cleanup: false });
     return path;
   };
+  // Conexão WSL: abre um shell local da distro (sem SSH, senha nem túneis); o log segue a conexão e a preferência global.
+  const openWslSession = async (a, found) => {
+    mem.opened.push({ id: a.id, host: found.conn.host });
+    await sleep(30);
+    const s = { prompt: undefined, id: a.sessionId, host: found.conn.host, user: "usuario", line: "", out: a.onOutput, close: a.onClose, alive: true, connId: a.id, tunnels: [], local: true };
+    mem.sessions.set(a.sessionId, s);
+    setTimeout(() => s.alive && emit(s.out, bytes(banner(s))), 20);
+    const st = disk.settings ?? {};
+    if (!(found.conn.session_log ?? st.session_log ?? true)) return null;
+    const root = (st.log_dir || "/home/usuario/.config/ssh-remote/logs").replace(/\/+$/, "");
+    const folder = found.conn.name.replace(/[<>:"\/\\|?*]/g, "_");
+    const path = `${root}/${folder}/2026-11-13_${String(100000 + mem.logFiles.length)}.log`;
+    mem.logFiles.push({ conn: a.id, folder, path, format: found.conn.log_format ?? st.log_format ?? "text", size: 2048, cleanup: !!found.conn.log_cleanup });
+    return path;
+  };
   const openSession = async (a) => {
     if (a.id === LOCAL_ID) return openLocalSession(a);
     const found = findConn(a.id);
     if (!found) throw typed("message", { message: "conexão não encontrada" });
+    if (found.conn.protocol === "wsl") return openWslSession(a, found);
     const eff = resolve(found.conn, found.path);
     const b = mem.behavior[a.id] || {};
     const hostKey = `${eff.host.value}:${eff.port.value}`;
@@ -855,6 +871,8 @@
       }
     },
     blackout(on) { mem.blackout = !!on; },
+    /** Simula o WSL ausente/desativado (Linux, macOS) ou volta ao padrão (Windows com duas distros). */
+    setWsl(info) { mem.wsl = info ? clone(info) : undefined; },
     themeOps: () => clone(mem.themeOps),
     tunnelOps: () => clone(mem.tunnelOps),
     setThemeErrors(list) { disk.themeErrors = clone(list); save(); },

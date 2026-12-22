@@ -5,6 +5,7 @@ import { usePicker } from "../lib/picker-context";
 import { NO_INHERIT, type AuthMethod, type Connection, type Folder, type Forward, type FolderView, type Inherit } from "../types";
 import type { FolderOption } from "../lib/tree";
 import { api, asCmdError } from "../lib/api";
+import { distroLabel, type WslInfo } from "../lib/wsl";
 import { validateScript } from "../lib/startup-script";
 import {
   completedHost, defaultsFromForm, folderPasswordAction, formFromDefaults, inheritedTitle,
@@ -22,6 +23,8 @@ const CONN_TABS: { id: ConnTab; label: string }[] = [
   { id: "tunnels", label: "Túneis" },
   { id: "logs", label: "Logs" },
 ];
+/** Conexão WSL não tem acesso (usuário, porta, senha, chave, salto) nem túneis. */
+const WSL_HIDDEN_TABS: ConnTab[] = ["access", "tunnels"];
 
 /** Em qual aba está o campo de que fala a mensagem de erro (para levar o usuário até ela). */
 export function tabForError(message: string): ConnTab {
@@ -265,6 +268,20 @@ function ConnectionForm({ target, onSave, onCancel, connections }: Props & { tar
   const [c, setC] = useState<Connection>(target.value);
   const [parentId, setParentId] = useState(target.parentId);
   const [connectAfter, setConnectAfter] = useState(target.connectAfter ?? false);
+  const [wsl, setWsl] = useState<WslInfo | null>(null);
+  useEffect(() => { let live = true; void api.wslDistros().then((i) => { if (live) setWsl(i); }).catch(() => undefined); return () => { live = false; }; }, []);
+  const isWsl = c.protocol === "wsl";
+  /** Muda o tipo: ao virar WSL, o host passa a ser o nome da distribuição (a padrão, se o atual não for uma). */
+  const setProtocol = (p: Connection["protocol"]) => {
+    setC((prev) => {
+      if (p === "wsl" && !(wsl?.distros ?? []).some((d) => d.name === prev.host)) {
+        const first = wsl?.distros.find((d) => d.default) ?? wsl?.distros[0];
+        return { ...prev, protocol: p, host: first?.name ?? "" };
+      }
+      return { ...prev, protocol: p };
+    });
+    if (p === "wsl" && (tab === "access" || tab === "tunnels")) setTab("general");
+  };
   const [method, setMethod] = useState<AuthMethod>(target.value.use_agent ? "agent" : target.value.interactive ? "interactive" : target.value.key_path ? "key" : "password");
   const useKey = method === "key";
   const [password, setPassword] = useState("");
@@ -300,6 +317,12 @@ function ConnectionForm({ target, onSave, onCancel, connections }: Props & { tar
       terminal_scheme: c.terminal_scheme || null,
       forwards: (c.forwards ?? []).length ? c.forwards : undefined,
     };
+    if (next.protocol === "wsl") {
+      // Distribuição local: nada de salto, túneis nem host completado pela pasta.
+      next.inherit = { ...inh, host: false };
+      next.jump_host = null;
+      next.forwards = undefined;
+    }
     // O erro leva o usuário até a aba do campo (o formulário tem abas).
     const fail = (msg: string) => { setTab(tabForError(msg)); setError(msg); };
     if (!inh.auth && useKey && !next.key_path) return fail("Escolha o arquivo da chave privada");
@@ -330,7 +353,7 @@ function ConnectionForm({ target, onSave, onCancel, connections }: Props & { tar
         <h3>{target.isNew ? "Nova conexão" : "Editar conexão"}</h3>
         <div className="prefs-layout">
           <div className="prefs-tabs" role="tablist" aria-label="Seções da conexão" aria-orientation="vertical">
-            {CONN_TABS.map((t) => (
+            {CONN_TABS.filter((t) => !(isWsl && WSL_HIDDEN_TABS.includes(t.id))).map((t) => (
               <button
                 key={t.id} type="button" role="tab" id={`conn-tab-${t.id}`} aria-selected={tab === t.id} aria-controls={`conn-panel-${t.id}`}
                 className={tab === t.id ? "on" : ""} onClick={() => setTab(t.id)}
@@ -346,13 +369,22 @@ function ConnectionForm({ target, onSave, onCancel, connections }: Props & { tar
             <div className="grid-eq">
               <FolderSelect value={parentId} folders={target.folders} onChange={setParentId} />
               <label>Protocolo
-                <select value={c.protocol} onChange={(e) => set("protocol", e.target.value as Connection["protocol"])}>
+                <select value={c.protocol} onChange={(e) => setProtocol(e.target.value as Connection["protocol"])}>
                   <option value="ssh2">SSH-2 (padrão)</option>
                   <option value="ssh1">SSH-1 (não suportado)</option>
+                  {(wsl?.available || isWsl) && <option value="wsl">WSL (distribuição neste computador)</option>}
                 </select>
               </label>
             </div>
-            {inh.host && hasHostParts ? (
+            {isWsl ? (
+              <label>Distribuição
+                <select aria-label="Distribuição do WSL" value={c.host} onChange={(e) => set("host", e.target.value)}>
+                  {!(wsl?.distros ?? []).some((d) => d.name === c.host) && <option value={c.host}>{c.host ? `${c.host} (não encontrada)` : "Escolha…"}</option>}
+                  {(wsl?.distros ?? []).map((d) => <option key={d.name} value={d.name}>{distroLabel(d)}</option>)}
+                </select>
+                <p className="hint">Abre um shell dessa distribuição numa aba, sem SSH. Só no Windows.</p>
+              </label>
+            ) : inh.host && hasHostParts ? (
               <div className="fld">
                 <span className="lbl">Host (só a parte que falta)</span>
                 <div className="host-group" title={inheritedTitle(viewField(view, "host_prefix") ?? viewField(view, "host_suffix"))}>
@@ -365,7 +397,7 @@ function ConnectionForm({ target, onSave, onCancel, connections }: Props & { tar
             ) : (
               <label>Host<input value={c.host} onChange={(e) => set("host", e.target.value)} placeholder="10.0.0.1" /></label>
             )}
-            {(hasHostParts || inh.host) && (
+            {!isWsl && (hasHostParts || inh.host) && (
               <label className="check" title="O host desta conexão guarda só o meio; o começo e o fim vêm da pasta">
                 <input type="checkbox" checked={inh.host} onChange={(e) => { hostTouched.current = true; setInh("host", e.target.checked); }} />
                 Completar o host com o prefixo/sufixo da pasta
