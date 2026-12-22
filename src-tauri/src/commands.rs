@@ -1041,6 +1041,9 @@ pub async fn sftp_close(state: State<'_, AppState>, sftp_id: String) -> Result<(
 fn endpoint(state: &AppState, ep: &str) -> Result<Endpoint, CmdError> {
     if ep == "local" {
         Ok(Endpoint::Local)
+    } else if let Some(distro) = ep.strip_prefix("wsl:") {
+        // Uma distribuição do WSL deste computador (não é uma sessão SFTP).
+        Ok(Endpoint::Wsl(crate::wsl::Wsl::for_distro(distro)?))
     } else {
         Ok(Endpoint::Remote(sftp_of(state, ep)?))
     }
