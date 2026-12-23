@@ -242,9 +242,10 @@ pub async fn discover() -> WslInfo {
     }
 }
 
-/// Programa e argumentos do shell de uma distro no terminal local.
+/// Argumentos do shell de uma distro no terminal local. `--cd ~` abre na pasta pessoal do usuário da distro (como o
+/// Windows Terminal), em vez de herdar a pasta do Windows (`/mnt/c/Users/…`).
 pub fn shell_args(distro: &str) -> Option<Vec<String>> {
-    valid_distro_name(distro).then(|| vec!["-d".into(), distro.into()])
+    valid_distro_name(distro).then(|| vec!["-d".into(), distro.into(), "--cd".into(), "~".into()])
 }
 
 /// Roda o `chmod` dentro da distro (por ação do usuário). Só no Windows.
@@ -342,7 +343,7 @@ mod tests {
         ] {
             assert!(!valid_distro_name(bad), "{bad:?}");
         }
-        assert_eq!(shell_args("Ubuntu").unwrap(), ["-d", "Ubuntu"]);
+        assert_eq!(shell_args("Ubuntu").unwrap(), ["-d", "Ubuntu", "--cd", "~"]);
         assert!(shell_args("a;b").is_none());
     }
 

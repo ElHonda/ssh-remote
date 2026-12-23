@@ -22,7 +22,9 @@ se possível, **outra em WSL 1** e **uma parada** (`wsl --terminate <distro>`). 
 - [ ] Salvar cria a conexão com o selo **WSL**; Acesso e Túneis não existem para ela.
 
 ## Shell da distribuição
-- [ ] Dois cliques abre `wsl.exe -d <distro>` numa aba, sem pedir o cofre.
+- [ ] Dois cliques abre `wsl.exe -d <distro> --cd ~` numa aba, sem pedir o cofre, **já na pasta pessoal da distro** (`pwd` mostra `/home/<usuário>`, não `/mnt/c/…`).
+- [ ] Um tema do oh-my-zsh/powerlevel10k aparece como no Windows Terminal (se os símbolos faltarem, é a fonte: Nerd Font).
+- [ ] O **esquema de cores** da conexão (aba Terminal) muda o fundo só dessa distribuição.
 - [ ] Cores, `htop`/`vim`, redimensionar, Ctrl+C e `exit` funcionam; acentos e UTF-8 ok.
 - [ ] Distribuição **parada** é ligada ao abrir; distribuição removida mostra erro claro (não uma aba morta).
 - [ ] Nome de distro com espaço ou ponto (ex.: `Ubuntu-22.04`) abre normalmente.
