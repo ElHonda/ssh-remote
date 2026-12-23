@@ -7,6 +7,7 @@
 
 use crate::ssh::session::SshError;
 use crate::ssh::sftp::{is_plain_name, join, Entry, Kind, Sftp};
+use crate::wsl::Wsl;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
@@ -28,6 +29,8 @@ type Fut<'a, T> = Pin<Box<dyn std::future::Future<Output = Result<T, SshError>> 
 pub enum Endpoint {
     Local,
     Remote(Arc<Sftp>),
+    /// Uma distribuição do WSL deste computador: caminhos Linux na interface, UNC (`\\wsl.localhost\…`) por baixo.
+    Wsl(Wsl),
 }
 
 /// O que fazer quando o destino já existe.
@@ -124,7 +127,7 @@ fn base_name(ep: &Endpoint, path: &str) -> String {
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_default(),
-        Endpoint::Remote(_) => path
+        Endpoint::Remote(_) | Endpoint::Wsl(_) => path
             .trim_end_matches('/')
             .rsplit('/')
             .next()
@@ -170,7 +173,7 @@ impl Endpoint {
     pub fn join(&self, dir: &str, name: &str) -> String {
         match self {
             Endpoint::Local => PathBuf::from(dir).join(name).to_string_lossy().into_owned(),
-            Endpoint::Remote(_) => join(dir, name),
+            Endpoint::Remote(_) | Endpoint::Wsl(_) => join(dir, name),
         }
     }
 
@@ -178,6 +181,7 @@ impl Endpoint {
         match (self, other) {
             (Endpoint::Local, Endpoint::Local) => true,
             (Endpoint::Remote(a), Endpoint::Remote(b)) => Arc::ptr_eq(a, b),
+            (Endpoint::Wsl(a), Endpoint::Wsl(b)) => a.distro == b.distro,
             _ => false,
         }
     }
@@ -188,6 +192,23 @@ impl Endpoint {
                 .map(|p| p.to_string_lossy().into_owned())
                 .ok_or_else(|| err("pasta pessoal não encontrada")),
             Endpoint::Remote(s) => s.home().await,
+            Endpoint::Wsl(w) => {
+                // A pasta pessoal da distro: a única em /home (o caso comum); senão, a raiz.
+                let mut only: Option<String> = None;
+                if let Ok(mut rd) = tokio::fs::read_dir(w.host_path("/home")?).await {
+                    while let Ok(Some(e)) = rd.next_entry().await {
+                        if !e.file_type().await.is_ok_and(|t| t.is_dir()) {
+                            continue;
+                        }
+                        let n = e.file_name().to_string_lossy().into_owned();
+                        if only.is_some() || !is_plain_name(&n) {
+                            return Ok("/".into());
+                        }
+                        only = Some(n);
+                    }
+                }
+                Ok(only.map_or_else(|| "/".into(), |n| format!("/home/{n}")))
+            }
         }
     }
 
@@ -203,12 +224,28 @@ impl Endpoint {
                 Ok(s.strip_prefix(r"\\?\").map(str::to_string).unwrap_or(s))
             }
             Endpoint::Remote(s) => s.resolve(path).await,
+            Endpoint::Wsl(w) => {
+                let clean = w.clean(path)?;
+                match Endpoint::Local.stat(&w.host_path(&clean)?).await? {
+                    Some(_) => Ok(clean),
+                    None => Err(err(format!("não existe: {clean}"))),
+                }
+            }
         }
     }
 
     pub async fn list(&self, dir: &str) -> Result<Vec<Entry>, SshError> {
         match self {
             Endpoint::Remote(s) => s.list(dir).await,
+            Endpoint::Wsl(w) => {
+                let clean = w.clean(dir)?;
+                let mut list = Box::pin(Endpoint::Local.list(&w.host_path(&clean)?)).await?;
+                for e in &mut list {
+                    e.path = join(&clean, &e.name); // volta ao caminho Linux
+                    e.mode = None; // o UNC não mostra as permissões rwx
+                }
+                Ok(list)
+            }
             Endpoint::Local => {
                 if dir.is_empty() {
                     return Ok(local_roots());
@@ -256,6 +293,7 @@ impl Endpoint {
         match self {
             Endpoint::Local => tokio::fs::create_dir(path).await.map_err(err),
             Endpoint::Remote(s) => s.mkdir(path).await,
+            Endpoint::Wsl(w) => tokio::fs::create_dir(w.host_path(path)?).await.map_err(err),
         }
     }
 
@@ -268,6 +306,15 @@ impl Endpoint {
                 tokio::fs::rename(from, to).await.map_err(err)
             }
             Endpoint::Remote(s) => s.rename(from, to).await,
+            Endpoint::Wsl(w) => {
+                // Mesma regra do disco local: nunca sobrescreve em silêncio.
+                if tokio::fs::symlink_metadata(w.host_path(to)?).await.is_ok() {
+                    return Err(err(format!("já existe: {to}")));
+                }
+                tokio::fs::rename(w.host_path(from)?, w.host_path(to)?)
+                    .await
+                    .map_err(err)
+            }
         }
     }
 
@@ -277,7 +324,7 @@ impl Endpoint {
     pub async fn move_item(&self, from: &str, to: &str, overwrite: bool) -> Result<(), SshError> {
         let inside = match self {
             Endpoint::Local => Path::new(to).starts_with(from),
-            Endpoint::Remote(_) => {
+            Endpoint::Remote(_) | Endpoint::Wsl(_) => {
                 to == from || to.starts_with(&format!("{}/", from.trim_end_matches('/')))
             }
         };
@@ -287,6 +334,7 @@ impl Endpoint {
         let exists = match self {
             Endpoint::Local => tokio::fs::symlink_metadata(to).await.is_ok(),
             Endpoint::Remote(s) => s.stat(to).await?.is_some(),
+            Endpoint::Wsl(w) => tokio::fs::symlink_metadata(w.host_path(to)?).await.is_ok(),
         };
         if exists {
             if !overwrite {
@@ -301,6 +349,9 @@ impl Endpoint {
                 ))
             }),
             Endpoint::Remote(s) => s.rename(from, to).await,
+            Endpoint::Wsl(w) => tokio::fs::rename(w.host_path(from)?, w.host_path(to)?)
+                .await
+                .map_err(err),
         }
     }
 
@@ -310,6 +361,10 @@ impl Endpoint {
         match self {
             Endpoint::Remote(s) => s.chmod(path, mode, recursive).await,
             Endpoint::Local => chmod_local(path, mode & 0o7777, recursive).await,
+            // Pelo UNC o Windows só vê «somente leitura»: o chmod roda dentro da distro (a pedido do usuário).
+            Endpoint::Wsl(w) => {
+                crate::wsl::chmod(&w.distro, mode & 0o7777, recursive, &w.clean(path)?).await
+            }
         }
     }
 
@@ -317,6 +372,12 @@ impl Endpoint {
     pub async fn remove(&self, path: &str, recursive: bool) -> Result<(), SshError> {
         match self {
             Endpoint::Remote(s) => s.remove(path, recursive).await,
+            Endpoint::Wsl(w) => {
+                if w.clean(path)? == "/" {
+                    return Err(err("recuso apagar a raiz da distribuição"));
+                }
+                Box::pin(Endpoint::Local.remove(&w.host_path(path)?, recursive)).await
+            }
             Endpoint::Local => {
                 let p = Path::new(path);
                 if p.parent().is_none() || path.is_empty() {
@@ -338,6 +399,7 @@ impl Endpoint {
     async fn stat(&self, path: &str) -> Result<Option<(Kind, u64)>, SshError> {
         match self {
             Endpoint::Remote(s) => s.stat(path).await,
+            Endpoint::Wsl(w) => Box::pin(Endpoint::Local.stat(&w.host_path(path)?)).await,
             Endpoint::Local => match tokio::fs::metadata(path).await {
                 Ok(m) => Ok(Some((kind_of(&m), m.len()))),
                 Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
@@ -350,6 +412,11 @@ impl Endpoint {
         match self {
             Endpoint::Local => Ok(Box::new(tokio::fs::File::open(path).await.map_err(err)?)),
             Endpoint::Remote(s) => Ok(Box::new(s.open_read(path).await?)),
+            Endpoint::Wsl(w) => Ok(Box::new(
+                tokio::fs::File::open(w.host_path(path)?)
+                    .await
+                    .map_err(err)?,
+            )),
         }
     }
 
@@ -372,6 +439,9 @@ impl Endpoint {
                 })?))
             }
             Endpoint::Remote(s) => Ok(Box::new(s.open_write(path, overwrite).await?)),
+            Endpoint::Wsl(w) => {
+                Box::pin(Endpoint::Local.open_write(&w.host_path(path)?, overwrite)).await
+            }
         }
     }
 
@@ -379,6 +449,9 @@ impl Endpoint {
         match self {
             Endpoint::Local => tokio::fs::remove_file(path).await.map_err(err),
             Endpoint::Remote(s) => s.remove_file(path).await,
+            Endpoint::Wsl(w) => tokio::fs::remove_file(w.host_path(path)?)
+                .await
+                .map_err(err),
         }
     }
 }
@@ -708,5 +781,134 @@ mod tests {
         l.rename(&s(&d.join("x")), &s(&d.join("z"))).await.unwrap();
         assert!(d.join("z").exists() && !d.join("x").exists());
         std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    // ---- WSL: a pasta qualquer faz de raiz da distro; a interface só vê caminhos Linux ----
+
+    fn wsl_root(name: &str) -> (PathBuf, Endpoint) {
+        let root = tmp(name);
+        std::fs::create_dir_all(root.join("home/ana/docs")).unwrap();
+        std::fs::write(root.join("home/ana/a.txt"), b"ola").unwrap();
+        let ep = Endpoint::Wsl(Wsl::with_root("Ubuntu", &root));
+        (root, ep)
+    }
+
+    #[tokio::test]
+    async fn wsl_home_is_the_only_user_and_list_shows_linux_paths_without_modes() {
+        let (root, ep) = wsl_root("wsl-list");
+        assert_eq!(ep.home().await.unwrap(), "/home/ana");
+        let l = ep.list("/home/ana").await.unwrap();
+        assert_eq!(
+            l.iter().map(|e| e.name.as_str()).collect::<Vec<_>>(),
+            ["docs", "a.txt"]
+        );
+        assert_eq!(l[0].path, "/home/ana/docs");
+        assert_eq!(l[1].path, "/home/ana/a.txt");
+        assert!(l.iter().all(|e| e.mode.is_none()));
+        assert_eq!(l[1].size, 3);
+        // dois usuários: não adivinha, vai para a raiz
+        std::fs::create_dir_all(root.join("home/bia")).unwrap();
+        assert_eq!(ep.home().await.unwrap(), "/");
+        assert_eq!(
+            ep.resolve("/home/./ana/../ana/docs/").await.unwrap(),
+            "/home/ana/docs"
+        );
+        assert!(ep.resolve("/nao/existe").await.is_err());
+        assert!(ep.resolve("/../fora").await.is_err());
+        assert!(ep.list("relativo").await.is_err());
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[tokio::test]
+    async fn wsl_mkdir_rename_move_and_remove_stay_inside_the_distro() {
+        let (root, ep) = wsl_root("wsl-ops");
+        ep.mkdir("/home/ana/novo").await.unwrap();
+        assert!(root.join("home/ana/novo").is_dir());
+        ep.rename("/home/ana/a.txt", "/home/ana/b.txt")
+            .await
+            .unwrap();
+        assert!(root.join("home/ana/b.txt").is_file());
+        assert!(
+            ep.rename("/home/ana/b.txt", "/home/ana/docs")
+                .await
+                .is_err()
+                || root.join("home/ana/docs").is_dir()
+        );
+        ep.move_item("/home/ana/b.txt", "/home/ana/docs/b.txt", false)
+            .await
+            .unwrap();
+        assert!(root.join("home/ana/docs/b.txt").is_file());
+        assert!(ep
+            .move_item("/home/ana/docs", "/home/ana/docs/dentro", false)
+            .await
+            .is_err());
+        ep.remove("/home/ana/docs", true).await.unwrap();
+        assert!(!root.join("home/ana/docs").exists());
+        assert!(ep.remove("/", true).await.is_err());
+        assert!(ep.remove("/../fora", true).await.is_err());
+        assert!(root.join("home").exists());
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[tokio::test]
+    async fn wsl_copies_to_and_from_this_computer_and_refuses_copying_into_itself() {
+        let (root, ep) = wsl_root("wsl-copy");
+        let host = tmp("wsl-copy-host");
+        let cancel = AtomicBool::new(false);
+        // distro → este computador
+        let sum = copy_item(
+            &ep,
+            "/home/ana",
+            &Endpoint::Local,
+            &s(&host),
+            Existing::Fail,
+            &cancel,
+            &noop,
+        )
+        .await
+        .unwrap();
+        assert_eq!(sum.files, 1);
+        assert_eq!(std::fs::read(host.join("ana/a.txt")).unwrap(), b"ola");
+        // este computador → distro
+        std::fs::write(host.join("novo.txt"), b"xyz").unwrap();
+        copy_item(
+            &Endpoint::Local,
+            &s(&host.join("novo.txt")),
+            &ep,
+            "/home/ana/docs",
+            Existing::Fail,
+            &cancel,
+            &noop,
+        )
+        .await
+        .unwrap();
+        assert_eq!(
+            std::fs::read(root.join("home/ana/docs/novo.txt")).unwrap(),
+            b"xyz"
+        );
+        // dentro de si mesma
+        assert!(copy_item(
+            &ep,
+            "/home/ana",
+            &ep,
+            "/home/ana/docs",
+            Existing::Fail,
+            &cancel,
+            &noop
+        )
+        .await
+        .is_err());
+        let _ = std::fs::remove_dir_all(root);
+        let _ = std::fs::remove_dir_all(host);
+    }
+
+    #[tokio::test]
+    async fn wsl_chmod_needs_wsl_and_a_valid_path() {
+        let (root, ep) = wsl_root("wsl-chmod");
+        // fora do Windows não há wsl.exe: erro claro, nunca um chmod no disco do host
+        #[cfg(not(windows))]
+        assert!(ep.chmod("/home/ana/a.txt", 0o600, false).await.is_err());
+        assert!(ep.chmod("relativo", 0o600, false).await.is_err());
+        let _ = std::fs::remove_dir_all(root);
     }
 }

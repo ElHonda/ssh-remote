@@ -3371,6 +3371,76 @@ try {
     await expect(card.locator(".fwd-sum")).toContainText("proxy SOCKS5");
   });
 
+  // ---- terminal local ----
+  await scenario("conexão WSL: cria escolhendo a distribuição, sem acesso nem túneis, abre sem cofre e grava o log da conexão", async (page) => {
+    await page.getByTitle("Nova conexão", { exact: false }).first().click();
+    const dlg = page.locator(".modal").first();
+    await dlg.getByLabel("Nome").fill("ubuntu-wsl");
+    await dlg.getByLabel("Protocolo").selectOption("wsl");
+    // o host vira a distribuição (a padrão primeiro) e as abas de acesso e túneis somem
+    await expect(dlg.getByLabel("Distribuição do WSL")).toHaveValue("Ubuntu");
+    await expect(dlg.getByRole("tab", { name: "Acesso" })).toHaveCount(0);
+    await expect(dlg.getByRole("tab", { name: "Túneis" })).toHaveCount(0);
+    await dlg.getByLabel("Distribuição do WSL").selectOption("Debian");
+    await dlg.getByRole("button", { name: "Salvar" }).click();
+    await expect(dlg).toBeHidden();
+    const saved = find((await disk(page)).roots, (n) => n.name === "ubuntu-wsl") as unknown as { protocol: string; host: string; forwards?: unknown[]; jump_host: unknown };
+    expect(saved).toMatchObject({ protocol: "wsl", host: "Debian", jump_host: null });
+    expect(saved.forwards ?? []).toEqual([]);
+    await expect(treeRow(page, "ubuntu-wsl").locator(".badge")).toHaveText("WSL");
+    // abre com dois cliques: sem pedir o cofre, mesmo bloqueado
+    await openSession(page, "ubuntu-wsl");
+    await expect(page.locator(".xterm-rows").last()).toContainText("$");
+    const logs = await mock<{ conn: string; folder: string }[]>(page, "logFiles");
+    expect(logs.map((l) => l.folder)).toEqual(["ubuntu-wsl"]);
+    // menu do terminal: sem túneis, mas com arquivos desta conexão
+    await page.locator(".xterm").last().click({ button: "right" });
+    const items = (await page.getByRole("menuitem").allInnerTexts()).map((t) => t.trim());
+    expect(items).not.toContain("Túneis desta sessão…");
+    expect(items).toContain("Abrir arquivos desta conexão");
+    await page.keyboard.press("Escape");
+    // editar de novo mostra o WSL e a distribuição
+    await treeRow(page, "ubuntu-wsl").hover();
+    await treeRow(page, "ubuntu-wsl").getByTitle("Editar").click();
+    const edit = page.locator(".modal").first();
+    await expect(edit.getByLabel("Distribuição do WSL")).toHaveValue("Debian");
+    await edit.getByRole("button", { name: "Cancelar" }).click();
+  });
+
+  await scenario("conexão WSL: sem WSL (Linux, macOS ou desativado) a opção não aparece no cadastro", async (page) => {
+    await mock(page, "setWsl", { available: false, distros: [], note: "o WSL só existe no Windows" });
+    await page.getByTitle("Nova conexão", { exact: false }).first().click();
+    const dlg = page.locator(".modal").first();
+    const opts = await dlg.getByLabel("Protocolo").locator("option").allInnerTexts();
+    expect(opts.some((o) => o.includes("WSL"))).toBe(false);
+    await dlg.getByRole("button", { name: "Cancelar" }).click();
+  });
+
+  await scenario("terminal local: o botão abre um shell sem conexão salva, grava o log e o menu mostra só o que vale", async (page) => {
+    const btn = page.getByRole("button", { name: "Shell local (bash)", exact: true });
+    await expect(btn).toBeVisible();
+    await btn.click();
+    const rows = page.locator(".xterm-rows").last();
+    await expect(rows).toContainText("$");
+    await expect(page.locator(".dv-default-tab").filter({ hasText: "Shell local (bash)" })).toHaveCount(1);
+    const files = await mock<{ conn: string; folder: string }[]>(page, "logFiles");
+    expect(files.map((f) => [f.conn, f.folder])).toEqual([["local:shell", "Terminal local"]]);
+    // digita e o shell responde (o mock ecoa a linha)
+    await page.locator(".xterm").last().click();
+    await page.keyboard.type("ls");
+    await expect(rows).toContainText("ls");
+    // menu do terminal: sem duplicar, túneis, arquivos remotos nem mouse por conexão
+    await page.locator(".xterm").last().click({ button: "right" });
+    const items = (await page.getByRole("menuitem").allInnerTexts()).map((t) => t.trim());
+    expect(items.some((t) => t.startsWith("Copiar"))).toBe(true);
+    expect(items.some((t) => t.startsWith("Buscar no terminal"))).toBe(true);
+    for (const banned of ["Duplicar sessão", "Túneis desta sessão…", "Abrir arquivos desta conexão"]) expect(items).not.toContain(banned);
+    await page.keyboard.press("Escape");
+    // um segundo clique abre outra aba independente
+    await btn.click();
+    await expect(page.locator(".dv-default-tab").filter({ hasText: "Shell local (bash)" })).toHaveCount(2);
+  });
+
   await scenario("túneis: sem túneis não há selo; remover tira da conexão", async (page) => {
     const dlg = await editConn(page, "web-01", "Túneis");
     await addTunnel(dlg, 1, "SOCKS5", "1080");
@@ -3394,6 +3464,40 @@ try {
     await expect(dlg.getByRole("tab", { name: "Túneis" })).toHaveAttribute("aria-selected", "true");
     await expect(dlg.locator(".error")).toContainText("host de destino");
     expect(await savedForwards(page, "web-01")).toHaveLength(0);
+  });
+
+  await scenario("WSL nos arquivos: a distribuição aparece como origem, abre nos dois painéis com caminhos Linux, copia e muda permissões pela distro", async (page) => {
+    await page.getByTitle("Nova conexão", { exact: false }).first().click();
+    const dlg = page.locator(".modal").first();
+    await dlg.getByLabel("Nome").fill("dev-wsl");
+    await dlg.getByLabel("Protocolo").selectOption("wsl");
+    await dlg.getByRole("button", { name: "Salvar" }).click();
+    await expect(dlg).toBeHidden();
+    await rowMenu(page, "dev-wsl");
+    await page.getByRole("menuitem", { name: "Abrir arquivos (WSL)" }).click();
+    // a lista simples não existe para a distro: abre direto nos dois painéis
+    await expect(viewSwitch(page).getByRole("radio", { name: "Lista" })).toBeDisabled();
+    await expect(viewSwitch(page).getByRole("radio", { name: "Dois painéis" })).toHaveAttribute("aria-checked", "true");
+    await expect(sourceOf(page, "left")).toHaveValue("local");
+    await expect(sourceOf(page, "right").locator("option:checked")).toHaveText("dev-wsl (WSL: Ubuntu)");
+    // sem cofre, sem SFTP: lê a distro e mostra caminhos Linux, sem a coluna de permissões preenchida
+    expect(await pnames(page, "right")).toEqual(["projeto", "script.sh"]);
+    await expect(pane(page, "right").getByLabel("Caminho")).toHaveValue("/home/dev");
+    expect(await mock<unknown[]>(page, "sessions")).toEqual([]);
+    // copia daqui para a distro e a lista da distro passa a ter o arquivo
+    await prow(page, "left", "notas-local.txt").click();
+    await page.keyboard.press("F5");
+    await expect(prow(page, "right", "notas-local.txt")).toBeVisible();
+    // permissões: roda pela distro (o log do mock registra o chmod com a origem wsl:)
+    await prow(page, "right", "script.sh").click({ button: "right" });
+    await expect(page.getByRole("menuitem", { name: "Editar" })).toHaveCount(0); // sem edição remota (não é SFTP)
+    await page.getByRole("menuitem", { name: "Permissões…" }).click();
+    const d = page.getByRole("dialog", { name: "Permissões" });
+    await d.getByLabel("Valor octal").fill("755");
+    await d.getByRole("button", { name: "Aplicar" }).click();
+    const chmods = async () => (await mock<{ op: string }[]>(page, "sftpLog")).filter((x) => x.op === "chmod");
+    await expect.poll(async () => (await chmods()).length).toBe(1);
+    expect(await chmods()).toEqual([{ op: "chmod", ep: "wsl:Ubuntu", path: "/home/dev/script.sh", mode: 0o755, recursive: false }]);
   });
 
   // ---- sincronização por pasta compartilhada ----

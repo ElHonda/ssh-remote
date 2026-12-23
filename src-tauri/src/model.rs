@@ -6,6 +6,8 @@ pub enum Protocol {
     Ssh2,
     /// Importado do mRemoteNG, mas não suportado (OpenSSH removeu o SSH-1).
     Ssh1,
+    /// Uma distribuição do WSL deste computador (Windows): o campo `host` guarda o nome da distro. Sem SSH.
+    Wsl,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -369,5 +371,18 @@ mod forward_tests {
         assert_eq!(exposed.listen_host(), "0.0.0.0");
         let again: Connection = serde_json::from_str(&serde_json::to_string(&c).unwrap()).unwrap();
         assert_eq!(again, c);
+    }
+
+    #[test]
+    fn the_wsl_protocol_roundtrips_as_lowercase() {
+        assert_eq!(serde_json::to_string(&Protocol::Wsl).unwrap(), "\"wsl\"");
+        assert_eq!(
+            serde_json::from_str::<Protocol>("\"wsl\"").unwrap(),
+            Protocol::Wsl
+        );
+        assert_eq!(
+            serde_json::from_str::<Protocol>("\"ssh2\"").unwrap(),
+            Protocol::Ssh2
+        );
     }
 }

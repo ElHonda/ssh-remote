@@ -54,7 +54,8 @@ export interface Connection {
   host: string;
   port: number;
   user: string;
-  protocol: "ssh2" | "ssh1";
+  /** `wsl`: uma distribuição do WSL deste computador (Windows); o campo `host` guarda o nome da distro. */
+  protocol: "ssh2" | "ssh1" | "wsl";
   description: string;
   panel: string;
   secret_ref?: string | null;

@@ -1,4 +1,5 @@
 import { validateScript } from "./startup-script";
+import { validDistroName } from "./wsl";
 import { NO_INHERIT, type AuthDefaults, type AuthMethod, type Connection, type FolderDefaults, type Forward, type FolderView, type Resolved } from "../types";
 
 /** Estado de edição dos padrões de uma pasta: cada campo tem um "definir nesta pasta". */
@@ -194,6 +195,13 @@ export function validateForwards(list: Forward[] | undefined): string | null {
 export function validateConnection(c: Connection, inheritsUser = false): string | null {
   const inh = c.inherit ?? NO_INHERIT;
   if (!c.name.trim()) return "Informe um nome";
+  if (c.protocol === "wsl") {
+    // Distribuição local: sem host remoto, porta, usuário, autenticação nem túneis.
+    if (!c.host.trim()) return "Escolha a distribuição do WSL";
+    if (!validDistroName(c.host)) return "Nome de distribuição inválido";
+    if (!inh.startup_script) { const e = validateScript(c.startup_script); if (e) return e; }
+    return null;
+  }
   if (!c.host.trim()) return "Informe o host";
   if (!inh.port && (!Number.isInteger(c.port) || c.port < 1 || c.port > 65535)) return "Porta inválida (1–65535)";
   if (!inheritsUser && !c.user.trim()) return "Informe o usuário";

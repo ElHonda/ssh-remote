@@ -27,9 +27,10 @@ import scriptInicial from "./25-script-de-inicializacao";
 import tuneis from "./26-tuneis";
 import sincronizacao from "./27-sincronizacao";
 import temas from "./28-temas";
+import wsl from "./29-wsl";
 
 /** Ordem do manual. Para incluir um capítulo novo, crie o arquivo e acrescente-o aqui. */
 export const chapters: Chapter[] = [
   visaoGeral, cofre, criarConexoes, conexaoRapida, pastas, sessoes, reconexao,
-  reabrir, heranca, jumpHost, importar, seguranca, duvidas, ajuda, preferencias, autenticacaoInterativa, importarSshConfig, exportar, transmitir, snippets, assistente, arquivos, doisPaineis, logs, scriptInicial, tuneis, sincronizacao, temas,
+  reabrir, heranca, jumpHost, importar, seguranca, duvidas, ajuda, preferencias, autenticacaoInterativa, importarSshConfig, exportar, transmitir, snippets, assistente, arquivos, doisPaineis, logs, scriptInicial, tuneis, sincronizacao, temas, wsl,
 ];

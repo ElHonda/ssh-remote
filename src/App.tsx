@@ -24,6 +24,7 @@ import { normalizeCustomTitle, shouldConfirmClose, shouldConfirmCloseWindow, tab
 import { sessionPhase } from "./lib/session-registry";
 import { displayColors } from "./lib/colors";
 import { cycle, shortcutFor, shortcutKeys, type ShortcutId } from "./lib/shortcuts";
+import { isLocalShellId, LOCAL_SHELL_ID, localShellTitle, type LocalShellInfo } from "./lib/local-shell";
 import { terminalCommands } from "./lib/terminal-registry";
 import { shouldBlockNativeMenu } from "./lib/native-menu";
 import { isMouseMode } from "./lib/terminal-mouse";
@@ -220,6 +221,8 @@ export default function App() {
   const settingsApi = useMemo<SettingsApi>(() => ({ settings, theme, themeId, update: updateSettings }), [settings, theme, themeId, updateSettings]);
   const [tabMenu, setTabMenu] = useState<{ panelId: string; x: number; y: number; doc?: Document } | null>(null);
   const [nodeMenu, setNodeMenu] = useState<{ nodeId: string; x: number; y: number } | null>(null);
+  const [localShell, setLocalShell] = useState<LocalShellInfo | null>(null);
+  useEffect(() => { void api.localShellInfo().then(setLocalShell).catch(() => undefined); }, []);
   const [termMenu, setTermMenu] = useState<{ panelId: string; x: number; y: number; doc?: Document } | null>(null);
   const autosave = useRef(
     new Autosave<unknown>({ save: (l) => api.saveWorkspace(l), onError: (e) => console.error("autosave do layout falhou", e) }),
@@ -287,6 +290,7 @@ export default function App() {
 
   /** A autenticação efetiva (própria ou herdada) usa senha do cofre? */
   const needsVault = (c: Connection) => {
+    if (c.protocol === "wsl") return false; // shell local: não há senha
     const e = effective[c.id];
     return e ? e.auth.value.method === "password" : !c.use_agent && !c.key_path;
   };
@@ -343,6 +347,18 @@ export default function App() {
     [mainPosition],
   );
 
+  /** Abre uma aba com o shell local (PowerShell no Windows, `$SHELL` nos demais). Não é uma conexão salva. */
+  const openLocalShell = useCallback(() => {
+    const d = dock.current;
+    if (!d || !localShell) return;
+    const id = `local-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    d.addPanel({
+      id, component: "terminal", title: localShellTitle(localShell),
+      params: { connId: LOCAL_SHELL_ID, host: "", port: 0 },
+      ...(mainPosition() ? { position: mainPosition() } : {}),
+    });
+  }, [localShell, mainPosition]);
+
   /** Abre o painel de arquivos (SFTP) da conexão como nova aba. */
   const openFiles = useCallback(async (c: Connection, path?: string) => {
     if (c.protocol === "ssh1") { setStatus(`${c.name}: SSH-1 não é suportado`, "error"); return; }
@@ -353,7 +369,7 @@ export default function App() {
     dock.current?.addPanel({
       id: `files-${c.id}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       component: "sftp", title: `Arquivos · ${c.name}`,
-      params: { connId: c.id, host: effectiveRef.current[c.id]?.host?.value ?? c.host, port: c.port, mode: lastFilesMode(), left: "local", right: c.id, ...(path ? { path } : {}) },
+      params: { connId: c.id, host: effectiveRef.current[c.id]?.host?.value ?? c.host, port: c.port, mode: c.protocol === "wsl" ? "dual" : lastFilesMode(), left: "local", right: c.id, ...(path ? { path } : {}) },
       ...(mainPosition() ? { position: mainPosition() } : {}),
     });
   }, [needsVault, ensureVault, mainPosition]);
@@ -458,7 +474,7 @@ export default function App() {
     const connId = (panel?.params as { connId?: string } | undefined)?.connId;
     return [
       { label: "Renomear", onSelect: () => startTabRename(panelId) },
-      { label: "Duplicar", disabled: !panel || !connId, onSelect: () => { if (panel && connId) dockActions.duplicateSession(connId, panel.group.id); } },
+      { label: "Duplicar", disabled: !panel || !connId || isLocalShellId(connId), onSelect: () => { if (panel && connId) dockActions.duplicateSession(connId, panel.group.id); } },
       { label: "Fechar", danger: true, onSelect: () => closeTab(panelId) },
     ];
   };
@@ -483,7 +499,7 @@ export default function App() {
     }
     return [
       { label: "Conectar", onSelect: () => void openNode(n) },
-      { label: "Abrir arquivos (SFTP)", onSelect: () => void openFiles(n) },
+      { label: n.protocol === "wsl" ? "Abrir arquivos (WSL)" : "Abrir arquivos (SFTP)", onSelect: () => void openFiles(n) },
       { label: "Testar (só autentica)", onSelect: () => void testNode(n) },
       { label: "Duplicar", onSelect: () => void duplicateNode(n) },
       { label: "Editar", onSelect: () => void editNode(n) },
@@ -506,13 +522,18 @@ export default function App() {
     const connId = (panel?.params as { connId?: string } | undefined)?.connId;
     const term = terminalCommands(panelId);
     const own = connId ? lookup(connId)?.terminal_mouse : null;
-    return [
+    const basics: MenuItem[] = [
       { label: "Copiar", disabled: !term?.hasSelection(), onSelect: () => void term?.copySelection() },
       { label: "Colar", onSelect: () => void term?.paste() },
       { label: "Selecionar tudo", onSelect: () => term?.selectAll() },
       { label: `Buscar no terminal (${shortcutKeys("search")})`, onSelect: () => term?.openSearch() },
+    ];
+    // O shell local não tem conexão: sem duplicar, túneis, arquivos remotos nem mouse por conexão.
+    if (isLocalShellId(connId)) return basics;
+    return [
+      ...basics,
       { label: "Duplicar sessão", disabled: !panel || !connId, onSelect: () => { if (panel && connId) dockActions.duplicateSession(connId, panel.group.id); } },
-      { label: "Túneis desta sessão…", disabled: !term, onSelect: () => term?.openTunnels() },
+      ...(lookup(connId ?? "")?.protocol === "wsl" ? [] : [{ label: "Túneis desta sessão…", disabled: !term, onSelect: () => term?.openTunnels() }]),
       { label: "Abrir arquivos desta conexão", disabled: !connId, onSelect: () => { const c = connId ? lookup(connId) : undefined; if (c) void openFiles(c); } },
       {
         label: "Abrir arquivos na pasta atual do terminal", disabled: !connId || !term?.cwd(),
@@ -821,7 +842,7 @@ export default function App() {
     if (!d || !restore) return;
     const conns = nodes.flatMap(connectionsIn);
     if (conns.some(needsVault)) await ensureVault(); // se recusar, as sessões avisam "cofre bloqueado" e dá para reconectar
-    const valid = new Set(conns.map((c) => c.id));
+    const valid = new Set([...conns.map((c) => c.id), LOCAL_SHELL_ID]); // o terminal local não é uma conexão salva
     const orphans = orphanPanels(restore.layout, valid);
     try {
       d.fromJSON(restore.layout as Parameters<DockviewApi["fromJSON"]>[0]);
@@ -1036,6 +1057,9 @@ export default function App() {
 
         <div className="toolbar">
           <button title={`Nova conexão (${shortcutKeys("newConnection")})`} onClick={() => startNew("connection")}><Icon name="plus" /></button>
+          {localShell && (
+            <button title={`Abrir ${localShellTitle(localShell)}`} aria-label={localShellTitle(localShell)} onClick={openLocalShell}><Icon name="terminal" /></button>
+          )}
           <button title="Nova pasta" onClick={() => startNew("folder")}><Icon name="folderPlus" /></button>
           <button title="Importar do mRemoteNG" onClick={async () => {
             const p = await pick.openFile({ title: "Importar conexões", filters: [{ name: "mRemoteNG (XML) ou SSH Remote (JSON)", extensions: ["xml", "json"] }, { name: "Todos os arquivos", extensions: [] }], purpose: "importar" });

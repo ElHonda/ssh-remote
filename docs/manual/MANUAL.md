@@ -32,6 +32,7 @@ Versão 0.1.0. Este manual é gerado automaticamente (`mise run docs`): não edi
 26. [Túneis (port forwarding)](#26-tuneis-port-forwarding)
 27. [Sincronizar entre computadores](#27-sincronizar-entre-computadores)
 28. [Temas da interface (e temas externos)](#28-temas-da-interface-e-temas-externos)
+29. [WSL e terminal local](#29-wsl-e-terminal-local)
 
 ## 1. Conhecendo a tela
 
@@ -429,7 +430,22 @@ Em vez de dar dois cliques, **arraste a conexão** da barra lateral e solte na �
 1. Sessão que já estava aberta.
 2. Conexão **solta na borda direita**: abriu num painel ao lado.
 
-### 6.8 Menu da aba: renomear, duplicar e fechar
+### 6.8 Terminal local: um shell deste computador
+
+O botão **terminal** da barra lateral abre uma aba com um **shell deste computador**, sem SSH e sem conexão salva: **PowerShell** no Windows (**Terminal local**) e o seu **`$SHELL`** no Linux e no macOS (**Shell local**). Ele funciona como as outras abas: busca, copiar e colar, cores, renomear com **F2** e **log da sessão** (na pasta *Terminal local*, se o log estiver ligado nas Preferências).
+
+![Terminal local: um shell deste computador](img/06-terminal-local.png)
+
+**Na imagem:**
+
+1. **Terminal local** (no Windows) ou **Shell local** (Linux e macOS).
+2. A **aba**: não pertence a nenhuma conexão.
+
+> **Atenção:** O shell local roda **com o seu usuário, neste computador**: o que você digitar ali vale de verdade. O aplicativo não executa nada sozinho: só abre o shell quando você clica.
+
+> **Dica:** Sem túneis, reconexão automática, duplicar sessão nem arquivos remotos: esses recursos são das conexões SSH.
+
+### 6.9 Menu da aba: renomear, duplicar e fechar
 
 Clique com o **botão direito** numa aba para abrir o menu. **Renomear** dá um nome seu à aba (por exemplo, “logs do deploy”). O nome escolhido é guardado junto com o layout (veja o passo seguinte). **Duplicar** abre outra sessão no mesmo host e **Fechar** encerra a aba.
 
@@ -441,7 +457,7 @@ Clique com o **botão direito** numa aba para abrir o menu. **Renomear** dá um 
 2. **Duplicar**: outra sessão no mesmo host.
 3. **Fechar** a aba.
 
-### 6.9 Renomear a aba no próprio título
+### 6.10 Renomear a aba no próprio título
 
 **Renomear** (no menu), o **duplo clique** no título da aba e a tecla **F2** (na aba ativa) editam o nome **ali mesmo**, no título: **Enter** confirma, **Esc** cancela e clicar fora também confirma. Deixe em branco para **voltar ao nome da conexão**.
 
@@ -453,7 +469,7 @@ Clique com o **botão direito** numa aba para abrir o menu. **Renomear** dá um 
 
 > **Dica:** O **F2** só renomeia a aba quando o foco está no terminal ou nas abas; na **árvore** de conexões e nas **listas de arquivos** o F2 continua renomeando o item, e num programa de tela cheia (mc, htop…) ele segue para o programa.
 
-### 6.10 Confirmação ao fechar uma sessão ativa
+### 6.11 Confirmação ao fechar uma sessão ativa
 
 Fechar uma aba com a sessão **conectada** encerra o que estiver rodando nela, então o aplicativo pergunta antes. Marque **Não perguntar novamente** se preferir fechar direto (como nas abas de um navegador). Abas de sessões já **encerradas** ou **caídas** fecham sem perguntar. Você também pode fechar uma aba com o **botão do meio** do mouse (a roda) sobre o título; vale a mesma confirmação.
 
@@ -466,7 +482,7 @@ Fechar uma aba com a sessão **conectada** encerra o que estiver rodando nela, e
 
 > **Dica:** Marcou a opção e quer o aviso de volta? Abra **Preferências** e ligue **Perguntar antes de fechar uma sessão ativa** (veja *Tema, cores do terminal e preferências*).
 
-### 6.11 Buscando no terminal
+### 6.12 Buscando no terminal
 
 Aperte **Ctrl+Shift+F** com o terminal em foco para abrir a **busca** no canto da tela. Os resultados ficam destacados no texto e a barra mostra **qual deles** você está vendo e **quantos** existem. **Enter** vai para o próximo, **Shift+Enter** para o anterior e **Esc** fecha a busca e devolve o foco ao terminal. Os botões **Aa** e **.*** diferenciam maiúsculas de minúsculas e ativam expressões regulares.
 
@@ -480,7 +496,7 @@ Aperte **Ctrl+Shift+F** com o terminal em foco para abrir a **busca** no canto d
 
 > **Dica:** A busca percorre o que já saiu na tela e no histórico do terminal da **aba ativa**. Para outra aba, mude de aba e aperte o atalho de novo.
 
-### 6.12 Menu do terminal: copiar e colar
+### 6.13 Menu do terminal: copiar e colar
 
 Clique com o **botão direito** no terminal para abrir o menu: **Copiar** (ativo quando há texto selecionado), **Colar**, **Selecionar tudo**, **Buscar**, **Duplicar sessão** e **Fechar aba**. No teclado, **Ctrl+Shift+C** copia e **Ctrl+Shift+V** cola, e **Ctrl+C** continua sendo o interrupt do programa que está rodando.
 
@@ -495,7 +511,7 @@ Clique com o **botão direito** no terminal para abrir o menu: **Copiar** (ativo
 
 > **Dica:** Fora de campos de texto e do terminal, o clique direito **não abre nada** onde o aplicativo não tem uma ação a oferecer: não aparece o menu do navegador (Voltar, Atualizar, Imprimir…).
 
-### 6.13 Janela separada (experimental)
+### 6.14 Janela separada (experimental)
 
 Para levar uma sessão **para fora da janela principal** (por exemplo, para **outro monitor**), clique em **Abrir em janela separada** (o ícone de seta para fora, no canto do painel). A **aba ativa** vira uma **janela do sistema** (as outras abas ficam onde estão), com o mesmo terminal e os mesmos botões. As sessões **continuam conectadas**: elas não são reabertas. Para trazer de volta, clique em **Devolver à janela principal** ou simplesmente **feche a janela**.
 
@@ -1788,3 +1804,57 @@ Em **Preferências > Aparência**, a lista **Tema da interface** mostra uma **am
 > **Dica:** **Formato próprio:** um `.json` com `format: "ssh-remote-theme"`, `version: 1`, `name`, `kind` (`dark` ou `light`), `ui` (`bg`, `fg` e `accent` obrigatórios; `surface`, `elevated`, `hover`, `line`, `muted`, `ok`, `err`, `warn` e `folder` opcionais) e, se quiser, `terminal` com as 20 cores (`background`, `foreground`, `cursor`, `selectionBackground`, as oito normais e as oito `bright*`). Cores em `#rgb` ou `#rrggbb`. Há exemplos prontos e a descrição completa na pasta `docs/temas` do repositório.
 
 > **Dica:** Se o texto ou o destaque do tema não tiverem **contraste** suficiente com o fundo, o aplicativo os ajusta para o tema continuar legível.
+
+## 29. WSL e terminal local
+
+Além das conexões SSH, o aplicativo abre **um shell deste computador** e, no **Windows**, **uma distribuição do WSL** (Ubuntu, Debian…), **sem SSH**: ela vira uma conexão como as outras, com pasta, cor e nome, e também aparece como **origem na tela de arquivos**.
+
+### 29.1 Cadastrando uma distribuição do WSL
+
+Em **Nova conexão**, troque o **Protocolo** para **WSL**. No lugar do host aparece a lista das **distribuições instaladas** (o aplicativo lê isso do próprio Windows, só leitura), com a **padrão** primeiro. As abas **Acesso** e **Túneis** somem: não há usuário, senha, chave nem salto, porque tudo acontece **neste computador**. Nome, pasta, cor, terminal e logs funcionam como nas outras conexões.
+
+![Cadastrando uma distribuição do WSL](img/29-cadastro.png)
+
+**Na imagem:**
+
+1. **WSL** aparece só no Windows com o WSL instalado.
+2. A **distribuição**, lida do Windows.
+
+> **Dica:** Em **Linux e macOS** (ou no Windows sem o WSL) a opção **WSL** não aparece. As conexões WSL já salvas continuam na lista, mas só abrem no Windows.
+
+### 29.2 Abrindo o shell da distribuição
+
+Dê **dois cliques** na conexão: abre uma **aba com o shell da distribuição** (`wsl.exe -d <distribuição>`), com busca, cores, **F2** para renomear e **log da sessão** como as demais. Não pede o cofre. O selo **WSL** na árvore a distingue das conexões SSH.
+
+![Abrindo o shell da distribuição](img/29-shell.png)
+
+**Na imagem:**
+
+1. O selo **WSL**.
+2. A **aba** do shell da distribuição.
+
+> **Atenção:** O shell roda **como o seu usuário, neste computador**: o que você digita vale de verdade. O aplicativo só abre o shell quando você pede. Se a distribuição estiver parada, o Windows a **liga** ao abrir.
+
+### 29.3 Arquivos da distribuição
+
+**Abrir arquivos (WSL)** abre direto a visão em **dois painéis**: **este computador** à esquerda e a **distribuição** à direita, com os **caminhos como no Linux** (`/home/…`). Dá para **copiar, mover, renomear, apagar e criar pastas** entre os lados, e a distribuição também é uma **origem** na lista de qualquer painel. A **lista simples** (botão **Lista**) é das conexões SSH e fica desativada aqui. Os arquivos são lidos pelo **caminho de rede do Windows** (`\\wsl.localhost\<distribuição>`): sem SFTP, sem cofre e sem servidor SSH dentro da distribuição.
+
+![Arquivos da distribuição](img/29-arquivos.png)
+
+**Na imagem:**
+
+1. A **distribuição** como origem.
+
+> **Dica:** **Permissões…** funciona: o aplicativo roda o `chmod` **dentro da distribuição**, só quando você confirma. A lista **não mostra** as permissões (o caminho de rede do Windows não as expõe).
+
+> **Atenção:** Pastas muito grandes são **mais lentas** que no disco do Windows, e abrir a distribuição pelos arquivos também a **liga** se ela estiver parada. Mexer em arquivos do Linux pelo Windows com outros programas pode corromper permissões: prefira este painel ou o próprio shell.
+
+### 29.4 Terminal local
+
+O botão **terminal** da barra lateral abre um **shell deste computador** sem conexão salva: **Terminal local (PowerShell)** no Windows e **Shell local** (o seu `$SHELL`) no Linux e no macOS. Veja também o capítulo *Sessões, abas e painéis*.
+
+![Terminal local](img/29-terminal-local.png)
+
+**Na imagem:**
+
+1. **Terminal local** (Windows) ou **Shell local** (Linux e macOS).

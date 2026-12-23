@@ -251,6 +251,22 @@ describe("resumo da sincronização", () => {
   });
 });
 
+describe("conexão WSL", () => {
+  const wsl = { ...({} as Connection), id: "w", name: "ubuntu", protocol: "wsl" as const, host: "Ubuntu", port: 22, user: "", inherit: NO_INHERIT } as Connection;
+
+  it("só precisa de nome e de uma distribuição válida: sem usuário, porta nem túneis", () => {
+    expect(validateConnection(wsl)).toBeNull();
+    expect(validateConnection({ ...wsl, host: "" })).toContain("distribuição");
+    expect(validateConnection({ ...wsl, host: "a;b" })).toContain("inválido");
+    expect(validateConnection({ ...wsl, port: 0, user: "" })).toBeNull();
+    expect(validateConnection({ ...wsl, name: " " })).toBe("Informe um nome");
+  });
+
+  it("o script de inicialização continua validado", () => {
+    expect(validateConnection({ ...wsl, startup_script: "ls\u0000" })).not.toBeNull();
+  });
+});
+
 describe("túnel remoto (-R)", () => {
   const remote = { kind: "remote" as const, bind_port: 9000, dest_host: "localhost", dest_port: 3000 };
 

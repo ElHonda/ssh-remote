@@ -232,7 +232,7 @@ export function SftpCommander({ params, api: panel, mode, onMode }: IDockviewPan
   return (
     <div className="sftp commander" onKeyDown={onKeyDown}>
       <div className="commander-bar">
-        <FilesViewSwitch mode={mode} onChange={onMode} />
+        <FilesViewSwitch mode={mode} onChange={onMode} simpleDisabled={connections.find((c) => c.id === params.connId)?.protocol === "wsl"} />
         <button type="button" onClick={() => void copy("left")} title="Copiar a seleção do painel esquerdo para o direito"><Icon name="files" size={14} /> <span>Copiar para a direita</span> →</button>
         <button type="button" onClick={() => void copy("right")} title="Copiar a seleção do painel direito para o esquerdo">← <span>Copiar para a esquerda</span></button>
         <button type="button" onClick={() => void startSync("left")} title="Comparar a pasta do painel esquerdo com a do direito e copiar o que falta ou está desatualizado (sem apagar nada)"><span>Sincronizar →</span></button>
