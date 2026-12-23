@@ -106,6 +106,28 @@
       "image": "img/06-terminal-local.png"
     },
     {
+      "title": "Barra lateral mínima",
+      "text": "Para dar mais espaço ao terminal, clique no botão de **painel** no alto da barra lateral (ou use **Ctrl+Shift+E**). A barra vira uma **faixa só com ícones**: abrir a barra, conexões, nova conexão, terminal local, tema, preferências e ajuda. Os terminais abertos **se ajustam ao espaço novo** sem perder nada. A escolha fica **lembrada** na próxima vez que você abrir o aplicativo.",
+      "legend": [
+        "A **faixa de ícones**. O primeiro botão abre a barra de volta (Ctrl+Shift+E) e o da **pasta** mostra a árvore de conexões por cima do terminal."
+      ],
+      "image": "img/06-barra-minima.png"
+    },
+    {
+      "title": "Ver as conexões com a barra mínima",
+      "text": "Passe o mouse no ícone de **Conexões** (ou clique nele) para ver a árvore **por cima** do terminal, sem empurrá-lo. Dê dois cliques numa conexão para abri-la: a árvore se recolhe sozinha. Ela também some quando o mouse sai dela ou com **Esc**. Para fixar a barra aberta de novo, use o botão de painel da própria árvore.",
+      "notes": [
+        {
+          "kind": "dica",
+          "text": "**Ctrl+Shift+L** (ir para a busca) também reabre a barra, para que o campo de busca esteja visível."
+        }
+      ],
+      "legend": [
+        "A **árvore** aparece por cima; o terminal continua do mesmo tamanho."
+      ],
+      "image": "img/06-barra-minima-arvore.png"
+    },
+    {
       "title": "Menu da aba: renomear, duplicar e fechar",
       "text": "Clique com o **botão direito** numa aba para abrir o menu. **Renomear** dá um nome seu à aba (por exemplo, “logs do deploy”). O nome escolhido é guardado junto com o layout (veja o passo seguinte). **Duplicar** abre outra sessão no mesmo host e **Fechar** encerra a aba.",
       "legend": [

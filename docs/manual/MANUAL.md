@@ -445,7 +445,29 @@ O botão **terminal** da barra lateral abre uma aba com um **shell deste computa
 
 > **Dica:** Sem túneis, reconexão automática, duplicar sessão nem arquivos remotos: esses recursos são das conexões SSH.
 
-### 6.9 Menu da aba: renomear, duplicar e fechar
+### 6.9 Barra lateral mínima
+
+Para dar mais espaço ao terminal, clique no botão de **painel** no alto da barra lateral (ou use **Ctrl+Shift+E**). A barra vira uma **faixa só com ícones**: abrir a barra, conexões, nova conexão, terminal local, tema, preferências e ajuda. Os terminais abertos **se ajustam ao espaço novo** sem perder nada. A escolha fica **lembrada** na próxima vez que você abrir o aplicativo.
+
+![Barra lateral mínima](img/06-barra-minima.png)
+
+**Na imagem:**
+
+1. A **faixa de ícones**. O primeiro botão abre a barra de volta (Ctrl+Shift+E) e o da **pasta** mostra a árvore de conexões por cima do terminal.
+
+### 6.10 Ver as conexões com a barra mínima
+
+Passe o mouse no ícone de **Conexões** (ou clique nele) para ver a árvore **por cima** do terminal, sem empurrá-lo. Dê dois cliques numa conexão para abri-la: a árvore se recolhe sozinha. Ela também some quando o mouse sai dela ou com **Esc**. Para fixar a barra aberta de novo, use o botão de painel da própria árvore.
+
+![Ver as conexões com a barra mínima](img/06-barra-minima-arvore.png)
+
+**Na imagem:**
+
+1. A **árvore** aparece por cima; o terminal continua do mesmo tamanho.
+
+> **Dica:** **Ctrl+Shift+L** (ir para a busca) também reabre a barra, para que o campo de busca esteja visível.
+
+### 6.11 Menu da aba: renomear, duplicar e fechar
 
 Clique com o **botão direito** numa aba para abrir o menu. **Renomear** dá um nome seu à aba (por exemplo, “logs do deploy”). O nome escolhido é guardado junto com o layout (veja o passo seguinte). **Duplicar** abre outra sessão no mesmo host e **Fechar** encerra a aba.
 
@@ -457,7 +479,7 @@ Clique com o **botão direito** numa aba para abrir o menu. **Renomear** dá um 
 2. **Duplicar**: outra sessão no mesmo host.
 3. **Fechar** a aba.
 
-### 6.10 Renomear a aba no próprio título
+### 6.12 Renomear a aba no próprio título
 
 **Renomear** (no menu), o **duplo clique** no título da aba e a tecla **F2** (na aba ativa) editam o nome **ali mesmo**, no título: **Enter** confirma, **Esc** cancela e clicar fora também confirma. Deixe em branco para **voltar ao nome da conexão**.
 
@@ -469,7 +491,7 @@ Clique com o **botão direito** numa aba para abrir o menu. **Renomear** dá um 
 
 > **Dica:** O **F2** só renomeia a aba quando o foco está no terminal ou nas abas; na **árvore** de conexões e nas **listas de arquivos** o F2 continua renomeando o item, e num programa de tela cheia (mc, htop…) ele segue para o programa.
 
-### 6.11 Confirmação ao fechar uma sessão ativa
+### 6.13 Confirmação ao fechar uma sessão ativa
 
 Fechar uma aba com a sessão **conectada** encerra o que estiver rodando nela, então o aplicativo pergunta antes. Marque **Não perguntar novamente** se preferir fechar direto (como nas abas de um navegador). Abas de sessões já **encerradas** ou **caídas** fecham sem perguntar. Você também pode fechar uma aba com o **botão do meio** do mouse (a roda) sobre o título; vale a mesma confirmação.
 
@@ -482,7 +504,7 @@ Fechar uma aba com a sessão **conectada** encerra o que estiver rodando nela, e
 
 > **Dica:** Marcou a opção e quer o aviso de volta? Abra **Preferências** e ligue **Perguntar antes de fechar uma sessão ativa** (veja *Tema, cores do terminal e preferências*).
 
-### 6.12 Buscando no terminal
+### 6.14 Buscando no terminal
 
 Aperte **Ctrl+Shift+F** com o terminal em foco para abrir a **busca** no canto da tela. Os resultados ficam destacados no texto e a barra mostra **qual deles** você está vendo e **quantos** existem. **Enter** vai para o próximo, **Shift+Enter** para o anterior e **Esc** fecha a busca e devolve o foco ao terminal. Os botões **Aa** e **.*** diferenciam maiúsculas de minúsculas e ativam expressões regulares.
 
@@ -496,7 +518,7 @@ Aperte **Ctrl+Shift+F** com o terminal em foco para abrir a **busca** no canto d
 
 > **Dica:** A busca percorre o que já saiu na tela e no histórico do terminal da **aba ativa**. Para outra aba, mude de aba e aperte o atalho de novo.
 
-### 6.13 Menu do terminal: copiar e colar
+### 6.15 Menu do terminal: copiar e colar
 
 Clique com o **botão direito** no terminal para abrir o menu: **Copiar** (ativo quando há texto selecionado), **Colar**, **Selecionar tudo**, **Buscar**, **Duplicar sessão** e **Fechar aba**. No teclado, **Ctrl+Shift+C** copia e **Ctrl+Shift+V** cola, e **Ctrl+C** continua sendo o interrupt do programa que está rodando.
 
@@ -511,7 +533,7 @@ Clique com o **botão direito** no terminal para abrir o menu: **Copiar** (ativo
 
 > **Dica:** Fora de campos de texto e do terminal, o clique direito **não abre nada** onde o aplicativo não tem uma ação a oferecer: não aparece o menu do navegador (Voltar, Atualizar, Imprimir…).
 
-### 6.14 Janela separada (experimental)
+### 6.16 Janela separada (experimental)
 
 Para levar uma sessão **para fora da janela principal** (por exemplo, para **outro monitor**), clique em **Abrir em janela separada** (o ícone de seta para fora, no canto do painel). A **aba ativa** vira uma **janela do sistema** (as outras abas ficam onde estão), com o mesmo terminal e os mesmos botões. As sessões **continuam conectadas**: elas não são reabertas. Para trazer de volta, clique em **Devolver à janela principal** ou simplesmente **feche a janela**.
 
@@ -978,6 +1000,7 @@ Os atalhos do aplicativo usam **Ctrl+Shift+…** para **não tomar** as teclas q
 | **Ctrl+Tab** | Próxima aba |
 | **Ctrl+Shift+Tab** | Aba anterior |
 | **Ctrl+Shift+L** | Ir para a busca da barra lateral |
+| **Ctrl+Shift+E** | Barra lateral mínima ou aberta |
 | **Ctrl+Shift+N** | Nova conexão |
 | **Ctrl+Shift+P** | Snippets (comandos salvos) |
 | **Ctrl+Shift+B** | Transmitir a digitação para várias sessões |
