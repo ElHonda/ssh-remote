@@ -40,6 +40,7 @@ import { ConnectionTree } from "./components/ConnectionTree";
 import { TerminalPane } from "./components/TerminalPane";
 import { FilesPanel } from "./components/FilesPanel";
 import { lastFilesMode } from "./lib/files-view";
+import { PEEK_CLOSE_DELAY_MS, PEEK_OPEN_DELAY_MS, lastSidebarMin, rememberSidebarMin } from "./lib/sidebar";
 import { PasswordModal } from "./components/PasswordModal";
 import { Icon } from "./components/Icon";
 import {
@@ -246,6 +247,16 @@ export default function App() {
     [nodes, effective],
   );
   const treeBox = useRef<HTMLDivElement>(null);
+  // Barra lateral: aberta ou mínima (faixa de ícones). Na mínima, a árvore pode aparecer por cima («peek»), sem empurrar o terminal.
+  const [sidebarMin, setSidebarMinRaw] = useState(lastSidebarMin);
+  const [peek, setPeek] = useState(false);
+  const peekTimer = useRef<number | undefined>(undefined);
+  const setSidebarMin = useCallback((min: boolean) => { setSidebarMinRaw(min); rememberSidebarMin(min); setPeek(false); }, []);
+  const schedulePeek = useCallback((open: boolean, delay: number) => {
+    window.clearTimeout(peekTimer.current);
+    peekTimer.current = window.setTimeout(() => setPeek(open), delay);
+  }, []);
+  useEffect(() => () => window.clearTimeout(peekTimer.current), []);
   const searchInput = useRef<HTMLInputElement>(null);
   const setStatus = (text: string, tone: Tone = "info") => setStatusRaw({ text, tone });
 
@@ -926,7 +937,12 @@ export default function App() {
         if (next) { next.api.setActive(); requestAnimationFrame(() => terminalCommands(next.id)?.focus()); }
         break;
       }
-      case "focusSidebar": searchInput.current?.focus(); searchInput.current?.select(); break;
+      case "focusSidebar":
+        // Com a barra mínima, abre-a antes: o campo escondido não recebe o foco.
+        if (sidebarMin) setSidebarMin(false);
+        requestAnimationFrame(() => { searchInput.current?.focus(); searchInput.current?.select(); });
+        break;
+      case "toggleSidebar": setSidebarMin(!sidebarMin); break;
       case "newConnection": startNew("connection"); break;
       case "preferences": setModal({ kind: "prefs" }); break;
       case "broadcast": setModal({ kind: "broadcast" }); break;
@@ -1040,8 +1056,40 @@ export default function App() {
   return (
     <HelpContext.Provider value={helpApi}>
     <SettingsContext.Provider value={settingsApi}>
-    <div className="app">
-      <aside className="sidebar">
+    <div className={"app" + (sidebarMin ? " min" : "")}>
+      <aside
+        id="sidebar"
+        className={"sidebar" + (sidebarMin ? " rail" : "") + (sidebarMin && peek ? " peek" : "")}
+        onMouseLeave={() => { if (sidebarMin && peek) schedulePeek(false, PEEK_CLOSE_DELAY_MS); }}
+        onMouseEnter={() => { if (sidebarMin && peek) window.clearTimeout(peekTimer.current); }}
+        onKeyDown={(e) => { if (e.key === "Escape" && sidebarMin && peek) setPeek(false); }}
+      >
+        {sidebarMin && (
+          <nav className="rail-bar" aria-label="Barra lateral mínima">
+            <button
+              title={`Abrir a barra lateral (${shortcutKeys("toggleSidebar")})`} aria-label="Abrir a barra lateral"
+              aria-expanded={false} aria-controls="sidebar" onClick={() => setSidebarMin(false)}
+            ><Icon name="panelRight" /></button>
+            <button
+              className={peek ? "on" : ""} title="Conexões (passe o mouse ou clique para ver a árvore)" aria-label="Conexões"
+              aria-expanded={peek} onMouseEnter={() => schedulePeek(true, PEEK_OPEN_DELAY_MS)}
+              onClick={() => { window.clearTimeout(peekTimer.current); setPeek((p) => !p); }}
+            ><Icon name="folder" /></button>
+            <button title={`Nova conexão (${shortcutKeys("newConnection")})`} aria-label="Nova conexão" onClick={() => startNew("connection")}><Icon name="plus" /></button>
+            {localShell && (
+              <button title={`Abrir ${localShellTitle(localShell)}`} aria-label={localShellTitle(localShell)} onClick={openLocalShell}><Icon name="terminal" /></button>
+            )}
+            <span className="spacer" />
+            {status.tone === "error" && <span className="rail-alert" role="status" title={status.text}><Icon name="alert" size={14} /></span>}
+            <button
+              title={theme === "dark" ? "Mudar para o tema claro" : "Mudar para o tema escuro"}
+              aria-label="Alternar tema" onClick={() => updateSettings({ theme: counterpart(themeId) })}
+            ><Icon name={theme === "dark" ? "sun" : "moon"} /></button>
+            <button title={`Preferências (${shortcutKeys("preferences")})`} aria-label="Preferências" onClick={() => setModal({ kind: "prefs" })}><Icon name="settings" /></button>
+            <HelpMenu />
+          </nav>
+        )}
+        <div className="side-body">
         <header className="brand">
           <span className="logo"><Icon name="terminal" size={16} /></span>
           <span className="title">SSH Remote</span>
@@ -1053,6 +1101,12 @@ export default function App() {
             <Icon name={vault.unlocked ? "unlock" : "lock"} size={14} />
             {vault.unlocked ? "Aberto" : "Bloqueado"}
           </button>
+          <button
+            className="side-toggle"
+            title={sidebarMin ? `Manter a barra lateral aberta (${shortcutKeys("toggleSidebar")})` : `Barra lateral mínima (${shortcutKeys("toggleSidebar")})`}
+            aria-label={sidebarMin ? "Manter a barra lateral aberta" : "Deixar a barra lateral mínima"}
+            aria-expanded={!sidebarMin} aria-controls="sidebar" onClick={() => setSidebarMin(!sidebarMin)}
+          ><Icon name={sidebarMin ? "panelRight" : "panelLeft"} size={15} /></button>
         </header>
 
         <div className="toolbar">
@@ -1117,7 +1171,7 @@ export default function App() {
               effective={effective}
               onSelect={setSelectedId}
               onMove={(id, parent, index) => persist(moveNode(nodes, id, parent, index))}
-              onOpen={(n) => void openNode(n)}
+              onOpen={(n) => { void openNode(n); if (sidebarMin) setPeek(false); }}
               onTest={(n) => void testNode(n)}
               onEdit={(n) => void editNode(n)}
               onDuplicate={(n) => void duplicateNode(n)}
@@ -1132,6 +1186,7 @@ export default function App() {
           <span className="dot" />
           <span className="text">{status.text}</span>
         </footer>
+        </div>
       </aside>
 
       <main className="dock">

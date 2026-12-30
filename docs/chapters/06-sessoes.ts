@@ -140,6 +140,33 @@ const chapter: Chapter = {
       notes: [{ kind: "atencao", text: "O shell local roda **com o seu usuário, neste computador**: o que você digitar ali vale de verdade. O aplicativo não executa nada sozinho: só abre o shell quando você clica." }, { kind: "dica", text: "Sem túneis, reconexão automática, duplicar sessão nem arquivos remotos: esses recursos são das conexões SSH." }],
     });
 
+    // Barra lateral mínima, com a árvore por cima.
+    const pageB = await m.open(labSeed());
+    await ready(pageB);
+    await openSession(pageB, "web-01");
+    await pageB.getByRole("button", { name: "Deixar a barra lateral mínima" }).click();
+    const rail = pageB.getByRole("navigation", { name: "Barra lateral mínima" });
+    await expect(pageB.locator(".tree")).toBeHidden();
+    await m.step(pageB, {
+      title: "Barra lateral mínima",
+      text: `Para dar mais espaço ao terminal, clique no botão de **painel** no alto da barra lateral (ou use **Ctrl+Shift+E**). A barra vira uma **faixa só com ícones**: abrir a barra, conexões, nova conexão, terminal local, tema, preferências e ajuda. Os terminais abertos **se ajustam ao espaço novo** sem perder nada. A escolha fica **lembrada** na próxima vez que você abrir o aplicativo.`,
+      shot: "barra-minima",
+      callouts: [
+        { target: rail, at: "tr", label: "A **faixa de ícones**. O primeiro botão abre a barra de volta (Ctrl+Shift+E) e o da **pasta** mostra a árvore de conexões por cima do terminal." },
+      ],
+    });
+    await rail.getByRole("button", { name: "Conexões", exact: true }).click();
+    await expect(pageB.locator(".tree")).toBeVisible();
+    await m.step(pageB, {
+      title: "Ver as conexões com a barra mínima",
+      text: `Passe o mouse no ícone de **Conexões** (ou clique nele) para ver a árvore **por cima** do terminal, sem empurrá-lo. Dê dois cliques numa conexão para abri-la: a árvore se recolhe sozinha. Ela também some quando o mouse sai dela ou com **Esc**. Para fixar a barra aberta de novo, use o botão de painel da própria árvore.`,
+      shot: "barra-minima-arvore",
+      callouts: [
+        { target: pageB.locator(".sidebar .tree"), at: "tr", label: "A **árvore** aparece por cima; o terminal continua do mesmo tamanho." },
+      ],
+      notes: [{ kind: "dica", text: "**Ctrl+Shift+L** (ir para a busca) também reabre a barra, para que o campo de busca esteja visível." }],
+    });
+
     // Menu da aba e fechamento com confirmação.
     const page4 = await m.open(labSeed());
     await ready(page4);

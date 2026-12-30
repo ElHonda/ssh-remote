@@ -4,7 +4,7 @@
  * antes do xterm, em fase de captura.
  */
 export type ShortcutId =
-  | "search" | "duplicate" | "close" | "nextTab" | "prevTab" | "focusSidebar" | "newConnection" | "preferences" | "broadcast" | "snippets";
+  | "search" | "duplicate" | "close" | "nextTab" | "prevTab" | "focusSidebar" | "newConnection" | "preferences" | "broadcast" | "snippets" | "toggleSidebar";
 
 export interface ShortcutInfo {
   id: ShortcutId;
@@ -20,6 +20,7 @@ export const SHORTCUTS: readonly ShortcutInfo[] = [
   { id: "nextTab", keys: "Ctrl+Tab", label: "Próxima aba" },
   { id: "prevTab", keys: "Ctrl+Shift+Tab", label: "Aba anterior" },
   { id: "focusSidebar", keys: "Ctrl+Shift+L", label: "Ir para a busca da barra lateral" },
+  { id: "toggleSidebar", keys: "Ctrl+Shift+E", label: "Barra lateral mínima ou aberta" },
   { id: "newConnection", keys: "Ctrl+Shift+N", label: "Nova conexão" },
   { id: "snippets", keys: "Ctrl+Shift+P", label: "Snippets (comandos salvos)" },
   { id: "broadcast", keys: "Ctrl+Shift+B", label: "Transmitir a digitação para várias sessões" },
@@ -49,6 +50,7 @@ export function shortcutFor(e: KeyLike): ShortcutId | null {
     case "KeyD": return "duplicate";
     case "KeyW": return "close";
     case "KeyL": return "focusSidebar";
+    case "KeyE": return "toggleSidebar";
     case "KeyN": return "newConnection";
     case "KeyB": return "broadcast";
     case "KeyP": return "snippets";
