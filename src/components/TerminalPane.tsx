@@ -21,6 +21,7 @@ import { registerTerminal } from "../lib/terminal-registry";
 import { copyText, pasteText } from "../lib/clipboard";
 import { broadcast } from "../lib/broadcast";
 import { copiesOnSelect, effectiveMouseMode, rightClickAction } from "../lib/terminal-mouse";
+import { MOUSE_REPORT_OFF, effectiveFlag, onlyMouseModes, parseOsc52 } from "../lib/terminal-clipboard";
 import { TerminalAssist, type AssistView } from "../lib/terminal-assist";
 import { commandHistory } from "../lib/history-store";
 import { AssistList } from "./AssistList";
@@ -58,6 +59,10 @@ export function TerminalPane({ params, api: panel }: IDockviewPanelProps<Termina
   const initial = useRef({ scheme, size: settings.terminal_font_size, family: settings.terminal_font_family });
   const globalMouseRef = useRef(settings.terminal_mouse);
   globalMouseRef.current = settings.terminal_mouse;
+  const globalClipRef = useRef(settings.terminal_clipboard);
+  globalClipRef.current = settings.terminal_clipboard;
+  const globalForceRef = useRef(settings.terminal_force_select);
+  globalForceRef.current = settings.terminal_force_select;
   const assistModeRef = useRef(settings.command_assist);
   assistModeRef.current = settings.command_assist;
   const assistScopeRef = useRef(settings.command_scope);
@@ -89,6 +94,9 @@ export function TerminalPane({ params, api: panel }: IDockviewPanelProps<Termina
   lookupRef.current = lookup;
   /** O mouse que vale agora: o da conexão deste terminal, se ela escolheu um, senão o global. Lido a cada evento (editar a conexão vale na hora). */
   const mouseNow = () => effectiveMouseMode(lookupRef.current(params.connId)?.terminal_mouse, globalMouseRef.current);
+  /** Programas podem copiar por OSC 52 / sempre selecionar com o mouse: o da conexão, se ela escolheu; senão o global. Lidos a cada evento. */
+  const clipboardNow = () => effectiveFlag(lookupRef.current(params.connId)?.terminal_clipboard, globalClipRef.current);
+  const forceSelectNow = () => effectiveFlag(lookupRef.current(params.connId)?.terminal_force_select, globalForceRef.current);
 
   // A aba consulta a fase da sessão para decidir se pede confirmação ao fechar.
   useEffect(() => registerSession(panel.id, () => controller.current?.phase ?? "connecting"), [panel.id]);
@@ -195,6 +203,21 @@ export function TerminalPane({ params, api: panel }: IDockviewPanelProps<Termina
       selectionChanged = false;
     };
     window.addEventListener("mouseup", onMouseUp);
+    // Programas de tela cheia (sbx claude, vim, tmux): copiam por OSC 52 (só gravação) e capturam o mouse.
+    const oscSub = term.parser.registerOscHandler(52, (data) => {
+      const r = parseOsc52(data);
+      if (r.ok) {
+        if (!clipboardNow()) showScriptNote("Um programa tentou copiar para a área de transferência, mas isso está desligado (Preferências ou conexão).");
+        else void copyText(r.text).then((ok) => showScriptNote(ok ? `Um programa copiou ${[...r.text].length} caracteres para a área de transferência.` : "Não foi possível gravar na área de transferência."));
+      } else if (r.reason === "too-large") showScriptNote("Um programa tentou copiar um texto grande demais; o pedido foi recusado.");
+      return true; // leitura (`?`) e pedidos inválidos são descartados em silêncio
+    });
+    const mouseOnSub = term.parser.registerCsiHandler({ prefix: "?", final: "h" }, (params) => {
+      if (!onlyMouseModes(params)) return false;
+      if (forceSelectNow()) return true; // não liga o relato de mouse: a seleção do aplicativo continua valendo
+      showScriptNote("Este programa usa o mouse: segure Shift para selecionar o texto (ou ative «Sempre selecionar com o mouse» nas Preferências).");
+      return false;
+    });
     assist = new TerminalAssist(term, {
       mode: () => assistModeRef.current,
       scope: () => params.connId, // grava sempre na conexão; o modo global só muda de onde vêm as sugestões
@@ -271,7 +294,7 @@ export function TerminalPane({ params, api: panel }: IDockviewPanelProps<Termina
       assist?.dispose();
       assistRef.current = null;
       window.removeEventListener("mouseup", onMouseUp);
-      selSub.dispose();
+      selSub.dispose(); oscSub.dispose(); mouseOnSub.dispose();
       stopReceiving();
       broadcast.forget(panel.id);
       ro.disconnect(); osc7.dispose(); shownRo.disconnect(); vpEl?.removeEventListener("scroll", remember); scrollSub.dispose(); writeSub.dispose(); data.dispose(); resize.dispose(); active.dispose(); moved.dispose(); searchSub.dispose();
@@ -282,6 +305,13 @@ export function TerminalPane({ params, api: panel }: IDockviewPanelProps<Termina
       host.remove();
     };
   }, [params.connId, panel]);
+
+  // Ligar «sempre selecionar com o mouse» com um programa já capturando o mouse: desliga o relato dele.
+  const forceSelect = effectiveFlag(lookup(params.connId)?.terminal_force_select, settings.terminal_force_select);
+  useEffect(() => {
+    const t = termRef.current?.term;
+    if (forceSelect && t && t.modes.mouseTrackingMode !== "none") t.write(MOUSE_REPORT_OFF);
+  }, [forceSelect]);
 
   // Ctrl+Shift+C copia a seleção (Ctrl+C continua sendo o interrupt do shell); Ctrl+Shift+V cola pelo evento nativo.
   useEffect(() => {

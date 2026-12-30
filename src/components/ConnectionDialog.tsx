@@ -493,6 +493,26 @@ function ConnectionForm({ target, onSave, onCancel, connections }: Props & { tar
                 {MOUSE_MODES.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
               </select>
             </label>
+            <label>Programas copiarem para a área de transferência (OSC 52)
+              <select
+                value={typeof c.terminal_clipboard === "boolean" ? String(c.terminal_clipboard) : ""}
+                onChange={(e) => set("terminal_clipboard", e.target.value === "" ? null : e.target.value === "true")}
+              >
+                <option value="">Usar a preferência global</option>
+                <option value="true">Permitir</option>
+                <option value="false">Bloquear</option>
+              </select>
+            </label>
+            <label>Selecionar com o mouse em programas de tela cheia
+              <select
+                value={typeof c.terminal_force_select === "boolean" ? String(c.terminal_force_select) : ""}
+                onChange={(e) => set("terminal_force_select", e.target.value === "" ? null : e.target.value === "true")}
+              >
+                <option value="">Usar a preferência global</option>
+                <option value="true">Sempre selecionar (ignora o mouse do programa)</option>
+                <option value="false">Deixar o programa usar o mouse</option>
+              </select>
+            </label>
             <div className="fld-head check-row">
               <label className="check" title={inh.auto_reconnect ? inheritedTitle(viewField(view, "auto_reconnect")) : undefined}>
                 <input type="checkbox" disabled={inh.auto_reconnect} checked={inh.auto_reconnect ? (viewField(view, "auto_reconnect")?.value ?? false) : c.auto_reconnect === true}

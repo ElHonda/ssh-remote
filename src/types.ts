@@ -70,6 +70,10 @@ export interface Connection {
   color?: string | null;
   /** Mouse no terminal desta conexão (menu, PuTTY ou Windows Terminal); ausente = usa a preferência global. */
   terminal_mouse?: TerminalMouseMode | null;
+  /** Programas podem copiar por OSC 52 nesta conexão; ausente = usa a preferência global. */
+  terminal_clipboard?: boolean | null;
+  /** Sempre selecionar com o mouse nesta conexão; ausente = usa a preferência global. */
+  terminal_force_select?: boolean | null;
   /** Gravar a sessão em arquivo de log: ausente = usa a preferência global. */
   session_log?: boolean | null;
   /** Formato do log desta conexão; ausente = usa a preferência global. */
@@ -217,6 +221,10 @@ export interface Settings {
   terminal_font_family: string;
   /** Mouse no terminal: menu, estilo PuTTY ou estilo Windows Terminal. */
   terminal_mouse: TerminalMouseMode;
+  /** Programas do terminal podem copiar para a área de transferência (OSC 52, só gravação). */
+  terminal_clipboard: boolean;
+  /** Sempre selecionar com o mouse, ignorando o relato de mouse dos programas de tela cheia. */
+  terminal_force_select: boolean;
   /** Assistente de comandos: desligado, só em memória ou guardado neste computador. */
   command_assist: CommandAssistMode;
   /** De onde vêm as sugestões: a própria conexão ou o histórico global. */

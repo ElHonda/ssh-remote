@@ -215,6 +215,8 @@ mod tests {
             },
             color: Some("blue".into()),
             terminal_mouse: Some("putty".into()),
+            terminal_clipboard: None,
+            terminal_force_select: None,
             session_log: Some(false),
             log_format: Some("raw".into()),
             log_cleanup: true,

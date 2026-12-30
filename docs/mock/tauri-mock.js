@@ -261,6 +261,12 @@
       case "date": return "seg nov  9 14:32:07 -03 2026";
       case "uptime": return " 14:32:07 up 41 days,  3:12,  1 user,  load average: 0.08, 0.03, 0.01";
       case "echo": return arg.replace(/^["']|["']$/g, "");
+      // Como os programas de tela cheia (sbx claude, vim, htop…): ligam/desligam o relato do mouse (1000, 1002 e SGR 1006).
+      case "mouse-on": return "\x1b[?1000h\x1b[?1002h\x1b[?1006hprograma com mouse: o texto abaixo deve poder ser copiado\r\nlinha-copiavel-um linha-copiavel-dois";
+      // O programa pede para gravar o texto na área de transferência (OSC 52) ou, de má-fé, para LER (`?`).
+      case "osc52": return `\x1b]52;c;${btoa(String.fromCharCode(...new TextEncoder().encode(arg)))}\x07`;
+      case "osc52-ler": return "\x1b]52;c;?\x07";
+      case "mouse-off": return "\x1b[?1000l\x1b[?1002l\x1b[?1006l";
       case "osc7-on": s.osc7 = true; s.cwd = s.cwd ?? "/home/" + s.user; return "";
       case "cd": s.cwd = arg.startsWith("/") ? arg : (s.cwd ?? "/home/" + s.user) + "/" + arg; return "";
       case "exit": case "logout": return null; // encerra
@@ -882,6 +888,8 @@
         s.alive = false; mem.sessions.delete(s.id); emit(s.close, typed("dropped", { message }));
       }
     },
+    /** Escreve texto (bytes de saída) nas sessões de uma conexão, como se o servidor o tivesse enviado. */
+    feed(connId, text) { for (const s of mem.sessions.values()) if (!connId || s.connId === connId) emit(s.out, bytes(text)); },
     blackout(on) { mem.blackout = !!on; },
     /** Simula o WSL ausente/desativado (Linux, macOS) ou volta ao padrão (Windows com duas distros). */
     setWsl(info) { mem.wsl = info ? clone(info) : undefined; },

@@ -377,6 +377,8 @@ pub(crate) mod testkit {
             inherit: Inherit::default(),
             color: None,
             terminal_mouse: None,
+            terminal_clipboard: None,
+            terminal_force_select: None,
             session_log: None,
             log_format: None,
             log_cleanup: false,

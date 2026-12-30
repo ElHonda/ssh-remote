@@ -16,6 +16,14 @@ se possível, **outra em WSL 1** e **uma parada** (`wsl --terminate <distro>`). 
 - [ ] Sem `pwsh`, usa `powershell.exe`; sem os dois, `cmd.exe`.
 - [ ] Com o log ligado, o REC aparece e o arquivo fica em `logs/Terminal local/`.
 
+## Copiar em programas de tela cheia (#43)
+- [ ] No terminal da distro, rode `sbx claude`: selecionar um texto no programa e soltar mostra na aba «Um programa copiou N caracteres…» e o texto **cola** no Windows (Ctrl+V no Bloco de Notas).
+- [ ] Texto com acentos e emoji chega intacto.
+- [ ] Com o programa aberto, **Shift + arrastar** seleciona o texto do terminal; **Ctrl+Shift+C** copia.
+- [ ] **Preferências > Terminal > Sempre selecionar com o mouse** ligado: arrastar seleciona sem Shift (nos três modos de mouse).
+- [ ] **Permitir que programas copiem** desligado (global ou na conexão): a cópia é recusada e a aba avisa.
+- [ ] Num SSH, `printf '\033]52;c;?\a'` **não** devolve a área de transferência (a leitura nunca é atendida).
+
 ## Descoberta e cadastro
 - [ ] **Nova conexão → Protocolo** mostra «WSL (neste computador)» e a lista das distros (padrão primeiro, estado e versão corretos).
 - [ ] Com o WSL desativado (recurso do Windows desligado) ou sem distros, a opção WSL **não** aparece e nada quebra.
