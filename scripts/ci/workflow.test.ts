@@ -169,12 +169,19 @@ describe("workflows do manual (manual.yml e pages.yml)", () => {
     const steps = manual.jobs.manual.steps;
     const gen = steps.findIndex((s) => s.run === "bash scripts/docs.sh");
     const check = steps.findIndex((s) => s.run?.includes("vitest run src/help"));
-    const up = steps.findIndex((s) => s.uses?.startsWith("actions/upload-artifact"));
+    const up = steps.findIndex((s) => s.uses?.startsWith("actions/upload-artifact") && s.with?.name === "manual");
     expect(gen).toBeGreaterThan(-1);
     expect(check).toBeGreaterThan(gen);
     expect(up).toBeGreaterThan(check);
     expect(steps[up].with).toMatchObject({ name: "manual", path: "docs/manual", "if-no-files-found": "error" });
     expect(manual.jobs.manual["timeout-minutes"]).toBeGreaterThan(0);
+  });
+  it("se a geração falhar, guarda captura e texto da página num artefato à parte, para diagnosticar", () => {
+    const steps = manual.jobs.manual.steps;
+    const dbg = steps.find((s) => s.with?.name === "manual-falha")!;
+    expect(dbg.if).toBe("failure()");
+    expect(dbg.with?.path).toBe("docs/manual/_falha");
+    expect(steps.indexOf(dbg)).toBeGreaterThan(steps.findIndex((s) => s.run === "bash scripts/docs.sh"));
   });
   it("toda ação usada fixa uma versão", () => {
     for (const s of manual.jobs.manual.steps) if (s.uses) expect(s.uses, s.uses).toMatch(/@v\d+(\.\d+){0,2}$/);

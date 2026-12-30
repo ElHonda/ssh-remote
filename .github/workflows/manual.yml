@@ -57,6 +57,14 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Gerar o manual
         run: bash scripts/docs.sh
+      - name: Se falhou, guarda o que o gerador viu (captura e texto da página)
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: manual-falha
+          path: docs/manual/_falha
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Conferir o manual gerado (capítulos, imagens e âncoras)
         run: npx vitest run src/help
       - uses: actions/upload-artifact@v7
