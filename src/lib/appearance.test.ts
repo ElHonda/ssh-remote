@@ -59,9 +59,17 @@ describe("normalizeSettings", () => {
   });
   it("aceita valores válidos e rejeita os inválidos campo a campo", () => {
     const s = normalizeSettings({ theme: "light", terminal_scheme: "nord", terminal_font_size: 16, terminal_font_family: "Fira Code", confirm_close_session: false, terminal_mouse: "windows", command_assist: "session", command_scope: "global" });
-    expect(s).toEqual({ theme: "light", custom_theme: null, terminal_scheme: "nord", terminal_font_size: 16, terminal_font_family: "Fira Code", confirm_close_session: false, terminal_mouse: "windows", command_assist: "session", command_scope: "global", command_sort: "recent", session_log: true, log_format: "text", log_dir: "" });
+    expect(s).toEqual({ theme: "light", custom_theme: null, terminal_scheme: "nord", terminal_font_size: 16, terminal_font_family: "Fira Code", confirm_close_session: false, terminal_mouse: "windows", terminal_clipboard: true, terminal_force_select: false, command_assist: "session", command_scope: "global", command_sort: "recent", session_log: true, log_format: "text", log_dir: "" });
     const bad = normalizeSettings({ theme: "roxo", terminal_scheme: "inexistente", terminal_font_size: "grande", terminal_font_family: "Comic Sans", confirm_close_session: "sim", terminal_mouse: "duplo-clique", command_assist: "tudo", command_scope: "galaxia" });
     expect(bad).toEqual(DEFAULT_SETTINGS);
+  });
+  it("programas de tela cheia: copiar ligado e selecionar desligado por padrão; só aceita booleanos", () => {
+    expect(DEFAULT_SETTINGS.terminal_clipboard).toBe(true);
+    expect(DEFAULT_SETTINGS.terminal_force_select).toBe(false);
+    const s = normalizeSettings({ terminal_clipboard: false, terminal_force_select: true });
+    expect([s.terminal_clipboard, s.terminal_force_select]).toEqual([false, true]);
+    const bad = normalizeSettings({ terminal_clipboard: "nao", terminal_force_select: 1 });
+    expect([bad.terminal_clipboard, bad.terminal_force_select]).toEqual([true, false]);
   });
   it("limita o tamanho da fonte e arredonda", () => {
     expect(normalizeSettings({ terminal_font_size: 1 }).terminal_font_size).toBe(MIN_FONT_SIZE);
