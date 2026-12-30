@@ -30,6 +30,8 @@ const chapter: Chapter = {
 
     await openSession(page, "web-01");
     await expect.poll(async () => (await page.locator(".xterm-rows").last().textContent()) ?? "", { timeout: 15000 }).toContain("pronto");
+    // O aviso «linha X de N» some quando o script termina; fotografar antes ou depois dele mudava a imagem a cada geração.
+    await expect(page.locator(".script-badge")).toHaveCount(0);
     await m.step(page, {
       title: "O que acontece ao conectar",
       text: `Ao conectar, o aplicativo espera o **primeiro prompt** e digita as linhas como se fossem suas (você as vê na tela). Enquanto roda, aparece o aviso **Script de inicialização: linha X de N**, com o botão **Pular** para interromper o que falta. Se o terminal não voltar ao prompt a tempo, o script **para** e avisa.`,
