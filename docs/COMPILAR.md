@@ -28,7 +28,7 @@ Os arquivos saem em `src-tauri\target\release\`:
 
 - Só o instalador `.exe`: `npm run tauri build -- --bundles nsis`. Para testar sem empacotar: `npm run tauri dev`.
 - A primeira compilação leva de 5 a 15 minutos e baixa WiX e NSIS do GitHub. Não precisa instalar o NASM (a feature `prebuilt-nasm` do `aws-lc-sys` cobre isso).
-- `mise run build` exige o manual em dia (`docs:status`); para pular essa checagem, use `npm run tauri build`.
+- `mise run build` **gera o manual** (`mise run docs`, que não é versionado) antes de compilar, para o aplicativo embuti-lo; para pular, use `npm run tauri build` (o app sai com a Ajuda sem manual).
 - Sem **assinatura de código**, o Windows mostra o aviso do SmartScreen ao instalar. Para distribuir, assine com um certificado (`bundle.windows.certificateThumbprint` no `tauri.conf.json`).
 - No Windows o **agente SSH** funciona com o serviço **OpenSSH** (named pipe) ou o **Pageant** (do PuTTY); sem agente, use senha ou chave privada. Os dados ficam em `%APPDATA%\ssh-remote\`.
 - Para trocar o ícone: edite `src-tauri/icons/icon-source.svg` (ou use um PNG 1024×1024) e rode `npm run icons`.
@@ -56,8 +56,9 @@ Saídas (aba do run, em *Artifacts*, guardadas por 14 dias; o resumo do run list
 | macOS | `.dmg` e `.app.zip` (sem assinatura Apple) |
 | Cada uma | `SHA256SUMS-<plataforma>.txt` |
 
-Como funciona: um job barato em Linux valida a versão e a plataforma, confere que o manual está em dia e roda os testes do
-frontend **antes** de gastar minutos nas outras plataformas; depois cada plataforma estampa a versão (`npm run version:set -- 1.2.3`,
+Como funciona: um job barato em Linux valida a versão e a plataforma e roda os testes do frontend **antes** de gastar minutos nas outras
+plataformas; em paralelo, o workflow **Gerar o manual** (`manual.yml`) gera o manual **uma vez**, com a versão informada;
+depois cada plataforma baixa esse manual, estampa a versão (`npm run version:set -- 1.2.3`,
 que altera `package.json`, `tauri.conf.json` e `Cargo.toml` só no ambiente do workflow), compila e empacota. As entradas
 chegam aos scripts por variáveis de ambiente, e as permissões são só de leitura (escrita apenas no job da Release).
 
@@ -70,5 +71,5 @@ chegam aos scripts por variáveis de ambiente, e as permissões são só de leit
 ## Publicar o manual (GitHub Pages)
 
 O workflow **Publicar o manual** (`.github/workflows/pages.yml`) publica `docs/manual/` no GitHub Pages
-(<https://elhonda.github.io/ssh-remote/>) a cada alteração do manual no `main`, e também por acionamento manual.
-O manual em si é gerado por `mise run docs` e versionado; veja [`docs/README.md`](README.md).
+(<https://elhonda.github.io/ssh-remote/>) a cada alteração de `src/` ou `docs/` no `main`, e também por acionamento manual. Ele chama o workflow **Gerar o manual**
+(`manual.yml`) e publica o artefato gerado: o manual **não é versionado**; veja [`docs/README.md`](README.md).

@@ -9,7 +9,7 @@
 painéis livres, cofre de senhas cifrado, arquivos por SFTP, túneis e muito mais. Feito com
 [Tauri 2](https://tauri.app/), React e [xterm.js](https://xtermjs.org/).
 
-![Janela principal do SSH Remote](docs/manual/img/01-janela-principal.png)
+![Janela principal do SSH Remote](docs/img/janela-principal.png)
 
 > **Projeto independente.** A interface e a organização lembram o mRemoteNG e o aplicativo importa o export XML dele
 > por compatibilidade, mas **não é fork nem produto oficial** do mRemoteNG. Só **SSH-2** é suportado.
@@ -67,7 +67,7 @@ Cada plataforma tem um `SHA256SUMS-<plataforma>.txt` para conferir os downloads 
 
 | | |
 |---|---|
-| [Manual do usuário](https://elhonda.github.io/ssh-remote/) | guia completo, com capturas ([PDF](https://elhonda.github.io/ssh-remote/manual.pdf) e [Markdown](docs/manual/MANUAL.md)) |
+| [Manual do usuário](https://elhonda.github.io/ssh-remote/) | guia completo, com capturas ([PDF](https://elhonda.github.io/ssh-remote/manual.pdf)); gerado pelo CI, não versionado |
 | [Como o aplicativo se comporta](docs/FUNCIONAMENTO.md) | autenticação, reconexão, herança por pasta e importação |
 | [Temas](docs/temas/README.md) | formato `ssh-remote-theme` para criar e importar temas |
 | [Compilar e distribuir](docs/COMPILAR.md) | Windows, GitHub Actions e a publicação do manual |
@@ -96,9 +96,8 @@ mise run dev                 # app com hot reload
 | `mise run test:ssh` | integração SSH contra um sshd local descartável |
 | `mise run test:docker` | integração SSH contra contêineres Docker: salto + alvo interno, quedas, reconexão, 50 sessões simultâneas, vazamento de descritores, E/S grande |
 | `mise run check` | tsc, clippy e fmt |
-| `mise run docs` | gera o manual do usuário (Playwright) |
+| `mise run docs` | gera o manual do usuário no seu computador (Playwright); o CI o gera sozinho |
 | `mise run docs:check` | confere o gerador do manual e o contrato do backend simulado |
-| `mise run docs:status` | falha se o manual estiver desatualizado (o `build` exige que esteja em dia) |
 | `mise run build` | instaladores |
 | `mise run clean` | remove artefatos de compilação |
 
