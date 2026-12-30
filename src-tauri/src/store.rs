@@ -162,6 +162,11 @@ pub struct Settings {
     /// direito cola) ou "windows" (botão direito copia com seleção, senão cola). Valores
     /// desconhecidos são tratados pelo frontend.
     pub terminal_mouse: String,
+    /// Programas do terminal (sbx claude, vim, tmux) podem copiar para a área de transferência por OSC 52
+    /// (só gravação; a leitura nunca é atendida). Padrão: ligado, como no Windows Terminal.
+    pub terminal_clipboard: bool,
+    /// Sempre selecionar com o mouse, ignorando o relato de mouse dos programas de tela cheia.
+    pub terminal_force_select: bool,
     /// Assistente de comandos (sugestões do histórico): "off", "session" (só em memória) ou "saved"
     /// (guarda neste computador).
     pub command_assist: String,
@@ -219,6 +224,8 @@ impl Default for Settings {
             terminal_font_size: 13,
             terminal_font_family: default_font_family(),
             terminal_mouse: "menu".into(),
+            terminal_clipboard: true,
+            terminal_force_select: false,
             command_assist: "saved".into(),
             command_scope: "connection".into(),
             command_sort: "recent".into(),
@@ -339,6 +346,16 @@ mod settings_tests {
             parse_settings(br#"{"terminal_mouse":"putty"}"#).terminal_mouse,
             "putty"
         );
+    }
+
+    #[test]
+    fn clipboard_defaults_on_and_force_select_off_and_old_files_keep_them() {
+        let d = Settings::default();
+        assert!(d.terminal_clipboard && !d.terminal_force_select);
+        let old = parse_settings(br#"{"theme":"light"}"#);
+        assert!(old.terminal_clipboard && !old.terminal_force_select);
+        let s = parse_settings(br#"{"terminal_clipboard":false,"terminal_force_select":true}"#);
+        assert!(!s.terminal_clipboard && s.terminal_force_select);
     }
 
     #[test]

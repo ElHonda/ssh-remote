@@ -228,6 +228,12 @@ pub struct Connection {
     /// Mouse no terminal desta conexão ("menu", "putty" ou "windows"); ausente = usa a preferência global.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub terminal_mouse: Option<String>,
+    /// Programas do terminal podem copiar para a área de transferência (OSC 52, só gravação): ausente = usa a preferência global.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub terminal_clipboard: Option<bool>,
+    /// Sempre selecionar com o mouse, ignorando o relato de mouse dos programas de tela cheia: ausente = usa a preferência global.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub terminal_force_select: Option<bool>,
     /// Gravar a sessão em arquivo de log: ausente = usa a preferência global.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub session_log: Option<bool>,
@@ -333,6 +339,28 @@ mod color_tests {
         )
         .unwrap();
         assert_eq!(c.terminal_mouse.as_deref(), Some("putty"));
+    }
+
+    #[test]
+    fn clipboard_and_force_select_are_optional_and_omitted_when_unset() {
+        let c: Connection = serde_json::from_str(
+            r#"{"id":"a","name":"a","host":"h","port":22,"user":"u","protocol":"ssh2"}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            (c.terminal_clipboard, c.terminal_force_select),
+            (None, None)
+        );
+        let json = serde_json::to_string(&c).unwrap();
+        assert!(!json.contains("terminal_clipboard") && !json.contains("terminal_force_select"));
+        let c: Connection = serde_json::from_str(
+            r#"{"id":"a","name":"a","host":"h","port":22,"user":"u","protocol":"ssh2","terminal_clipboard":false,"terminal_force_select":true}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            (c.terminal_clipboard, c.terminal_force_select),
+            (Some(false), Some(true))
+        );
     }
 }
 
