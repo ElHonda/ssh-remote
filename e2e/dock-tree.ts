@@ -21,7 +21,7 @@ const disk = (page: Page) =>
     roots: N[]; secrets: Record<string, string>;
     /** Sincronização por pasta compartilhada (null/ausente = desligada). */
     sync?: { dir?: string; last_sync?: string | null } | null;
-    settings?: { confirm_close_session: boolean; theme?: string; terminal_scheme?: string; terminal_font_size?: number; terminal_font_family?: string; terminal_mouse?: string; session_log?: boolean; log_format?: string; log_dir?: string };
+    settings?: { confirm_close_session: boolean; theme?: string; terminal_scheme?: string; terminal_font_size?: number; terminal_font_family?: string; terminal_mouse?: string; terminal_clipboard?: boolean; terminal_force_select?: boolean; session_log?: boolean; log_format?: string; log_dir?: string };
   });
 /**
  * Responde ao seletor de arquivos do aplicativo (`.file-picker`): digita o caminho no campo «Caminho» e confirma.
@@ -4398,6 +4398,118 @@ try {
     await expect(transfer(page, "foto.png")).toHaveAttribute("data-status", "done");
     await expect(transfer(page, "notas-local.txt")).toHaveAttribute("data-status", "done");
     await expect(fileRow(page, "foto.png")).toBeVisible();
+  });
+
+  // ---- cópia em programas de tela cheia: OSC 52 e mouse capturado (#43) ----
+  const runCmd = async (page: Page, cmd: string) => { await page.locator(".xterm").last().click(); await page.keyboard.type(cmd); await page.keyboard.press("Enter"); };
+  const selCount = (page: Page) => page.locator(".xterm-selection div").count();
+  /** Arrasta o mouse sobre a linha com o texto (com ou sem Shift) e devolve quantas faixas de seleção apareceram. */
+  const dragOver = async (page: Page, text: string, shift = false) => {
+    const b = (await page.locator(".xterm-rows > div", { hasText: text }).last().boundingBox())!;
+    if (shift) await page.keyboard.down("Shift");
+    await page.mouse.move(b.x + 4, b.y + b.height / 2); await page.mouse.down();
+    await page.mouse.move(b.x + 140, b.y + b.height / 2, { steps: 6 }); await page.mouse.up();
+    if (shift) await page.keyboard.up("Shift");
+    return selCount(page);
+  };
+  const setTermPref = async (page: Page, name: RegExp, on: boolean) => {
+    await openPrefs(page);
+    await prefs(page).getByRole("tab", { name: "Terminal" }).click();
+    await prefs(page).getByRole("checkbox", { name }).setChecked(on);
+    await page.keyboard.press("Escape");
+  };
+  const badge = (page: Page) => page.locator(".script-badge");
+
+  await scenario("OSC 52: um programa copia para a área de transferência (UTF-8 intacto) e a aba avisa", async (page) => {
+    await openSession(page, "web-01");
+    await mock(page, "setClipboard", "ANTES");
+    await runCmd(page, "osc52 ação 日本 🚀");
+    await expect.poll(() => mock<string>(page, "clipboard")).toBe("ação 日本 🚀");
+    await expect(badge(page)).toContainText("copiou 9 caracteres");
+  });
+
+  await scenario("OSC 52: o pedido de leitura nunca é atendido e não mexe na área de transferência", async (page) => {
+    await openSession(page, "web-01");
+    await mock(page, "setClipboard", "SEGREDO");
+    await runCmd(page, "osc52-ler");
+    await runCmd(page, "echo depois");
+    await expect(page.locator(".xterm-rows").last()).toContainText("depois");
+    expect(await mock<string>(page, "clipboard")).toBe("SEGREDO");
+    await expect(badge(page)).toHaveCount(0);
+  });
+
+  await scenario("OSC 52: desligado nas Preferências, o pedido é recusado com aviso", async (page) => {
+    await openSession(page, "web-01");
+    await setTermPref(page, /Permitir que programas copiem/, false);
+    await expect.poll(async () => (await disk(page)).settings?.terminal_clipboard).toBe(false);
+    await mock(page, "setClipboard", "ANTES");
+    await runCmd(page, "osc52 novo");
+    await expect(badge(page)).toContainText("desligado");
+    expect(await mock<string>(page, "clipboard")).toBe("ANTES");
+  });
+
+  await scenario("OSC 52 por conexão: a conexão bloqueia ou libera mesmo contra a preferência global", async (page) => {
+    await openSession(page, "web-01");
+    const dlg = await editConn(page, "web-01", "Terminal");
+    await dlg.getByLabel("Programas copiarem para a área de transferência (OSC 52)").selectOption("false");
+    await dlg.getByRole("button", { name: "Salvar" }).click();
+    await expect.poll(async () => find((await disk(page)).roots, (n) => n.id === "web-01")).toMatchObject({ terminal_clipboard: false });
+    await mock(page, "setClipboard", "ANTES");
+    await runCmd(page, "osc52 bloqueado");
+    await expect(badge(page)).toContainText("desligado");
+    expect(await mock<string>(page, "clipboard")).toBe("ANTES");
+    // global desligado, conexão libera
+    await setTermPref(page, /Permitir que programas copiem/, false);
+    const dlg2 = await editConn(page, "web-01", "Terminal");
+    await dlg2.getByLabel("Programas copiarem para a área de transferência (OSC 52)").selectOption("true");
+    await dlg2.getByRole("button", { name: "Salvar" }).click();
+    await runCmd(page, "osc52 liberado");
+    await expect.poll(() => mock<string>(page, "clipboard")).toBe("liberado");
+  });
+
+  await scenario("mouse capturado: arrastar não seleciona, Shift seleciona e a aba explica", async (page) => {
+    await openSession(page, "web-01");
+    await runCmd(page, "mouse-on");
+    await expect(page.locator(".xterm-rows").last()).toContainText("linha-copiavel-um");
+    await expect(badge(page)).toContainText("segure Shift");
+    expect(await dragOver(page, "linha-copiavel-um")).toBe(0);
+    expect(await dragOver(page, "linha-copiavel-um", true)).toBeGreaterThan(0);
+  });
+
+  await scenario("«Sempre selecionar com o mouse»: arrastar seleciona mesmo com o mouse capturado, e o estilo PuTTY copia ao soltar", async (page) => {
+    await openSession(page, "web-01");
+    await setTermPref(page, /Sempre selecionar com o mouse/, true);
+    await openPrefs(page);
+    await prefs(page).getByRole("tab", { name: "Terminal" }).click();
+    await prefs(page).getByRole("radio", { name: /PuTTY/ }).check();
+    await page.keyboard.press("Escape");
+    await runCmd(page, "mouse-on");
+    await expect(page.locator(".xterm-rows").last()).toContainText("linha-copiavel-um");
+    await expect(badge(page)).toHaveCount(0); // o pedido foi ignorado, então não há o que explicar
+    await mock(page, "setClipboard", "ANTES");
+    expect(await dragOver(page, "linha-copiavel-um")).toBeGreaterThan(0);
+    await expect.poll(() => mock<string>(page, "clipboard")).toContain("inha-copiavel");
+  });
+
+  await scenario("ligar «Sempre selecionar» com o programa já capturando o mouse passa a selecionar na hora", async (page) => {
+    await openSession(page, "web-01");
+    await runCmd(page, "mouse-on");
+    await expect(page.locator(".xterm-rows").last()).toContainText("linha-copiavel-um");
+    expect(await dragOver(page, "linha-copiavel-um")).toBe(0);
+    await setTermPref(page, /Sempre selecionar com o mouse/, true);
+    expect(await dragOver(page, "linha-copiavel-um")).toBeGreaterThan(0);
+  });
+
+  await scenario("selecionar com o mouse por conexão: «Deixar o programa usar o mouse» vence o global ligado", async (page) => {
+    await openSession(page, "web-01");
+    await setTermPref(page, /Sempre selecionar com o mouse/, true);
+    const dlg = await editConn(page, "web-01", "Terminal");
+    await dlg.getByLabel("Selecionar com o mouse em programas de tela cheia").selectOption("false");
+    await dlg.getByRole("button", { name: "Salvar" }).click();
+    await expect.poll(async () => find((await disk(page)).roots, (n) => n.id === "web-01")).toMatchObject({ terminal_force_select: false });
+    await runCmd(page, "mouse-on");
+    await expect(page.locator(".xterm-rows").last()).toContainText("linha-copiavel-um");
+    expect(await dragOver(page, "linha-copiavel-um")).toBe(0);
   });
 
 } finally {
