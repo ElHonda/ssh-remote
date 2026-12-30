@@ -62,7 +62,11 @@ const chapter: Chapter = {
     await expect(left.getByLabel("Caminho")).toHaveValue("/home/usuario");
     await left.locator('[data-name="Documentos"]').dblclick();
     await expect(left.getByLabel("Caminho")).toHaveValue("/home/usuario/Documentos");
+    // Espera o caminho MUDAR: o padrão abaixo também aceita o caminho de antes do clique, e num computador mais lento
+    // (o CI) o script seguia adiante com o valor antigo e procurava «app» numa listagem que já tinha subido.
+    const before = await right.getByLabel("Caminho").inputValue();
     await right.getByRole("button", { name: "Pasta acima" }).click();
+    await expect(right.getByLabel("Caminho")).not.toHaveValue(before);
     await expect(right.getByLabel("Caminho")).toHaveValue(/^\/home(\/deploy)?$/);
     if ((await right.getByLabel("Caminho").inputValue()) === "/home") await right.locator('[data-name="deploy"]').dblclick();
     await expect(right.getByLabel("Caminho")).toHaveValue("/home/deploy");
