@@ -73,6 +73,7 @@ try {
       }
     }
     if (error) {
+      await m.diagnose(join(outDir, "_falha")).catch(() => undefined);
       console.error(`✗ capítulo ${number} (${chapter.id}) falhou:\n${error.message}`);
       failed = true;
       break;

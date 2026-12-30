@@ -79,11 +79,6 @@ description = "Gera o manual do usuário (capturas do Playwright -> docs/manual/
 depends = ["install"]
 run = "bash scripts/docs.sh"
 
-[tasks."docs:status"]
-description = "Falha se o manual versionado (e o embutido no app) estiver desatualizado em relação às fontes"
-depends = ["install"]
-run = "npx tsx docs/status.ts"
-
 [tasks."docs:check"]
 description = "Confere o gerador do manual: tipos, renderizador e contrato do backend simulado"
 depends = ["install"]
@@ -104,8 +99,8 @@ run = [
 ]
 
 [tasks.build]
-description = "Gera os instaladores (npm run tauri build). Falha se o manual embutido estiver desatualizado"
-depends = ["doctor", "install", "docs:status"]
+description = "Gera o manual e os instaladores (npm run tauri build). O manual não é versionado: o app o embute na compilação"
+depends = ["doctor", "install", "docs"]
 run = "npm run tauri build"
 
 [tasks.clean]

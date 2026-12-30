@@ -34,15 +34,14 @@ npx tsc --noEmit && npx tsc -p docs/tsconfig.json && npx tsc -p scripts/tsconfig
 npx vitest run                                                                         # testes do frontend
 (cd src-tauri && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test)
 npx vite build && npx tsx e2e/dock-tree.ts                                              # cenários de interface (backend simulado)
-mise run docs                                                                          # se a interface ou os capítulos mudaram
-npx tsx docs/status.ts                                                                 # deve dizer que o manual está em dia
+mise run docs                                                                          # opcional: ver o manual no seu computador (o CI o gera)
 ```
 
 - **Testes novos** acompanham o código novo: regras em `src/lib` (vitest), Rust (`cargo test`) e comportamento de interface (cenário em `e2e/dock-tree.ts`, com o backend simulado em `docs/mock/tauri-mock.js` atualizado quando um comando muda).
 - Os testes de **integração SSH** (`mise run test:ssh`, `mise run test:docker`) usam um sshd local ou contêineres **descartáveis**: nunca aponte testes para servidores reais.
-- O **manual é gerado** (`mise run docs`): edite os capítulos em `docs/chapters/`, não os arquivos de `docs/manual/`, e inclua a saída gerada no commit.
+- O **manual é gerado e não é versionado** (`docs/manual/` está no `.gitignore`): edite só os capítulos em `docs/chapters/` (e o simulador em `docs/mock/`). **Não commite capturas**: o CI as gera.
 - O teste do `.app` zipado em `scripts/ci/collect.test.ts` (macOS) precisa do comando `zip`: sem ele é **pulado** fora do CI (no CI ele é obrigatório).
-- Em cada pull request o workflow **Verificar** roda os tipos, o `vitest` e `docs/status.ts`. Se ele reclamar que o **manual está desatualizado**, rode `mise run docs` (leva uns 3 minutos) e inclua `docs/manual/` no commit. O manual **não** é regenerado automaticamente.
+- Em cada pull request o workflow **Verificar** roda os tipos e o `vitest`. Se o pull request mexe em `src/` ou `docs/`, o workflow **Gerar o manual** também roda: ele **gera o manual de verdade** (Playwright contra o app simulado), confere os capítulos e deixa o resultado no artefato **manual** do pull request, para você ver as capturas sem elas estarem no diff. Se um capítulo falhar (um botão renomeado, por exemplo), a mensagem aponta o elemento que sumiu: ajuste o capítulo em `docs/chapters/`. O `main` publica o manual no GitHub Pages a cada alteração.
 - O pull request é avaliado **pela ponta** do branch (é ela que passa nas verificações); o repositório usa *merge commit*, então commits intermediários podem não compilar isoladamente.
 
 ## Regras do projeto

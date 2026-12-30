@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Browser, Locator, Page } from "playwright";
 import { expect } from "@playwright/test";
@@ -58,6 +58,7 @@ export type Seed = Record<string, unknown>;
 export class Manual {
   readonly steps: RecordedStep[] = [];
   private readonly used = new Set<string>();
+  private readonly pages: Page[] = [];
 
   constructor(private readonly opts: ManualOptions, readonly chapterNumber: number, readonly chapterId: string) {
     mkdirSync(join(opts.outDir, "img"), { recursive: true });
@@ -76,7 +77,20 @@ export class Manual {
     await page.waitForSelector(".sidebar");
     // Erros de JavaScript durante o cenário invalidam o manual: a tela documentada estaria quebrada.
     (page as Page & { __errors: string[] }).__errors = errors;
+    this.pages.push(page);
     return page;
+  }
+
+  /** Depois de uma falha: guarda uma captura e o texto de cada página aberta, para ver o que o gerador viu (artefato do CI). */
+  async diagnose(dir: string): Promise<void> {
+    mkdirSync(dir, { recursive: true });
+    for (const [i, page] of this.pages.entries()) {
+      const base = join(dir, `cap${String(this.chapterNumber).padStart(2, "0")}-${this.chapterId}-${i}`);
+      await page.screenshot({ path: `${base}.png`, timeout: 10_000 }).catch(() => undefined);
+      const text = await page.locator("body").innerText({ timeout: 5_000 }).catch((e: Error) => `(sem texto: ${e.message})`);
+      const html = await page.locator(".commander").first().innerHTML({ timeout: 5_000 }).catch(() => "");
+      writeFileSync(`${base}.txt`, `${text}\n\n----- HTML do painel de arquivos -----\n${html}\n`);
+    }
   }
 
   /** Registra um passo; com `shot`, captura a tela (com os destaques numerados). */

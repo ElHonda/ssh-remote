@@ -113,7 +113,8 @@ describe("chapterHtml", () => {
   });
 });
 
-describe("manual embutido no aplicativo (o de verdade, gerado por `mise run docs`)", () => {
+// O manual não é versionado: existe depois de `mise run docs` ou no workflow «Gerar o manual» (que roda estes testes).
+describe.skipIf(manual.chapters.length === 0)("manual embutido no aplicativo (o de verdade, gerado por `mise run docs`)", () => {
   it("existe e tem capítulos numerados em sequência, com ids únicos", () => {
     expect(manual.chapters.length).toBeGreaterThan(5);
     expect(manual.chapters.map((c) => c.number)).toEqual(manual.chapters.map((_, i) => i + 1));

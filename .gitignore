@@ -1,4 +1,6 @@
 # Dependências e saídas de compilação
+# O manual (capturas, HTML, PDF) é GERADO: pelo CI (workflow "Gerar o manual") ou por `mise run docs`. Não se versiona.
+/docs/manual/
 node_modules/
 dist/
 src-tauri/target/

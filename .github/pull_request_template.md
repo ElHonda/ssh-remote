@@ -7,7 +7,7 @@
 - [ ] `tsc` (app, docs e scripts) e `vitest`
 - [ ] `cargo fmt --check`, `cargo clippy -D warnings` e `cargo test`
 - [ ] `npx tsx e2e/dock-tree.ts` (cenário novo, se há mudança de interface)
-- [ ] Manual regenerado (`mise run docs`) e `docs:status` em dia, se a interface mudou
+- [ ] Se a interface mudou: os capítulos em `docs/chapters/` foram ajustados e o workflow **Gerar o manual** passou (o manual não é commitado)
 
 ## Segurança
 

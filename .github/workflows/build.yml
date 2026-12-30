@@ -63,8 +63,6 @@ jobs:
           INPUT_VERSION: ${{ inputs.version }}
           INPUT_PLATFORM: ${{ inputs.platform }}
           INPUT_PUBLISH: ${{ inputs.publish }}
-      - name: O manual está em dia com a interface
-        run: npx tsx docs/status.ts
       - name: Tipos e testes do frontend
         run: |
           npx tsc --noEmit
@@ -72,9 +70,17 @@ jobs:
           npx tsc -p scripts/tsconfig.json
           npm test
 
+  # O manual não é versionado: é gerado uma vez (Linux) e embutido em cada instalador, com a versão informada.
+  manual:
+    name: Gerar o manual
+    needs: plan
+    uses: ./.github/workflows/manual.yml
+    with:
+      version: ${{ needs.plan.outputs.version }}
+
   build:
     name: Compilar (${{ matrix.name }})
-    needs: plan
+    needs: [plan, manual]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     strategy:
@@ -104,6 +110,11 @@ jobs:
           sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file \
             libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
       - run: npm ci
+      - name: Manual gerado (o aplicativo o embute)
+        uses: actions/download-artifact@v8
+        with:
+          name: manual
+          path: docs/manual
       - name: Aplicar a versão informada
         run: npx tsx scripts/set-version.ts "$VERSION"
       - name: Compilar e empacotar

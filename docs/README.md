@@ -1,11 +1,18 @@
 # Manual do usuário (gerado)
 
-O manual é **versionado** neste repositório (`docs/manual/`) e também fica **embutido no aplicativo**: menu
+O manual **não é versionado** (`docs/manual/` está no `.gitignore`): ele é **gerado** pelo workflow **Gerar o manual**
+(`.github/workflows/manual.yml`) e também fica **embutido no aplicativo**: menu
 **Ajuda** (botão **?** da barra de ferramentas, ou a tecla **F1**), com busca e navegação por capítulos,
 offline e no tema do app.
 
-O manual em `docs/manual/` **não é escrito à mão**: é gerado por cenários do Playwright que dirigem
-a interface de verdade e tiram as capturas. Assim ele pode ser refeito a cada mudança de tela.
+O manual **não é escrito à mão**: é gerado por cenários do Playwright que dirigem
+a interface de verdade e tiram as capturas. Assim ele é refeito a cada mudança de tela, sem ninguém commitar imagens.
+A geração é determinística (relógio do simulador fixo): duas execuções seguidas produzem arquivos idênticos.
+
+**Onde está o manual gerado:** no GitHub Pages (<https://elhonda.github.io/ssh-remote/>, a versão do `main`), no artefato
+**manual** de cada execução do workflow (inclusive nos pull requests) ou na sua máquina, depois de `mise run docs`. O que
+é versionado é só a **fonte**: `docs/chapters/`, `docs/lib/`, `docs/mock/` e `docs/img/` (a captura da capa do README,
+atualizada à mão quando a interface mudar muito).
 
 | Saída | O que é |
 |---|---|
@@ -16,15 +23,14 @@ a interface de verdade e tiram as capturas. Assim ele pode ser refeito a cada mu
 
 **Não edite** esses arquivos: edite os capítulos e gere de novo.
 
-O HTML e o PDF também são publicados no **GitHub Pages** (<https://elhonda.github.io/ssh-remote/>) pelo workflow `.github/workflows/pages.yml`, a cada alteração de `docs/manual/` no `main`.
+O HTML e o PDF são publicados no **GitHub Pages** pelo workflow `.github/workflows/pages.yml`, a cada alteração de `src/` ou `docs/` no `main`.
 
 ## Gerar
 
 ```bash
-mise run docs                          # tudo (~45 s): compila o app, gera capturas, MD, HTML e PDF
+mise run docs                          # tudo (~2 a 3 min): compila o app, gera capturas, MD, HTML e PDF
 mise run docs --only reconexao,heranca # só esses capítulos; o resto é reaproveitado
 mise run docs:check                    # confere tipos, renderizador e o contrato do backend simulado
-mise run docs:status                   # falha se o manual estiver desatualizado em relação às fontes
 ```
 
 Sem o mise: `npm run docs` (ou `bash scripts/docs.sh --only ...`). A primeira execução baixa o Chromium
@@ -39,27 +45,31 @@ O Vite embute `docs/manual/data/*.json` e `docs/manual/img/*.png` no aplicativo 
 o visualizador (`src/components/HelpViewer.tsx`) usa o mesmo código que gera o HTML do manual (`src/help/manualHtml.ts`),
 só muda o CSS. Nada é buscado na rede.
 
-- O capítulo **Ajuda** fotografa o próprio manual embutido. Por isso `mise run docs` (sem argumentos) gera
-  os outros capítulos, **recompila o app** com o manual novo e só então gera a Ajuda, repetindo até estabilizar
-  (no máximo 3 vezes). Com `--only`, é uma passada só: use sem `--only` depois de mexer no capítulo da Ajuda.
-- Se o manual **ainda não existe** (cópia nova do repositório sem `docs/manual/`), o app abre a Ajuda com o aviso
-  “O manual ainda não foi gerado”; rode `mise run docs`.
+- O capítulo **Ajuda** fotografa o próprio manual embutido. Por isso `mise run docs` (sem argumentos) segue uma
+  **sequência fixa**: gera os outros capítulos, **recompila o app** com esse manual e só então gera a Ajuda (que mostra
+  o manual embutido sem as imagens dela mesma). Com `--only`, é uma passada só.
+- Se o manual **ainda não existe** (cópia nova do repositório, que é o caso normal), o app abre a Ajuda com o aviso
+  “O manual ainda não foi gerado”; rode `mise run docs`. Os instaladores do CI já saem com o manual embutido.
 
-## Mantendo o manual em dia
+## Como o CI cuida do manual
 
-`manifest.json` guarda uma impressão digital (SHA-256) das fontes que influenciam as capturas: `src/` (sem testes),
-`docs/chapters`, `docs/lib`, `docs/mock` e `index.html`. `mise run docs:status` compara com a atual e **falha** se algo mudou
-desde a última geração (ou se a versão do app mudou). `mise run build` depende dele: **não se gera instalador com manual
-desatualizado**. Em CI, rode `mise run docs:status` para barrar mudanças de interface sem manual regenerado.
+O workflow **Gerar o manual** (`manual.yml`) roda numa máquina Linux sempre igual (as capturas dependem de fontes e do
+Chromium, então não se gera em máquinas diferentes): instala o Chromium, executa `scripts/docs.sh`, confere os capítulos
+(`vitest run src/help`: imagens existentes, âncoras únicas, busca) e publica o artefato **manual**. Quem o usa:
+
+- **pull requests** que mexem em `src/` ou `docs/`: o manual **precisa gerar sem erro** (se um capítulo falhar, o pull
+  request falha) e fica disponível para revisão;
+- **`main`**: o `pages.yml` publica o resultado no GitHub Pages;
+- **instaladores** (`build.yml`): o manual é gerado **uma vez**, com a versão informada, e cada plataforma o baixa antes de
+  compilar, para o aplicativo embuti-lo.
 
 ## Como atualizar o manual quando a interface muda
 
 1. Mude o app normalmente.
-2. Rode `mise run docs` (o `docs:status` avisa quando isto é necessário). Se um capítulo **falhar**, a mensagem aponta o elemento que não existe mais
+2. Se quiser ver o efeito, rode `mise run docs` e abra `docs/manual/index.html`. Se um capítulo **falhar**, a mensagem aponta o elemento que não existe mais
    (por exemplo, um botão renomeado): é o aviso de que o manual ficaria desatualizado.
-3. Ajuste o capítulo correspondente em `docs/chapters/` (texto ou seletor) e rode de novo.
-4. Confira `git diff docs/manual/` e **inclua `docs/manual/` no commit**: só as imagens que realmente mudaram
-   aparecem (a geração é determinística; duas execuções seguidas produzem arquivos idênticos).
+3. Ajuste o capítulo correspondente em `docs/chapters/` (texto ou seletor).
+4. **Não commite** `docs/manual/`: ele está no `.gitignore` e o CI o gera.
 
 ## Como escrever ou editar um capítulo
 
