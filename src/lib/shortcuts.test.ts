@@ -15,6 +15,7 @@ describe("shortcutFor", () => {
     expect(shortcutFor(ctrl("KeyN", { shiftKey: true }))).toBe("newConnection");
     expect(shortcutFor(ctrl("KeyB", { shiftKey: true }))).toBe("broadcast");
     expect(shortcutFor(ctrl("KeyP", { shiftKey: true }))).toBe("snippets");
+    expect(shortcutFor(ctrl("KeyE", { shiftKey: true }))).toBe("toggleSidebar");
     expect(shortcutFor(ctrl("Comma"))).toBe("preferences");
   });
 

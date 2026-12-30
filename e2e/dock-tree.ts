@@ -9,7 +9,7 @@ import { chromium, type Page } from "playwright";
 import { expect } from "@playwright/test";
 import { serveDist } from "../docs/lib/server";
 import { LAB_ROOTS, LAB_SECRETS, VAULT_PASSWORD, NO_INHERIT } from "../docs/lib/seeds";
-import { ready, treeRow, openSession, typeCommand } from "../docs/lib/actions";
+import { ready, unlockVault, treeRow, openSession, typeCommand } from "../docs/lib/actions";
 
 const MOCK_JS = readFileSync(resolve(import.meta.dirname, "..", "docs", "mock", "tauri-mock.js"), "utf8");
 const server = await serveDist(resolve(import.meta.dirname, "..", "dist"));
@@ -4510,6 +4510,101 @@ try {
     await runCmd(page, "mouse-on");
     await expect(page.locator(".xterm-rows").last()).toContainText("linha-copiavel-um");
     expect(await dragOver(page, "linha-copiavel-um")).toBe(0);
+  });
+
+  // ---- barra lateral mínima (#40) ----
+  const sideW = (page: Page) => page.locator("aside.sidebar").evaluate((el) => Math.round(el.getBoundingClientRect().width));
+  const dockW = (page: Page) => page.locator("main.dock").evaluate((el) => Math.round(el.getBoundingClientRect().width));
+
+  await scenario("barra lateral: o botão deixa só os ícones, o terminal ganha espaço e a escolha fica lembrada", async (page) => {
+    await page.getByText("web-01").first().dblclick();
+    await expect(page.locator(".xterm-rows").last()).toContainText("$");
+    const openW = await sideW(page);
+    const dock0 = await dockW(page);
+    expect(openW).toBeGreaterThan(250);
+    const colsOf = () => page.locator(".xterm").first().evaluate((el) => el.getBoundingClientRect().width);
+    const termW0 = await colsOf();
+    await page.getByRole("button", { name: "Deixar a barra lateral mínima" }).click();
+    await expect(page.locator(".app.min")).toHaveCount(1);
+    expect(await sideW(page)).toBeLessThan(80);
+    expect(await dockW(page)).toBeGreaterThan(dock0 + 200);
+    // o terminal acompanha o espaço novo
+    await expect.poll(colsOf).toBeGreaterThan(termW0 + 200);
+    // a árvore e o cofre saem da tela; ficam só os ícones úteis
+    await expect(page.locator(".tree")).toBeHidden();
+    await expect(page.locator(".vault")).toBeHidden();
+    const rail = page.getByRole("navigation", { name: "Barra lateral mínima" });
+    for (const n of ["Abrir a barra lateral", "Conexões", "Nova conexão", "Shell local (bash)", "Alternar tema", "Preferências", "Ajuda"]) {
+      await expect(rail.getByRole("button", { name: n, exact: true })).toBeVisible();
+    }
+    // lembrada ao reabrir o app
+    await page.reload();
+    // com a barra mínima a árvore não aparece, então `ready` (que espera a árvore) não serve: só desbloqueia o cofre
+    await expect(page.getByRole("heading", { name: "Desbloquear cofre" })).toBeVisible();
+    await unlockVault(page);
+    await expect(page.locator(".app.min")).toHaveCount(1);
+    await page.getByRole("button", { name: "Abrir a barra lateral" }).click();
+    await expect(page.locator(".app.min")).toHaveCount(0);
+    expect(await sideW(page)).toBe(openW);
+    await expect(page.locator(".tree")).toBeVisible();
+    await page.reload();
+    await ready(page);
+    await expect(page.locator(".app.min")).toHaveCount(0);
+  });
+
+  await scenario("barra lateral: Ctrl+Shift+E alterna e Ctrl+Shift+L abre a barra para buscar", async (page) => {
+    await page.keyboard.press("Control+Shift+E");
+    await expect(page.locator(".app.min")).toHaveCount(1);
+    await page.keyboard.press("Control+Shift+E");
+    await expect(page.locator(".app.min")).toHaveCount(0);
+    await page.keyboard.press("Control+Shift+E");
+    await expect(page.locator(".app.min")).toHaveCount(1);
+    await page.keyboard.press("Control+Shift+L");
+    await expect(page.locator(".app.min")).toHaveCount(0);
+    await expect(page.getByPlaceholder("Buscar ou conectar (user@host:porta)")).toBeFocused();
+  });
+
+  await scenario("barra lateral mínima: a árvore aparece por cima (sem empurrar o terminal) e abre a conexão", async (page) => {
+    await page.getByRole("button", { name: "Deixar a barra lateral mínima" }).click();
+    const dock0 = await dockW(page);
+    const rail = page.getByRole("navigation", { name: "Barra lateral mínima" });
+    // passar o mouse no ícone abre a árvore por cima
+    await rail.getByRole("button", { name: "Conexões", exact: true }).hover();
+    await expect(page.locator(".tree")).toBeVisible();
+    expect(await sideW(page)).toBeLessThan(80);
+    expect(await dockW(page)).toBe(dock0);
+    // Esc fecha
+    await page.getByPlaceholder("Buscar ou conectar (user@host:porta)").focus();
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".tree")).toBeHidden();
+    // clicar abre; abrir uma conexão fecha a sobreposição
+    await rail.getByRole("button", { name: "Conexões", exact: true }).click();
+    await expect(page.locator(".tree")).toBeVisible();
+    await page.getByText("web-01").first().dblclick();
+    await expect(page.locator(".xterm-rows").last()).toContainText("$");
+    await expect(page.locator(".tree")).toBeHidden();
+    // tirar o mouse fecha sozinho
+    await rail.getByRole("button", { name: "Conexões", exact: true }).click();
+    await expect(page.locator(".tree")).toBeVisible();
+    await page.mouse.move(700, 300);
+    await expect(page.locator(".tree")).toBeHidden();
+    // o botão da própria sobreposição fixa a barra aberta
+    await rail.getByRole("button", { name: "Conexões", exact: true }).click();
+    await page.getByRole("button", { name: "Manter a barra lateral aberta" }).click();
+    await expect(page.locator(".app.min")).toHaveCount(0);
+    await expect(page.locator(".tree")).toBeVisible();
+  });
+
+  await scenario("barra lateral mínima: o menu de ajuda abre dentro da tela", async (page) => {
+    await page.getByRole("button", { name: "Deixar a barra lateral mínima" }).click();
+    const rail = page.getByRole("navigation", { name: "Barra lateral mínima" });
+    await rail.getByRole("button", { name: "Ajuda", exact: true }).click();
+    const item = page.getByRole("menuitem", { name: /Manual do usuário/ });
+    await expect(item).toBeVisible();
+    const box = (await item.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    await page.keyboard.press("Escape");
   });
 
 } finally {
