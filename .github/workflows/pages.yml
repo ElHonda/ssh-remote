@@ -1,7 +1,8 @@
-# Publica o manual do usuário (docs/manual) no GitHub Pages.
+# Publica o manual do usuário no GitHub Pages.
 #
-# O manual é gerado por `mise run docs` e versionado no repositório; este workflow só o publica. Roda quando o
-# manual muda no `main` e também por acionamento manual (Actions > "Publicar o manual" > Run workflow).
+# O manual é GERADO pelo workflow "Gerar o manual" (manual.yml) e não é versionado; este só o publica. Roda a cada push
+# no `main` que mexa em src/ ou docs/ (a documentação acompanha a interface) e também por acionamento manual
+# (Actions > "Publicar o manual" > Run workflow).
 # Requer Settings > Pages > Source: "GitHub Actions" (já configurado neste repositório).
 name: Publicar o manual
 
@@ -9,7 +10,14 @@ on:
   push:
     branches: [main]
     paths:
-      - "docs/manual/**"
+      - "src/**"
+      - "docs/**"
+      - "index.html"
+      - "package.json"
+      - "package-lock.json"
+      - "vite.config.ts"
+      - "scripts/docs.sh"
+      - ".github/workflows/manual.yml"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
@@ -23,8 +31,13 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  manual:
+    name: Gerar o manual
+    uses: ./.github/workflows/manual.yml
+
   deploy:
     name: Publicar no GitHub Pages
+    needs: manual
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment:
@@ -34,12 +47,15 @@ jobs:
       pages: write
       id-token: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: manual
+          path: site
       - name: Conferir que o manual existe
-        run: test -f docs/manual/index.html
+        run: test -f site/index.html
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:
-          path: docs/manual
+          path: site
       - id: deployment
         uses: actions/deploy-pages@v5

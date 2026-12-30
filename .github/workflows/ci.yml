@@ -1,8 +1,8 @@
 # Verificações rápidas do frontend e do manual, em cada pull request e em cada push no `main`.
 #
 # Não compila o app nem roda o Rust (isso é do workflow "Compilar instaladores", que exige as dependências
-# do Tauri e minutos de runner). Aqui só: tipos, testes unitários e se o manual versionado está em dia com as
-# fontes. Se o manual estiver desatualizado, rode `mise run docs` (≈3 min) e inclua `docs/manual/` no commit.
+# do Tauri e minutos de runner). Aqui só: tipos e testes unitários. O manual não é versionado: quem o gera e confere
+# é o workflow "Gerar o manual" (manual.yml), em todo pull request que mexe em src/ ou docs/.
 name: Verificar
 
 on:
@@ -20,7 +20,7 @@ concurrency:
 
 jobs:
   frontend:
-    name: Tipos, testes e manual em dia
+    name: Tipos e testes
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -39,5 +39,3 @@ jobs:
         run: npm test
         env:
           CI: "true"
-      - name: O manual está em dia com a interface
-        run: npx tsx docs/status.ts

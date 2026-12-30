@@ -1,0 +1,67 @@
+# Gera o manual do usuário (capturas do Playwright, Markdown, HTML e PDF) e o publica como o artefato "manual".
+#
+# O manual NÃO é versionado no repositório: ele é GERADO aqui, numa máquina Linux sempre igual, para as capturas
+# saírem idênticas e uma mudança de interface não encher o commit de imagens. Quem usa o resultado:
+#   - pull requests (este mesmo workflow, quando mexem em src/ ou docs/): geram sem erro e deixam o manual para revisão;
+#   - "Publicar o manual" (pages.yml): publica no GitHub Pages a cada push no main;
+#   - "Compilar instaladores" (build.yml): embute o manual no aplicativo (menu Ajuda) em cada instalador.
+# Localmente: `mise run docs` (≈2 min).
+name: Gerar o manual
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: "Versão estampada no manual (X.Y.Z). Vazio = a do package.json."
+        required: false
+        type: string
+        default: ""
+  pull_request:
+    paths:
+      - "src/**"
+      - "docs/**"
+      - "index.html"
+      - "package.json"
+      - "package-lock.json"
+      - "vite.config.ts"
+      - "scripts/docs.sh"
+      - ".github/workflows/manual.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  manual:
+    name: Gerar o manual
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Versão do manual (só quando informada)
+        if: inputs.version != ''
+        run: npx tsx scripts/set-version.ts "$VERSION"
+        env:
+          VERSION: ${{ inputs.version }}
+      - name: Navegador do Playwright (cache)
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - name: Chromium e as bibliotecas do sistema que ele usa
+        run: npx playwright install --with-deps chromium
+      - name: Gerar o manual
+        run: bash scripts/docs.sh
+      - name: Conferir o manual gerado (capítulos, imagens e âncoras)
+        run: npx vitest run src/help
+      - uses: actions/upload-artifact@v7
+        with:
+          name: manual
+          path: docs/manual
+          if-no-files-found: error
+          retention-days: 14

@@ -7,7 +7,9 @@ import { planBuild } from "./plan";
 /** Guarda as regras do workflow de compilação: só acionamento manual, entradas coerentes e sem injeção. */
 const text = readFileSync(join(import.meta.dirname, "..", "..", ".github", "workflows", "build.yml"), "utf8");
 type Step = { uses?: string; run?: string; with?: Record<string, unknown>; env?: Record<string, string>; if?: string };
-type Job = { needs?: string | string[]; if?: string; permissions?: Record<string, string>; "runs-on": string; "timeout-minutes"?: number; steps: Step[]; strategy?: { matrix: string; "fail-fast"?: boolean } };
+type Job = { needs?: string | string[]; if?: string; uses?: string; with?: Record<string, unknown>; permissions?: Record<string, string>; "runs-on": string; "timeout-minutes"?: number; steps: Step[]; strategy?: { matrix: string; "fail-fast"?: boolean } };
+/** Jobs com passos próprios (os que só chamam outro workflow, com `uses:`, não têm passos nem limite de tempo aqui). */
+const ownJobs = (): [string, Job][] => Object.entries(wf.jobs).filter(([, j]) => !j.uses);
 const wf = parse(text) as {
   on: Record<string, { inputs?: Record<string, { type: string; required?: boolean; default?: unknown; options?: string[] }> }>;
   permissions: Record<string, string>;
@@ -50,7 +52,7 @@ describe("entradas", () => {
 });
 
 describe("segurança", () => {
-  const steps = Object.values(wf.jobs).flatMap((j) => j.steps);
+  const steps = ownJobs().flatMap(([, j]) => j.steps);
   it("nenhuma entrada do usuário é interpolada dentro de `run:` (evita injeção de comando)", () => {
     for (const s of steps) expect(s.run ?? "", s.run).not.toMatch(/\$\{\{\s*(inputs\.|github\.event\.)/);
   });
@@ -70,10 +72,10 @@ describe("segurança", () => {
     for (const u of uses) expect(u, u).toMatch(/@(v\d+(\.\d+){0,2}|stable)$/);
   });
   it("todo job tem limite de tempo", () => {
-    for (const [n, j] of Object.entries(wf.jobs)) expect(j["timeout-minutes"], n).toBeGreaterThan(0);
+    for (const [n, j] of ownJobs()) expect(j["timeout-minutes"], n).toBeGreaterThan(0);
   });
   it("o token de escrita só aparece no job de Release", () => {
-    for (const [n, j] of Object.entries(wf.jobs)) {
+    for (const [n, j] of ownJobs()) {
       const usesToken = j.steps.some((s) => JSON.stringify(s.env ?? {}).includes("github.token") || JSON.stringify(s.env ?? {}).includes("GITHUB_TOKEN"));
       expect(usesToken, n).toBe(n === "release");
     }
@@ -82,7 +84,7 @@ describe("segurança", () => {
 
 describe("fluxo dos jobs", () => {
   it("a compilação depende do plano e usa a matriz que ele calculou", () => {
-    expect(wf.jobs.build.needs).toBe("plan");
+    expect(wf.jobs.build.needs).toEqual(["plan", "manual"]);
     expect(wf.jobs.build.strategy?.matrix).toBe("${{ fromJSON(needs.plan.outputs.matrix) }}");
     expect(wf.jobs.build["runs-on"]).toBe("${{ matrix.os }}");
   });
@@ -94,9 +96,18 @@ describe("fluxo dos jobs", () => {
     expect(wf.jobs.release.if).toBe("needs.plan.outputs.publish == 'true'");
     expect(wf.jobs.release.steps.some((s) => s.run?.includes("--draft"))).toBe(true); // sempre rascunho
   });
-  it("a validação (plano) vem antes de gastar minutos de Windows e confere o manual", () => {
+  it("a validação (plano) vem antes de gastar minutos de Windows e roda os testes do frontend", () => {
     expect(wf.jobs.plan["runs-on"]).toMatch(/^ubuntu/);
-    expect(wf.jobs.plan.steps.some((s) => s.run?.includes("docs/status.ts"))).toBe(true);
+    expect(wf.jobs.plan.steps.some((s) => s.run?.includes("npm test"))).toBe(true);
+  });
+  it("o manual (não versionado) é gerado UMA vez, com a versão informada, e cada instalador o baixa antes de compilar", () => {
+    expect(wf.jobs.manual.uses).toBe("./.github/workflows/manual.yml");
+    expect(wf.jobs.manual.needs).toBe("plan");
+    expect(wf.jobs.manual.with?.version).toBe("${{ needs.plan.outputs.version }}");
+    const down = wf.jobs.build.steps.findIndex((s) => s.uses?.startsWith("actions/download-artifact") && s.with?.name === "manual");
+    expect(down).toBeGreaterThan(-1);
+    expect(wf.jobs.build.steps[down].with?.path).toBe("docs/manual");
+    expect(down).toBeLessThan(wf.jobs.build.steps.findIndex((s) => s.run?.includes("tauri build")));
   });
   it("a versão é estampada nos arquivos ANTES de compilar, e o resultado é reunido depois", () => {
     const idx = (frag: string) => wf.jobs.build.steps.findIndex((s) => s.run?.includes(frag));
@@ -125,5 +136,63 @@ describe("fluxo dos jobs", () => {
       expect(installed, pkg).toContain(pkg);
     }
     expect(wf.jobs.build.steps.indexOf(deps)).toBeLessThan(wf.jobs.build.steps.findIndex((s) => s.run?.includes("tauri build")));
+  });
+});
+
+/** O manual não é versionado: o workflow que o gera e o que o publica precisam estar certos. */
+describe("workflows do manual (manual.yml e pages.yml)", () => {
+  const dir = join(import.meta.dirname, "..", "..", ".github", "workflows");
+  const manual = parse(readFileSync(join(dir, "manual.yml"), "utf8")) as {
+    on: { workflow_call?: { inputs?: Record<string, { type: string; required?: boolean }> }; pull_request?: { paths?: string[] } };
+    permissions: Record<string, string>;
+    jobs: Record<string, Job>;
+  };
+  const pages = parse(readFileSync(join(dir, "pages.yml"), "utf8")) as {
+    on: { push?: { branches?: string[]; paths?: string[] } };
+    permissions: Record<string, string>;
+    jobs: Record<string, Job>;
+  };
+  const manualText = readFileSync(join(dir, "manual.yml"), "utf8");
+
+  it("o manual roda em pull request que mexe em src/ ou docs/, e pode ser chamado por outros workflows", () => {
+    expect(manual.on.pull_request?.paths).toEqual(expect.arrayContaining(["src/**", "docs/**"]));
+    expect(manual.on.workflow_call?.inputs?.version).toMatchObject({ type: "string", required: false });
+  });
+  it("só lê o repositório e nenhuma entrada é interpolada dentro de `run:` (a versão vai por variável de ambiente)", () => {
+    expect(manual.permissions).toEqual({ contents: "read" });
+    for (const s of manual.jobs.manual.steps) expect(s.run ?? "", s.run).not.toMatch(/\$\{\{\s*(inputs\.|github\.event\.)/);
+    const ver = manual.jobs.manual.steps.find((s) => s.run?.includes("set-version.ts"))!;
+    expect(ver.env?.VERSION).toBe("${{ inputs.version }}");
+    expect(ver.if).toBe("inputs.version != ''");
+  });
+  it("gera com o script oficial, confere o resultado e publica o artefato `manual` (falha se vier vazio)", () => {
+    const steps = manual.jobs.manual.steps;
+    const gen = steps.findIndex((s) => s.run === "bash scripts/docs.sh");
+    const check = steps.findIndex((s) => s.run?.includes("vitest run src/help"));
+    const up = steps.findIndex((s) => s.uses?.startsWith("actions/upload-artifact"));
+    expect(gen).toBeGreaterThan(-1);
+    expect(check).toBeGreaterThan(gen);
+    expect(up).toBeGreaterThan(check);
+    expect(steps[up].with).toMatchObject({ name: "manual", path: "docs/manual", "if-no-files-found": "error" });
+    expect(manual.jobs.manual["timeout-minutes"]).toBeGreaterThan(0);
+  });
+  it("toda ação usada fixa uma versão", () => {
+    for (const s of manual.jobs.manual.steps) if (s.uses) expect(s.uses, s.uses).toMatch(/@v\d+(\.\d+){0,2}$/);
+    expect(manualText).not.toMatch(/@(main|master)\b/);
+  });
+  it("o Pages publica o artefato do manual gerado, só do main, e só o job de publicação escreve", () => {
+    expect(pages.on.push?.branches).toEqual(["main"]);
+    expect(pages.on.push?.paths).toEqual(expect.arrayContaining(["src/**", "docs/**"]));
+    expect(pages.jobs.manual.uses).toBe("./.github/workflows/manual.yml");
+    expect(pages.jobs.deploy.needs).toBe("manual");
+    expect(pages.permissions).toEqual({ contents: "read" });
+    expect(pages.jobs.deploy.permissions).toEqual({ pages: "write", "id-token": "write" });
+    const down = pages.jobs.deploy.steps.find((s) => s.uses?.startsWith("actions/download-artifact"))!;
+    expect(down.with?.name).toBe("manual");
+    const up = pages.jobs.deploy.steps.find((s) => s.uses?.startsWith("actions/upload-pages-artifact"))!;
+    expect(up.with?.path).toBe(down.with?.path);
+  });
+  it("nada do manual gerado é versionado (o .gitignore o cobre)", () => {
+    expect(readFileSync(join(import.meta.dirname, "..", "..", ".gitignore"), "utf8")).toMatch(/^\/docs\/manual\/$/m);
   });
 });
