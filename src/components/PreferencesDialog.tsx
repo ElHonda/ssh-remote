@@ -165,6 +165,19 @@ export function PreferencesDialog({ vault, onForgetVault, onClearHistory, onMana
             </div>
           </section>
           <section>
+            <h4>Programas de tela cheia (sbx claude, vim, tmux)</h4>
+            <label className="check">
+              <input type="checkbox" checked={settings.terminal_clipboard} onChange={(e) => update({ terminal_clipboard: e.target.checked })} />
+              Permitir que programas copiem para a área de transferência
+            </label>
+            <p className="hint">É como o <b>sbx claude</b>, o <b>vim</b> e o <b>tmux</b> copiam o que você seleciona neles (sequência OSC 52). O app só <b>grava</b>: nenhum programa consegue ler o que você copiou. Cada cópia avisa na aba.</p>
+            <label className="check">
+              <input type="checkbox" checked={settings.terminal_force_select} onChange={(e) => update({ terminal_force_select: e.target.checked })} />
+              Sempre selecionar com o mouse
+            </label>
+            <p className="hint">Programas de tela cheia costumam <b>capturar o mouse</b>, e aí arrastar não seleciona (só <b>Shift + arrastar</b>). Ligando esta opção, o app ignora esse pedido: a seleção e os modos de mouse acima valem sempre, e os cliques deixam de chegar ao programa.</p>
+          </section>
+          <section>
             <h4>Sessões</h4>
             <label className="check">
               <input type="checkbox" checked={settings.confirm_close_session} onChange={(e) => update({ confirm_close_session: e.target.checked })} />
