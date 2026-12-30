@@ -905,47 +905,51 @@ Sim, por padrão cada sessão é gravada em um arquivo de log **neste computador
 
 Clique com o botão direito na conexão e escolha **Abrir arquivos (SFTP)**. O painel lista as pastas do servidor e deixa **enviar**, **baixar**, **criar pasta**, **renomear** e **apagar** (sempre com confirmação). Veja o capítulo *Arquivos (SFTP)*.
 
-### 13.16 Dá para copiar arquivos de um servidor para outro?
+### 13.16 Não consigo copiar o texto no sbx claude (ou no vim, tmux, htop)
+
+Programas de tela cheia **capturam o mouse**: arrastar passa a ser dele, e o terminal não seleciona. Segure **Shift** enquanto arrasta, ou ligue **Preferências > Terminal > Sempre selecionar com o mouse** (também por conexão). A cópia **feita pelo próprio programa** (o realce do sbx claude, o `"+y` do vim, o tmux) usa a sequência **OSC 52** e funciona com **Permitir que programas copiem para a área de transferência** ligado.
+
+### 13.17 Dá para copiar arquivos de um servidor para outro?
 
 Dá. Abra os arquivos (botão direito na conexão, **Abrir arquivos (SFTP)**), troque a visão para **Dois painéis** no topo do painel, escolha um servidor em cada lado e copie com **F5** ou arrastando. Também copia **pastas inteiras** e entre **este computador** e os servidores. Veja o capítulo *Arquivos em dois painéis*.
 
-### 13.17 Posso levar uma sessão para outro monitor?
+### 13.18 Posso levar uma sessão para outro monitor?
 
 Sim (recurso experimental): **Abrir em janela separada**, no canto do painel, transforma a **aba ativa** numa janela do sistema que você move para onde quiser (as outras abas ficam onde estão). A sessão continua conectada e fechar a janela a traz de volta. Conexões novas sempre abrem na janela principal. Veja o capítulo *Sessões, abas e painéis*.
 
-### 13.18 Como completo um comando que já usei, em qualquer conexão?
+### 13.19 Como completo um comando que já usei, em qualquer conexão?
 
 Digite o começo e aperte **Ctrl+Espaço**: a lista mostra os comandos lembrados de **todas as conexões** (cada um uma vez, com o total de usos). **Enter**, **Tab** ou **→** completam sem executar; **Ctrl+Espaço de novo** alterna entre **mais recentes** e **mais usados**. Veja o capítulo *Assistente de comandos*.
 
-### 13.19 Como apago, fixo ou reaproveito os comandos que o aplicativo lembrou?
+### 13.20 Como apago, fixo ou reaproveito os comandos que o aplicativo lembrou?
 
 Em **Preferências > Assistente de comandos > Gerenciar comandos…**: busque, **fixe** (o comando aparece primeiro nas sugestões), adicione, edite, copie para outra conexão, crie um **snippet** ou remova. Veja o capítulo *Assistente de comandos*.
 
-### 13.20 Como acesso um banco de dados ou painel que só o servidor enxerga?
+### 13.21 Como acesso um banco de dados ou painel que só o servidor enxerga?
 
 Crie um **túnel** na aba **Túneis** da conexão: uma **porta local** vira o **host:porta** que o servidor enxerga (ou um proxy **SOCKS5**). Escuta só em **127.0.0.1** e fecha com a sessão. Veja o capítulo *Túneis*.
 
-### 13.21 Como deixo as conexões iguais em dois computadores?
+### 13.22 Como deixo as conexões iguais em dois computadores?
 
 Em **Preferências > Sincronização**, escolha uma **pasta compartilhada** (Dropbox, OneDrive, Syncthing…) e uma **senha de sincronização**, a mesma nos dois computadores. O aplicativo grava ali um arquivo **cifrado** com as conexões e as senhas. Veja o capítulo *Sincronizar entre computadores*.
 
-### 13.22 Posso usar outros temas além de claro e escuro? E importar um tema?
+### 13.23 Posso usar outros temas além de claro e escuro? E importar um tema?
 
 Sim. Em **Preferências > Aparência**, escolha entre os temas prontos (Dracula, Nord, Solarized…), o **Personalizado** (você escolhe as cores) ou **Importe** um arquivo de tema (formato do SSH Remote, Windows Terminal, Base16 ou iTerm2). Um tema é só um arquivo de cores: nada é executado. Veja o capítulo *Temas da interface*.
 
-### 13.23 Como destaco o ambiente de produção para não me confundir?
+### 13.24 Como destaco o ambiente de produção para não me confundir?
 
 Dê uma **cor** à pasta ou conexão (faixa na árvore, bolinha e faixa na aba) e, se quiser, um **esquema de cores do terminal só para ela**: na aba **Terminal** do cadastro, em *Esquema de cores do terminal* (a pasta também tem o campo e as conexões de dentro herdam). Veja o capítulo *Tema, cores do terminal e preferências*.
 
-### 13.24 Como renomeio uma aba?
+### 13.25 Como renomeio uma aba?
 
 Dê **dois cliques** no título da aba (ou aperte **F2** na aba ativa, ou use **Renomear** no menu do botão direito): o nome vira um campo ali mesmo. **Enter** confirma, **Esc** cancela e em branco volta ao nome da conexão. Veja o capítulo *Sessões, abas e painéis*.
 
-### 13.25 O aplicativo lembra o que eu digito? E as senhas?
+### 13.26 O aplicativo lembra o que eu digito? E as senhas?
 
 Lembra **os comandos que deram certo** (para sugerir e repetir; os que mostram erro, como *command not found*, ficam de fora), só **neste computador**, e nunca grava **senhas**: o que se digita depois de um pedido de senha, comandos com tokens ou senhas e linhas que começam com espaço ficam de fora. Dá para desligar, guardar só na memória ou apagar tudo em **Preferências > Assistente de comandos**. Veja o capítulo *Lembrar e sugerir comandos*.
 
-### 13.26 Atalhos e gestos úteis
+### 13.27 Atalhos e gestos úteis
 
 | Quero… | Faça |
 |---|---|
@@ -966,7 +970,7 @@ Lembra **os comandos que deram certo** (para sugerir e repetir; os que mostram e
 | Mover conexões entre pastas | **Arraste** e solte na pasta |
 | Ver o que vale numa conexão que herda | **Editar** na conexão |
 
-### 13.27 Atalhos de teclado
+### 13.28 Atalhos de teclado
 
 Os atalhos do aplicativo usam **Ctrl+Shift+…** para **não tomar** as teclas que os programas de terminal usam (Ctrl+C, Ctrl+D, Ctrl+W, Ctrl+F…).
 
@@ -988,7 +992,7 @@ Os atalhos do aplicativo usam **Ctrl+Shift+…** para **não tomar** as teclas q
 
 Com uma caixa de diálogo aberta, os atalhos ficam desativados.
 
-### 13.28 O que este aplicativo ainda não faz
+### 13.29 O que este aplicativo ainda não faz
 
 Hoje ele **não** faz transferência de arquivos (SFTP) nem redirecionamento de portas. Também não abre RDP ou VNC: é só SSH.
 
@@ -1135,6 +1139,23 @@ Em **Preferências > Terminal > Mouse no terminal** você escolhe como o mouse s
 > **Dica:** O mouse também pode ser **por conexão**: no formulário da conexão (**Mouse no terminal desta conexão**) ou no menu do terminal (**Shift + botão direito > Mouse desta conexão**). Quem tem modo próprio ignora a preferência global; **Global** volta a segui-la. Vale na hora nas sessões abertas, e é por **conexão**, não por aba.
 
 > **Atenção:** No estilo mRemoteNG/PuTTY **cada seleção substitui** o que estava na área de transferência, mesmo que você só quisesse destacar o texto.
+
+### 15.7 Programas de tela cheia: copiar e selecionar (sbx claude, vim, tmux)
+
+Programas como o **sbx claude**, o **vim** e o **tmux** têm duas particularidades. **1) Copiam por conta própria:** o texto que você seleciona **neles** vai para a área de transferência por uma sequência do terminal (**OSC 52**). A opção **Permitir que programas copiem para a área de transferência** (ligada por padrão, como no Windows Terminal) deixa isso funcionar; a aba avisa a cada cópia. **2) Capturam o mouse:** enquanto o programa está aberto, **arrastar não seleciona** o texto do terminal. Segure **Shift** para selecionar, ou ligue **Sempre selecionar com o mouse**: o aplicativo ignora a captura e a seleção e o **modo de mouse** acima voltam a valer sempre.
+
+![Programas de tela cheia: copiar e selecionar (sbx claude, vim, tmux)](img/15-tela-cheia.png)
+
+**Na imagem:**
+
+1. **Copiar por OSC 52**: só **grava**; o programa nunca lê a sua área de transferência.
+2. **Sempre selecionar** com o mouse, mesmo com o mouse capturado pelo programa.
+
+> **Dica:** As duas opções também são **por conexão**: no formulário da conexão, aba **Terminal** (**Permitir/Bloquear** e **Sempre selecionar/Deixar o programa usar o mouse**). Quem tem valor próprio ignora a preferência global.
+
+> **Atenção:** Ligando **Sempre selecionar com o mouse**, os **cliques deixam de chegar ao programa** (por exemplo, clicar numa opção de um menu dele). O teclado continua igual.
+
+> **Atenção:** Num servidor **SSH** que você não controla, deixar copiar permite que ele **troque o que está na sua área de transferência**. Se isso preocupa, bloqueie na conexão.
 
 ## 16. Servidores com código de verificação (2FA)
 

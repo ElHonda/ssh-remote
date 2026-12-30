@@ -80,6 +80,11 @@
       "legend": []
     },
     {
+      "title": "Não consigo copiar o texto no sbx claude (ou no vim, tmux, htop)",
+      "text": "Programas de tela cheia **capturam o mouse**: arrastar passa a ser dele, e o terminal não seleciona. Segure **Shift** enquanto arrasta, ou ligue **Preferências > Terminal > Sempre selecionar com o mouse** (também por conexão). A cópia **feita pelo próprio programa** (o realce do sbx claude, o `\"+y` do vim, o tmux) usa a sequência **OSC 52** e funciona com **Permitir que programas copiem para a área de transferência** ligado.",
+      "legend": []
+    },
+    {
       "title": "Dá para copiar arquivos de um servidor para outro?",
       "text": "Dá. Abra os arquivos (botão direito na conexão, **Abrir arquivos (SFTP)**), troque a visão para **Dois painéis** no topo do painel, escolha um servidor em cada lado e copie com **F5** ou arrastando. Também copia **pastas inteiras** e entre **este computador** e os servidores. Veja o capítulo *Arquivos em dois painéis*.",
       "legend": []

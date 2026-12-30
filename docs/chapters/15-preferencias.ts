@@ -106,6 +106,24 @@ const chapter: Chapter = {
         { kind: "atencao", text: "No estilo mRemoteNG/PuTTY **cada seleção substitui** o que estava na área de transferência, mesmo que você só quisesse destacar o texto." },
       ],
     });
+    // Programas de tela cheia: copiar (OSC 52) e mouse capturado.
+    const fullscreen = prefs2.locator("section").filter({ hasText: "Programas de tela cheia" });
+    await fullscreen.scrollIntoViewIfNeeded();
+    await m.step(page, {
+      title: "Programas de tela cheia: copiar e selecionar (sbx claude, vim, tmux)",
+      text: `Programas como o **sbx claude**, o **vim** e o **tmux** têm duas particularidades. **1) Copiam por conta própria:** o texto que você seleciona **neles** vai para a área de transferência por uma sequência do terminal (**OSC 52**). A opção **Permitir que programas copiem para a área de transferência** (ligada por padrão, como no Windows Terminal) deixa isso funcionar; a aba avisa a cada cópia. **2) Capturam o mouse:** enquanto o programa está aberto, **arrastar não seleciona** o texto do terminal. Segure **Shift** para selecionar, ou ligue **Sempre selecionar com o mouse**: o aplicativo ignora a captura e a seleção e o **modo de mouse** acima voltam a valer sempre.`,
+      shot: "tela-cheia",
+      crop: fullscreen,
+      callouts: [
+        { target: fullscreen.locator("label.check").nth(0), at: "tr", label: "**Copiar por OSC 52**: só **grava**; o programa nunca lê a sua área de transferência." },
+        { target: fullscreen.locator("label.check").nth(1), at: "tr", label: "**Sempre selecionar** com o mouse, mesmo com o mouse capturado pelo programa." },
+      ],
+      notes: [
+        { kind: "dica", text: "As duas opções também são **por conexão**: no formulário da conexão, aba **Terminal** (**Permitir/Bloquear** e **Sempre selecionar/Deixar o programa usar o mouse**). Quem tem valor próprio ignora a preferência global." },
+        { kind: "atencao", text: "Ligando **Sempre selecionar com o mouse**, os **cliques deixam de chegar ao programa** (por exemplo, clicar numa opção de um menu dele). O teclado continua igual." },
+        { kind: "atencao", text: "Num servidor **SSH** que você não controla, deixar copiar permite que ele **troque o que está na sua área de transferência**. Se isso preocupa, bloqueie na conexão." },
+      ],
+    });
     await page.keyboard.press("Escape");
   },
 };
