@@ -30,6 +30,11 @@
   save();
 
   // ---- estado de memória (some no reload) ----
+  // Relógio do simulador: «agora» em segundos, SEM usar o relógio real. Parte de uma data fixa e avança 1 s a cada uso:
+  // as horas de modificação que aparecem nas capturas do manual ficam iguais em toda geração (e ainda crescem, então
+  // «editado depois» continua valendo).
+  let clockTick = 1_731_200_000;
+  const clockSec = () => ++clockTick;
   const mem = {
     unlocked: false,
     sessions: new Map(),
@@ -78,7 +83,7 @@
   const addLocal = (path, size) => {
     const parts = path.split("/").filter(Boolean);
     for (let i = 1; i < parts.length; i++) { const d = "/" + parts.slice(0, i).join("/"); if (!mem.localFs.has(d)) mem.localFs.set(d, { kind: "dir", modified: 1_731_100_000 }); }
-    mem.localFs.set(path, { kind: "file", size: size ?? 1024, modified: Math.floor(Date.now() / 1000) });
+    mem.localFs.set(path, { kind: "file", size: size ?? 1024, modified: clockSec() });
   };
   // Distribuição WSL (origem `wsl:<distro>`): árvore Linux própria de cada distro, lida pelo caminho de rede do Windows.
   mem.wslFs = new Map();
@@ -575,7 +580,7 @@
     sftp_mkdir: ({ sftpId, dir, name }) => {
       const fs = sftpOf(sftpId).fs; const p = (dir === "/" ? "" : dir) + "/" + name;
       if (fs.has(p)) throw typed("message", { message: `já existe: ${p}` });
-      fs.set(p, { kind: "dir", modified: Math.floor(Date.now() / 1000) }); saveFs();
+      fs.set(p, { kind: "dir", modified: clockSec() }); saveFs();
     },
     sftp_rename: ({ sftpId, dir, from, to }) => {
       const fs = sftpOf(sftpId).fs; const base = dir === "/" ? "" : dir;
@@ -618,7 +623,7 @@
           if (flag.cancelled) throw typed("message", { message: "cancelado" });
           emit(onProgress, { done: Math.floor((total * i) / 5), total });
         }
-        fs.set(p, { kind: "file", size: total, modified: Math.floor(Date.now() / 1000) }); mem.sftpLog.push({ op: "upload", from: local, to: p, overwrite: !!overwrite }); saveFs();
+        fs.set(p, { kind: "file", size: total, modified: clockSec() }); mem.sftpLog.push({ op: "upload", from: local, to: p, overwrite: !!overwrite }); saveFs();
         return total;
       } finally { mem.transfers.delete(transferId); }
     },
@@ -644,7 +649,7 @@
     fs_mkdir: ({ ep, dir, name }) => {
       const fs = epFs(ep); const p = (dir === "/" ? "" : dir) + "/" + name;
       if (fs.has(p)) throw typed("message", { message: `já existe: ${p}` });
-      fs.set(p, { kind: "dir", modified: Math.floor(Date.now() / 1000) });
+      fs.set(p, { kind: "dir", modified: clockSec() });
     },
     fs_rename: ({ ep, dir, from, to }) => {
       const fs = epFs(ep); const base = dir === "/" ? "" : dir; const a = base + "/" + from, b = base + "/" + to;
@@ -670,7 +675,7 @@
       const e = mem.edits.get(editId); if (!e) throw typed("message", { message: "edição encerrada" });
       const node = epFs(e.sftpId).get(e.path);
       if (!force && (node?.modified ?? 0) !== e.base) throw typed("message", { message: "o arquivo mudou no servidor desde que foi aberto (ou foi apagado)" });
-      if (node) { node.modified = Math.floor(Date.now() / 1000); e.base = node.modified; }
+      if (node) { node.modified = clockSec(); e.base = node.modified; }
       e.changed = false;
       mem.sftpLog.push({ op: "edit-save", ep: epName(e.sftpId), path: e.path, force: !!force });
     },
@@ -727,7 +732,7 @@
           const d = to + p.slice(from.length);
           const cur = dfs.get(d);
           if (cur && cur.kind !== "dir") throw typed("message", { message: `já existe um arquivo com esse nome: ${d}` });
-          if (!cur) dfs.set(d, { kind: "dir", modified: Math.floor(Date.now() / 1000) });
+          if (!cur) dfs.set(d, { kind: "dir", modified: clockSec() });
         }
         for (const [p, n] of files) {
           const d = to + p.slice(from.length);
@@ -742,7 +747,7 @@
             if (flag.cancelled) throw typed("message", { message: "cancelado" });
             emit(onProgress, { ...st, done: st.done + Math.floor((size * i) / 3) });
           }
-          dfs.set(d, { kind: "file", size, modified: Math.floor(Date.now() / 1000) });
+          dfs.set(d, { kind: "file", size, modified: clockSec() });
           st.done += size; st.files_done++; sum.files++; sum.bytes += size; emit(onProgress, { ...st });
         }
         mem.sftpLog.push({ op: "copy", from: epName(srcEp) + ":" + from, to: epName(dstEp) + ":" + to, existing });

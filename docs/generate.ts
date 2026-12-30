@@ -56,11 +56,24 @@ try {
     const number = i + 1;
     if (assembleOnly || (only && !only.includes(chapter.id)) || except.includes(chapter.id)) continue;
     const t0 = Date.now();
-    const m = new Manual({ browser, baseUrl: server.url, outDir, scale }, number, chapter.id);
-    try {
-      await chapter.run(m);
-    } catch (e) {
-      console.error(`✗ capítulo ${number} (${chapter.id}) falhou:\n${(e as Error).message}`);
+    // Uma segunda tentativa cobre a oscilação ocasional de temporização (aconteceu 1 vez em 3 gerações completas); o log avisa.
+    let m = new Manual({ browser, baseUrl: server.url, outDir, scale }, number, chapter.id);
+    let error: Error | null = null;
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      try {
+        await chapter.run(m);
+        error = null;
+        break;
+      } catch (e) {
+        error = e as Error;
+        if (attempt === 1) {
+          console.warn(`↻ capítulo ${number} (${chapter.id}) falhou; tentando de novo:\n  ${error.message.split("\n")[0]}`);
+          m = new Manual({ browser, baseUrl: server.url, outDir, scale }, number, chapter.id);
+        }
+      }
+    }
+    if (error) {
+      console.error(`✗ capítulo ${number} (${chapter.id}) falhou:\n${error.message}`);
       failed = true;
       break;
     }
