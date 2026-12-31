@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import { chromium, type Page } from "playwright";
 import { expect } from "@playwright/test";
 import { serveDist } from "../docs/lib/server";
-import { LAB_ROOTS, LAB_SECRETS, VAULT_PASSWORD, NO_INHERIT } from "../docs/lib/seeds";
+import { LAB_ROOTS, LAB_SECRETS, VAULT_PASSWORD, NO_INHERIT, folder, conn } from "../docs/lib/seeds";
 import { ready, unlockVault, treeRow, openSession, typeCommand } from "../docs/lib/actions";
 
 const MOCK_JS = readFileSync(resolve(import.meta.dirname, "..", "docs", "mock", "tauri-mock.js"), "utf8");
@@ -339,7 +339,7 @@ try {
 
   await scenario("menu da pasta: nova conexão e subpasta já dentro dela, abrir todas (U7)", async (page) => {
     await rowMenu(page, "Homologação");
-    await expect(page.getByRole("menuitem")).toHaveText(["Abrir todas", "Nova conexão aqui", "Nova subpasta aqui", "Duplicar", "Editar", "Exportar…", "Excluir"]);
+    await expect(page.getByRole("menuitem")).toHaveText(["Abrir todas", "Focar nesta pasta", "Nova conexão aqui", "Nova subpasta aqui", "Duplicar", "Editar", "Exportar…", "Excluir"]);
     await page.getByRole("menuitem", { name: "Nova conexão aqui" }).click();
     const dlg = page.locator(".modal").first();
     await expect(dlg.getByRole("heading", { name: "Nova conexão" })).toBeVisible();
@@ -4663,6 +4663,103 @@ try {
     for (const t of ["Conectar", "Testar (só autentica)", "Duplicar", "Editar", "Excluir"]) await expect(page.getByRole("menuitem", { name: t, exact: true })).toBeVisible();
     await page.keyboard.press("Escape");
   });
+
+  // ---- pasta em evidência (#41) ----
+  const CLIENTES = [
+    folder({ id: "cli-a", name: "Cliente A" }, [
+      conn({ id: "cli-a-vpn", name: "a-vpn", host: "10.50.0.1", user: "a", secret_ref: "x" }),
+      folder({ id: "cli-a-front", name: "Frontend" }, [conn({ id: "cli-a-nginx", name: "a-nginx", host: "10.50.0.2", user: "a", secret_ref: "x" })]),
+    ]),
+    folder({ id: "cli-b", name: "Cliente B", defaults: { user: "b", port: 22 } }, [conn({ id: "cli-b-app", name: "b-app", host: "10.60.0.1", user: "b", secret_ref: "x" })]),
+    folder({ id: "cli-vazia", name: "Vazia" }, []),
+  ];
+  const focusBar = (page: Page) => page.getByRole("navigation", { name: "Pasta em evidência" });
+  const focusOn = async (page: Page, name: string) => {
+    await treeRow(page, name).click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Focar nesta pasta", exact: true }).click();
+  };
+
+  await scenario("focar uma pasta mostra só o conteúdo dela, com trilha para voltar", async (page) => {
+    await focusOn(page, "Cliente A");
+    await expect(treeRow(page, "a-vpn")).toBeVisible();
+    await expect(treeRow(page, "Cliente B")).toHaveCount(0);
+    await expect(treeRow(page, "web-01")).toHaveCount(0);
+    await expect(focusBar(page)).toContainText("Todas");
+    await expect(focusBar(page).getByRole("button", { name: "Cliente A" })).toHaveAttribute("aria-current", "true");
+    await focusOn(page, "Frontend");
+    await expect(treeRow(page, "a-nginx")).toBeVisible();
+    await expect(treeRow(page, "a-vpn")).toHaveCount(0);
+    await focusBar(page).getByRole("button", { name: "Subir um nível" }).click();
+    await expect(treeRow(page, "a-vpn")).toBeVisible();
+    await focusBar(page).getByRole("button", { name: "Todas" }).click();
+    await expect(treeRow(page, "web-01")).toBeVisible();
+    await expect(focusBar(page)).toHaveCount(0);
+  }, { roots: CLIENTES });
+
+  await scenario("o foco é lembrado ao recarregar e nunca vai para as conexões salvas", async (page) => {
+    const antes = JSON.stringify((await disk(page)).roots);
+    await focusOn(page, "Cliente B");
+    await expect(treeRow(page, "b-app")).toBeVisible();
+    expect(JSON.stringify((await disk(page)).roots)).toBe(antes);
+    expect(await page.evaluate(() => localStorage.getItem("sshr.tree.focus"))).toBe("cli-b");
+    await page.reload();
+    await unlockVault(page);
+    await expect(treeRow(page, "b-app")).toBeVisible();
+    await expect(treeRow(page, "web-01")).toHaveCount(0);
+  }, { roots: CLIENTES });
+
+  await scenario("foco numa pasta que não existe mais volta à raiz", async (page) => {
+    await page.evaluate(() => localStorage.setItem("sshr.tree.focus", "apagada"));
+    await page.reload();
+    await ready(page);
+    await expect(treeRow(page, "web-01")).toBeVisible();
+    await expect(focusBar(page)).toHaveCount(0);
+  }, { roots: CLIENTES });
+
+  await scenario("a busca procura só dentro da pasta em foco", async (page) => {
+    await focusOn(page, "Cliente A");
+    await page.getByPlaceholder(/Buscar ou conectar/).fill("web");
+    await expect(treeRow(page, "web-01")).toHaveCount(0);
+    await page.getByPlaceholder(/Buscar ou conectar/).fill("nginx");
+    await expect(treeRow(page, "a-nginx")).toBeVisible();
+  }, { roots: CLIENTES });
+
+  await scenario("a nova conexão cai na pasta em foco", async (page) => {
+    await focusOn(page, "Cliente B");
+    await page.getByTitle(/^Nova conexão/).first().click();
+    const dlg = page.locator(".modal").first();
+    await dlg.getByLabel("Nome", { exact: true }).fill("b-novo");
+    await dlg.getByLabel("Host", { exact: true }).fill("10.60.0.9");
+    await dlg.getByRole("tab", { name: "Acesso" }).click();
+    const usr = dlg.locator(".fld", { hasText: "Usuário" });
+    await usr.getByRole("checkbox").uncheck();
+    await usr.locator("input:not([type=checkbox])").first().fill("b");
+    await dlg.getByRole("button", { name: /^Salvar/ }).click();
+    await expect(treeRow(page, "b-novo")).toBeVisible();
+    const b = find((await disk(page)).roots, (n) => n.id === "cli-b");
+    expect(b?.children?.some((c) => c.name === "b-novo")).toBe(true);
+  }, { roots: CLIENTES });
+
+  await scenario("pasta em foco vazia mostra aviso com botão para criar", async (page) => {
+    await focusOn(page, "Vazia");
+    await expect(page.getByText("Esta pasta está vazia.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Criar conexão aqui" })).toBeVisible();
+  }, { roots: CLIENTES });
+
+  await scenario("soltar uma conexão num trecho da trilha tira ela da pasta em foco", async (page) => {
+    await focusOn(page, "Cliente A");
+    await treeRow(page, "a-vpn").dragTo(focusBar(page).getByRole("button", { name: "Todas" }));
+    await expect(treeRow(page, "a-vpn")).toHaveCount(0);
+    expect((await disk(page)).roots.some((n) => n.id === "cli-a-vpn")).toBe(true);
+  }, { roots: CLIENTES });
+
+  await scenario("Alt+→ foca a pasta selecionada e Alt+← sobe um nível", async (page) => {
+    await treeRow(page, "Cliente A").click();
+    await page.keyboard.press("Alt+ArrowRight");
+    await expect(treeRow(page, "a-vpn")).toBeVisible();
+    await page.keyboard.press("Alt+ArrowLeft");
+    await expect(treeRow(page, "web-01")).toBeVisible();
+  }, { roots: CLIENTES });
 
 } finally {
   await browser.close();
