@@ -41,6 +41,7 @@ const chapter: Chapter = {
 | Abrir o manual | **F1** (ou o botão **?** da barra de ferramentas) |
 | Abrir uma conexão | **Dois cliques** no nome |
 | Abrir todas as de uma pasta | **Botão direito** na pasta, **Abrir todas** |
+| Ver só o conteúdo de uma pasta | **Botão direito** na pasta, **Focar nesta pasta** (ou **Alt+→**); **Alt+←** sobe um nível |
 | Conectar a um endereço na hora | Digite \`usuario@host:porta\` na busca e aperte **Enter** |
 | Reconectar uma sessão encerrada ou caída | **Enter** no terminal |
 | Dividir a tela | Arraste uma **aba** (ou uma **conexão** da barra lateral) para a borda de um painel |
