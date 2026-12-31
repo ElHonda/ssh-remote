@@ -1172,10 +1172,8 @@ export default function App() {
               onSelect={setSelectedId}
               onMove={(id, parent, index) => persist(moveNode(nodes, id, parent, index))}
               onOpen={(n) => { void openNode(n); if (sidebarMin) setPeek(false); }}
-              onTest={(n) => void testNode(n)}
+              onFiles={(n) => { if (n.kind === "connection") { void openFiles(n); if (sidebarMin) setPeek(false); } }}
               onEdit={(n) => void editNode(n)}
-              onDuplicate={(n) => void duplicateNode(n)}
-              onDelete={(n) => void deleteNodeAsk(n)}
               colors={colors}
               onMenu={(n, x, y) => setNodeMenu({ nodeId: n.id, x, y })}
             />

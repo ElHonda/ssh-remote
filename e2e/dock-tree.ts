@@ -169,7 +169,8 @@ try {
 
   await scenario("duplicar uma conexão copia também a senha do cofre (U2)", async (page) => {
     await treeRow(page, "db-01").hover();
-    await treeRow(page, "db-01").getByTitle("Duplicar").click();
+    await treeRow(page, "db-01").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Duplicar", exact: true }).click();
     await expect(treeRow(page, "db-01 (cópia)")).toBeVisible();
     const { roots, secrets } = await disk(page);
     const clone = find(roots, (n) => n.name === "db-01 (cópia)")!;
@@ -184,7 +185,8 @@ try {
 
   await scenario("duplicar uma pasta copia as conexões de dentro", async (page) => {
     await treeRow(page, "Produção").hover();
-    await treeRow(page, "Produção").getByTitle("Duplicar").click();
+    await treeRow(page, "Produção").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Duplicar", exact: true }).click();
     await expect(treeRow(page, "Produção (cópia)")).toBeVisible();
     const { roots } = await disk(page);
     const clone = find(roots, (n) => n.name === "Produção (cópia)")!;
@@ -456,7 +458,8 @@ try {
 
   await scenario("excluir uma conexão: foco em Cancelar, Esc cancela e confirmar exclui junto com a senha (U12)", async (page) => {
     await treeRow(page, "bastiao").hover();
-    await treeRow(page, "bastiao").getByTitle("Excluir").click();
+    await treeRow(page, "bastiao").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Excluir", exact: true }).click();
     await expect(dialog(page).getByRole("heading", { name: "Excluir conexão?" })).toBeVisible();
     await expect(dialog(page)).toContainText("bastiao");
     await expect(dialog(page).getByRole("button", { name: "Cancelar" })).toBeFocused(); // Enter distraído não apaga
@@ -464,7 +467,9 @@ try {
     await expect(dialog(page)).toBeHidden();
     await expect(treeRow(page, "bastiao")).toBeVisible();
 
-    await treeRow(page, "bastiao").getByTitle("Excluir").click();
+    await treeRow(page, "bastiao").click({ button: "right" });
+
+    await page.getByRole("menuitem", { name: "Excluir", exact: true }).click();
     await dialog(page).getByRole("button", { name: "Excluir" }).click();
     await expect(treeRow(page, "bastiao")).toBeHidden();
     await expect(statusText(page)).toContainText("excluído");
@@ -482,12 +487,14 @@ try {
 
   await scenario("clicar fora da caixa cancela e Enter no botão focado também (U12)", async (page) => {
     await treeRow(page, "bastiao").hover();
-    await treeRow(page, "bastiao").getByTitle("Excluir").click();
+    await treeRow(page, "bastiao").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Excluir", exact: true }).click();
     await page.locator(".modal-backdrop").click({ position: { x: 5, y: 5 } });
     await expect(dialog(page)).toBeHidden();
     await expect(treeRow(page, "bastiao")).toBeVisible();
     await treeRow(page, "bastiao").hover();
-    await treeRow(page, "bastiao").getByTitle("Excluir").click();
+    await treeRow(page, "bastiao").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Excluir", exact: true }).click();
     await page.keyboard.press("Enter"); // foco em Cancelar: cancela
     await expect(dialog(page)).toBeHidden();
     await expect(treeRow(page, "bastiao")).toBeVisible();
@@ -496,7 +503,8 @@ try {
   await scenario("host desconhecido: mostra o fingerprint, recusar não confia e confiar segue o teste (U12)", async (page) => {
     await page.evaluate(() => (window as unknown as { __mock: { behavior(id: string, b: object): void } }).__mock.behavior("web-02", { unknownHost: true }));
     await treeRow(page, "web-02").hover();
-    await treeRow(page, "web-02").getByTitle("Testar (só autentica)").click();
+    await treeRow(page, "web-02").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Testar (só autentica)", exact: true }).click();
     await expect(dialog(page).getByRole("heading", { name: "Host desconhecido" })).toBeVisible();
     await expect(dialog(page).locator(".confirm-detail code")).toContainText("SHA256:");
     await expect(dialog(page).getByRole("button", { name: "Cancelar" })).toBeFocused(); // nunca confia por padrão
@@ -504,7 +512,8 @@ try {
     await expect(statusText(page)).toContainText("host não confiado");
 
     await treeRow(page, "web-02").hover();
-    await treeRow(page, "web-02").getByTitle("Testar (só autentica)").click();
+    await treeRow(page, "web-02").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Testar (só autentica)", exact: true }).click();
     await dialog(page).getByRole("button", { name: "Confiar e continuar" }).click();
     await expect(statusText(page)).toContainText("web-02: autenticação OK");
   });
@@ -863,7 +872,8 @@ try {
 
   await scenario("Testar pergunta, só autentica e informa o resultado (ou o cancelamento)", async (page) => {
     await treeRow(page, "vpn-2fa").hover();
-    await treeRow(page, "vpn-2fa").getByTitle("Testar (só autentica)").click();
+    await treeRow(page, "vpn-2fa").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Testar (só autentica)", exact: true }).click();
     await expect(kbd(page, SECOND)).toBeVisible();
     await kbd(page, SECOND).getByLabel("Verification code").fill("123456");
     await kbd(page, SECOND).getByRole("button", { name: "Enviar" }).click();
@@ -871,7 +881,8 @@ try {
     await expect(page.locator(".dv-tab")).toHaveCount(0); // nenhum terminal foi aberto
 
     await treeRow(page, "vpn-2fa").hover();
-    await treeRow(page, "vpn-2fa").getByTitle("Testar (só autentica)").click();
+    await treeRow(page, "vpn-2fa").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Testar (só autentica)", exact: true }).click();
     await kbd(page, SECOND).getByRole("button", { name: "Cancelar" }).click();
     await expect(statusText(page)).toContainText("vpn-2fa: autenticação cancelada");
   }, { roots: [twoFactor({ secret_ref: "vpn-2fa" })], secrets: { "vpn-2fa": "senha-do-servidor" } });
@@ -894,7 +905,8 @@ try {
 
   await scenario("padrões da pasta aceitam autenticação interativa", async (page) => {
     await treeRow(page, "Homologação").hover();
-    await treeRow(page, "Homologação").getByTitle("Editar").click();
+    await treeRow(page, "Homologação").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Editar", exact: true }).click();
     const dlg = page.locator(".modal").first();
     await dlg.getByRole("checkbox", { name: "Autenticação" }).check();
     await dlg.locator(".seg").getByRole("button", { name: "Interativa" }).click();
@@ -1123,7 +1135,8 @@ try {
     await expect(statusText(page)).toContainText("Exportado");
     // Exclui a conexão `bastiao` (que tem senha no cofre).
     await treeRow(page, "bastiao").hover();
-    await treeRow(page, "bastiao").getByTitle("Excluir").click();
+    await treeRow(page, "bastiao").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Excluir", exact: true }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Excluir" }).click();
     await expect(treeRow(page, "bastiao")).toBeHidden();
     // Importa o arquivo (o botão de importar aceita .json e vai direto à prévia, sem senha mestra).
@@ -1157,7 +1170,8 @@ try {
   /** Abre as três conexões de Produção lado a lado (grade) e espera todas conectarem. */
   async function openGrid(page: Page) {
     await treeRow(page, "Produção").hover();
-    await treeRow(page, "Produção").getByTitle("Abrir todas").click();
+    await treeRow(page, "Produção").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Abrir todas", exact: true }).click();
     for (const n of ["web-01", "web-02", "db-01"]) await expect(paneText(page, n)).toContainText(":~$");
   }
   const startBroadcast = async (page: Page, uncheck: string[] = []) => {
@@ -2158,7 +2172,8 @@ try {
 
   await scenario("script de inicialização: a pasta define e a conexão herda (campo desabilitado com o texto da pasta)", async (page) => {
     await treeRow(page, "Produção").hover();
-    await treeRow(page, "Produção").getByTitle("Editar").click();
+    await treeRow(page, "Produção").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Editar", exact: true }).click();
     const fdlg = page.locator(".modal").first();
     await fdlg.getByLabel("Script de inicialização", { exact: false }).first().check().catch(() => undefined);
     await fdlg.getByRole("checkbox", { name: "Script de inicialização" }).check();
@@ -2220,7 +2235,8 @@ try {
   // ---- prefixo/sufixo de host definidos na pasta ----
   const setFolderHostParts = async (page: Page, folder: string, prefix: string | null, suffix: string | null) => {
     await treeRow(page, folder).hover();
-    await treeRow(page, folder).getByTitle("Editar").click();
+    await treeRow(page, folder).click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Editar", exact: true }).click();
     const f = page.locator(".modal").first();
     if (prefix !== null) { await f.getByRole("checkbox", { name: "Prefixo do host" }).check(); await f.getByLabel("Prefixo do host", { exact: true }).last().fill(prefix); }
     if (suffix !== null) { await f.getByRole("checkbox", { name: "Sufixo do host" }).check(); await f.getByLabel("Sufixo do host", { exact: true }).last().fill(suffix); }
@@ -4192,7 +4208,8 @@ try {
 
   await scenario("esquema por pasta: a pasta define, a conexão em «Herdar da pasta» usa e a própria escolha vence", async (page) => {
     await treeRow(page, "Produção").hover();
-    await treeRow(page, "Produção").getByTitle("Editar").click();
+    await treeRow(page, "Produção").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Editar", exact: true }).click();
     const fdlg = page.locator(".modal").first();
     await fdlg.getByRole("checkbox", { name: "Esquema do terminal" }).check();
     await fdlg.getByLabel("Esquema do terminal padrão").selectOption({ label: "Gruvbox (escuro)" });
@@ -4604,6 +4621,46 @@ try {
     const box = (await item.boundingBox())!;
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.y).toBeGreaterThanOrEqual(0);
+    await page.keyboard.press("Escape");
+  });
+
+  // ---- ações rápidas da árvore (#41): conexão com 3 botões, pasta sem nenhum ----
+  await scenario("a conexão tem só três botões rápidos (Abrir, Arquivos, Editar) e a pasta nenhum", async (page) => {
+    const conn = treeRow(page, "web-01");
+    await conn.hover();
+    await expect(conn.locator(".row-actions button")).toHaveCount(3);
+    for (const t of ["Abrir", "Arquivos (SFTP)", "Editar"]) await expect(conn.getByTitle(t, { exact: true })).toBeVisible();
+    const folder = treeRow(page, "Produção");
+    await folder.hover();
+    await expect(folder.locator(".row-actions")).toHaveCount(0);
+  });
+
+  await scenario("o botão Arquivos da conexão abre o painel de arquivos", async (page) => {
+    const conn = treeRow(page, "web-01");
+    await conn.hover();
+    await conn.getByTitle("Arquivos (SFTP)").click();
+    await expect(page.getByRole("grid", { name: "Arquivos" })).toBeVisible();
+  });
+
+  await scenario("duplo clique numa pasta só a abre/fecha; não abre as conexões", async (page) => {
+    const folder = treeRow(page, "Produção");
+    await expect(treeRow(page, "web-01")).toBeVisible();
+    await folder.dblclick();
+    await expect(treeRow(page, "web-01")).toHaveCount(0); // recolheu
+    await folder.dblclick();
+    await expect(treeRow(page, "web-01")).toBeVisible();
+    expect(await page.locator(".dv-tab").count()).toBe(0);
+  });
+
+  await scenario("Abrir todas só existe no botão direito da pasta", async (page) => {
+    await treeRow(page, "Produção").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Abrir todas", exact: true }).click();
+    await expect(page.locator(".dv-tab")).toHaveCount(3);
+  });
+
+  await scenario("o botão direito da conexão traz Testar, Duplicar e Excluir", async (page) => {
+    await treeRow(page, "web-01").click({ button: "right" });
+    for (const t of ["Conectar", "Testar (só autentica)", "Duplicar", "Editar", "Excluir"]) await expect(page.getByRole("menuitem", { name: t, exact: true })).toBeVisible();
     await page.keyboard.press("Escape");
   });
 

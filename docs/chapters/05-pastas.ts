@@ -65,7 +65,7 @@ const chapter: Chapter = {
     await expect(treeRow(page, "db-01 (cópia)")).toBeVisible();
     await m.step(page, {
       title: "Duplicando uma conexão ou pasta",
-      text: `Clique em **Duplicar** (o ícone de duas folhas na linha) para criar uma **cópia** logo abaixo do original, com o nome “… (cópia)”. É o jeito mais rápido de ter **duas conexões para o mesmo host** (por exemplo, com usuários diferentes): a cópia já leva a **senha salva** do cofre e as demais opções, e você ajusta o que for preciso em **Editar**. Duplicar uma **pasta** copia tudo o que há dentro dela.`,
+      text: `Clique com o **botão direito** na conexão e em **Duplicar** para criar uma **cópia** logo abaixo do original, com o nome “… (cópia)”. É o jeito mais rápido de ter **duas conexões para o mesmo host** (por exemplo, com usuários diferentes): a cópia já leva a **senha salva** do cofre e as demais opções, e você ajusta o que for preciso em **Editar**. Duplicar uma **pasta** copia tudo o que há dentro dela.`,
       shot: "duplicar",
       crop: [treeRow(page, "db-01"), treeRow(page, "db-01 (cópia)")],
       callouts: [
@@ -125,7 +125,7 @@ const chapter: Chapter = {
     await expect(statusBar(page)).toContainText("excluído");
     await m.step(page, {
       title: "Excluindo",
-      text: `Use o botão **Excluir** (lixeira) que aparece ao passar o mouse. O aplicativo pede confirmação; ao excluir uma **pasta**, tudo o que está dentro dela também é excluído (com o cofre aberto, as senhas dessas conexões são apagadas junto).`,
+      text: `Clique com o **botão direito** no item e escolha **Excluir**. O aplicativo pede confirmação; ao excluir uma **pasta**, tudo o que está dentro dela também é excluído (com o cofre aberto, as senhas dessas conexões são apagadas junto).`,
       shot: "excluido",
       crop: [treeRow(page, "Produção"), treeRow(page, "bastiao")],
       notes: [{ kind: "atencao", text: "Excluir não pode ser desfeito. Para só reorganizar, mova o item em vez de excluí-lo." }],
