@@ -65,7 +65,13 @@ ${SHORTCUTS.map((s) => `| **${s.keys}** | ${s.label} |`).join("\n")}
 | **F1** | Abrir o manual |
 
 Com uma caixa de diálogo aberta, os atalhos ficam desativados.`);
-    await q("O que este aplicativo ainda não faz", `Hoje ele **não** faz transferência de arquivos (SFTP) nem redirecionamento de portas. Também não abre RDP ou VNC: é só SSH.`);
+    await q("O que este aplicativo ainda não faz", `Ele é um cliente **SSH-2**, e já faz terminal, **arquivos por SFTP** e **túneis** (redirecionamento de portas). O que **não** faz:
+
+- **RDP, VNC e outros protocolos**: só SSH. Ao importar do mRemoteNG, só as conexões SSH vêm.
+- **SSH-1**: é importado e marcado com **v1**, mas não conecta.
+- Do \`~/.ssh/config\`, não representa \`ProxyCommand\`, blocos \`Match\` nem \`ProxyJump\` com vários saltos (só o último é usado); ao importar, isso é avisado.
+
+Ainda com ressalvas: o **macOS** é experimental (sem validação em Mac), as **janelas separadas** são experimentais e os **instaladores não são assinados**, então o Windows e o macOS mostram um aviso na primeira abertura.`);
   },
 };
 export default chapter;
