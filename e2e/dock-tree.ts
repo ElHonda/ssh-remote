@@ -4761,6 +4761,22 @@ try {
     await expect(treeRow(page, "web-01")).toBeVisible();
   }, { roots: CLIENTES });
 
+  await scenario("segurar Shift e arrastar a aba faz o painel flutuar (manual, Sessões)", async (page) => {
+    await openSession(page, "web-01");
+    await openSession(page, "web-02");
+    await expect(page.locator(".dv-resize-container")).toHaveCount(0);
+    const tab = page.locator(".dv-tab", { hasText: "web-02" }).first();
+    const box = (await tab.boundingBox())!;
+    await page.keyboard.down("Shift");
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 200, box.y + 240, { steps: 12 });
+    await page.mouse.move(box.x + 320, box.y + 300, { steps: 12 });
+    await page.mouse.up();
+    await page.keyboard.up("Shift");
+    await expect(page.locator(".dv-resize-container")).toHaveCount(1);
+  });
+
 } finally {
   await browser.close();
   await server.close();
