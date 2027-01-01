@@ -4,10 +4,6 @@
   var root = document.body.getAttribute("data-root") || "";
   var $ = function (s, c) { return (c || document).querySelector(s); };
 
-  // ---- Em tela estreita a lista de capítulos começa recolhida (senão empurra o texto para baixo)
-  var box = $(".side-box");
-  if (box && window.matchMedia("(max-width: 900px)").matches) box.removeAttribute("open");
-
   // ---- Tema: alterna claro/escuro e lembra a escolha deste navegador
   var themeBtn = $("#theme");
   function isDark() {

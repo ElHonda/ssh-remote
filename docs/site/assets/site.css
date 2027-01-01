@@ -118,7 +118,7 @@ code, kbd { font: .9em ui-monospace, Menlo, Consolas, monospace; background: var
 .toc a { color: var(--muted); }
 .doc-main { min-width: 0; max-width: 860px; }
 .doc-main h1 { font-size: 2rem; margin: 6px 0 12px; line-height: 1.2; }
-.doc-main h3 { font-size: 1.2rem; margin: 40px 0 6px; }
+.doc-main h2 { font-size: 1.3rem; margin: 40px 0 6px; scroll-margin-top: 76px; }
 .crumbs { margin: 0; color: var(--muted); font-size: .9rem; }
 .ch-list { list-style: none; padding: 0; margin: 24px 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px; }
 .ch-card { display: flex; gap: 12px; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--fg); text-decoration: none; height: 100%; }

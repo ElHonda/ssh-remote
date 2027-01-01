@@ -88,7 +88,7 @@ ${h.noindex ? '<meta name="robots" content="noindex">' : ""}<meta name="theme-co
       <a href="${gh(c)}" rel="noopener">GitHub</a>
     </nav>
     <div class="search" role="search">
-      <input id="q" type="search" placeholder="Buscar no manual  ( / )" aria-label="Buscar no manual" autocomplete="off" aria-controls="results" aria-expanded="false">
+      <input id="q" type="search" role="combobox" aria-autocomplete="list" placeholder="Buscar no manual  ( / )" aria-label="Buscar no manual" autocomplete="off" aria-controls="results" aria-expanded="false">
       <ul id="results" class="results" role="listbox" hidden></ul>
     </div>
     <button id="theme" class="icon-btn" type="button" aria-label="Alternar tema claro e escuro" title="Alternar tema claro e escuro"><span aria-hidden="true">◐</span></button>
@@ -276,14 +276,17 @@ ${faq}
 // ---------------------------------------------------------------------------------------------
 // Manual
 
+/** Abre a lista de capítulos só em tela larga, ANTES da primeira pintura (abrir/fechar depois empurraria o texto: layout que pula). */
+const SIDE_OPEN = `<script>if(!matchMedia("(max-width:900px)").matches)document.currentScript.previousElementSibling.querySelector(".side-box").open=true</script>`;
+
 function sidebar(c: SiteContext, root: string, current: RecordedChapter | null): string {
   const list = c.chapters
     .map((x) => `<li><a href="${root}manual/${x.id}/"${current?.id === x.id ? ' aria-current="page"' : ""}><span class="num">${x.number}</span>${esc(x.title)}</a></li>`)
     .join("");
   const toc = current
-    ? `<h2 class="side-h">Nesta página</h2><ol class="toc">${current.steps.map((s, i) => `<li><a href="#${stepAnchor(current, i, s)}">${esc(s.title)}</a></li>`).join("")}</ol>`
+    ? `<p class="side-h">Nesta página</p><ol class="toc">${current.steps.map((s, i) => `<li><a href="#${stepAnchor(current, i, s)}">${esc(s.title)}</a></li>`).join("")}</ol>`
     : "";
-  return `<aside class="side" aria-label="Capítulos do manual"><details class="side-box" open><summary>Capítulos</summary><ol class="chapters">${list}</ol></details>${toc}</aside>`;
+  return `<aside class="side" aria-label="Capítulos do manual"><details class="side-box"><summary>Capítulos</summary><ol class="chapters">${list}</ol></details>${toc}</aside>${SIDE_OPEN}`;
 }
 
 export function renderManualIndex(c: SiteContext): string {
@@ -318,6 +321,8 @@ export function renderChapter(c: SiteContext, ch: RecordedChapter): string {
   let html = chapterHtml(ch, (p) => root + p)
     // O título do capítulo é o h1 da página (a marca do cabeçalho não é um título).
     .replace(/<h2 id="([^"]+)">(.*?)<\/h2>/, '<h1 id="$1">$2</h1>')
+    // Os passos são h3 no manual embutido; na página do capítulo (h1) eles são o nível seguinte, h2.
+    .replace(/<h3 id="([^"]+)">(.*?)<\/h3>/g, '<h2 id="$1">$2</h2>')
     .replace(/<img src="([^"]+)" alt="([^"]*)"/g, (m, src: string, alt: string) => {
       const size = c.imageSize[src.slice(root.length)];
       return size ? `<img src="${src}" alt="${alt}" width="${size.w}" height="${size.h}"` : m;

@@ -127,6 +127,10 @@ describe("site gerado", () => {
     expect(html).toContain('aria-current="page"');
     expect(html).toMatch(/<img src="\.\.\/\.\.\/img\/06-dividida\.png" alt="Passo de cofre" width="1280" height="800"/);
     expect(html).toContain('class="pager"');
+    // Títulos em ordem (h1 do capítulo, h2 dos passos): sem pular nível.
+    expect(html).toMatch(/<h1 id="1?\d-[^"]+">/);
+    expect(html).toMatch(/<h2 id="\d+-1-passo-de-cofre">/);
+    expect(html).not.toMatch(/<h3[\s>]/);
   });
 
   it("gera busca, mapa do site e robots apontando para o endereço público", () => {
