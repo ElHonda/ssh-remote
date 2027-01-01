@@ -40,16 +40,17 @@ const chapter: Chapter = {
     const page2 = await m.open(labSeed());
     await ready(page2);
     await treeRow(page2, "Produção").hover();
-    await treeRow(page2, "Produção").getByTitle("Abrir todas").click();
+    await treeRow(page2, "Produção").click({ button: "right" });
+    await page2.getByRole("menuitem", { name: "Abrir todas", exact: true }).click();
     await expect(page2.locator(".dv-tab")).toHaveCount(3);
     await expect(page2.locator(".xterm-rows").first()).toContainText(":~$");
     await m.step(page2, {
       title: "Abrindo uma pasta inteira",
-      text: `Clique em **Abrir todas** (o botão ▶ numa pasta) para abrir **todas as conexões dela de uma vez**. Elas se distribuem numa **grade** de painéis do mesmo tamanho, ideal para acompanhar vários servidores lado a lado.`,
+      text: `Clique com o **botão direito** na pasta e escolha **Abrir todas** para abrir **todas as conexões dela de uma vez**. Elas se distribuem numa **grade** de painéis do mesmo tamanho, ideal para acompanhar vários servidores lado a lado.`,
       shot: "pasta-em-grade",
       hover: treeRow(page2, "Produção"),
       callouts: [
-        { target: treeRow(page2, "Produção").getByTitle("Abrir todas"), label: "**Abrir todas** as conexões da pasta." },
+        { target: treeRow(page2, "Produção"), label: "Botão direito na pasta, **Abrir todas**." },
         { target: page2.locator(".dv-tab", { hasText: "web-01" }).first(), label: "Cada painel tem a sua aba e o seu terminal." },
       ],
     });

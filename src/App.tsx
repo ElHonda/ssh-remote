@@ -10,6 +10,7 @@ import { emit, listen } from "@tauri-apps/api/event";
 import { useConfirm } from "./lib/confirm-context";
 import { useAskPrompt } from "./lib/prompt-context";
 import { api, asCmdError } from "./lib/api";
+import { focusParent, lastFocus, pathTo, realParent, rememberFocus, resolveFocus, viewNodes } from "./lib/tree-focus";
 import { addNode, cloneNode, connectionsIn, defaultParent, deleteNode, foldersIn, insertAfter, listFolders, moveNode, parentOf, updateNode } from "./lib/tree";
 import { looksLikeQuickConnect, parseQuickConnect } from "./lib/quick";
 import { Autosave } from "./lib/autosave";
@@ -128,6 +129,17 @@ export default function App() {
   const [unlockError, setUnlockError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  /** Pasta em evidência na árvore (#41): só uma visão deste computador, nunca vai para as conexões salvas. */
+  const [focusRaw, setFocusRaw] = useState<string | null>(() => lastFocus());
+  const focusId = useMemo(() => resolveFocus(nodes, focusRaw), [nodes, focusRaw]);
+  const focusPath = useMemo(() => pathTo(nodes, focusId), [nodes, focusId]);
+  const treeView = useMemo(() => viewNodes(nodes, focusId), [nodes, focusId]);
+  const setFocus = useCallback((id: string | null) => {
+    setFocusRaw(id);
+    rememberFocus(id);
+    setSelectedId(null);
+    setSearch("");
+  }, []);
   const [treeHeight, setTreeHeight] = useState(500);
   const [restore, setRestore] = useState<{ layout: unknown; count: number } | null>(null);
   /** Manual aberto sobre a área de sessões (as sessões continuam rodando por baixo). */
@@ -499,6 +511,7 @@ export default function App() {
     if (n.kind === "folder") {
       return [
         { label: "Abrir todas", disabled: connectionsIn(n).length === 0, onSelect: () => void openNode(n) },
+        { label: "Focar nesta pasta", onSelect: () => setFocus(n.id) },
         { label: "Nova conexão aqui", onSelect: () => startNew("connection", undefined, false, n.id) },
         { label: "Nova subpasta aqui", onSelect: () => startNew("folder", undefined, false, n.id) },
         { label: "Duplicar", onSelect: () => void duplicateNode(n) },
@@ -719,7 +732,7 @@ export default function App() {
   }, [nodes, persist, ensureVault]);
 
   const startNew = (kind: "connection" | "folder", prefill?: Partial<Connection>, connectAfter = false, inFolder?: string) => {
-    const parentId = inFolder ?? defaultParent(nodes, selectedId);
+    const parentId = inFolder ?? (selectedId ? defaultParent(nodes, selectedId) : focusId);
     const folders = listFolders(nodes);
     setModal({
       kind: "edit",
@@ -1157,25 +1170,64 @@ export default function App() {
           </div>
         )}
 
-        <div className="tree" ref={treeBox}>
+        {focusId && (
+          <nav className="focus-bar" aria-label="Pasta em evidência">
+            <button title="Subir um nível (Alt+←)" aria-label="Subir um nível" onClick={() => setFocus(focusParent(nodes, focusId))}><Icon name="arrowUp" size={13} /></button>
+            {[{ id: null as string | null, name: "Todas" }, ...focusPath].map((p, i, all) => {
+              const last = i === all.length - 1;
+              const drop = {
+                onDragOver: (e: React.DragEvent) => { if (!last && treeDragId(e.nativeEvent)) e.preventDefault(); },
+                onDrop: (e: React.DragEvent) => {
+                  const id = treeDragId(e.nativeEvent);
+                  if (!id || last) return;
+                  e.preventDefault();
+                  persist(moveNode(nodes, id, p.id, 0));
+                },
+              };
+              return (
+                <span key={p.id ?? "raiz"} className="focus-crumb">
+                  {i > 0 && <span className="sep">›</span>}
+                  <button className={last ? "cur" : ""} aria-current={last ? "true" : undefined} title={last ? p.name : p.id ? `Voltar para ${p.name}` : "Mostrar todas as pastas"} onClick={() => !last && setFocus(p.id)} {...drop}>{p.name}</button>
+                </span>
+              );
+            })}
+          </nav>
+        )}
+
+        <div
+          className="tree"
+          ref={treeBox}
+          tabIndex={-1}
+          onKeyDown={(e) => {
+            if (!e.altKey) return;
+            // A árvore é recriada ao mudar o foco; devolve o teclado a ela para o próximo atalho valer.
+            const back = () => requestAnimationFrame(() => treeBox.current?.focus());
+            if (e.key === "ArrowLeft" && focusId) { e.preventDefault(); setFocus(focusParent(nodes, focusId)); back(); }
+            if (e.key === "ArrowRight" && selectedId && findNode(nodes, selectedId)?.kind === "folder") { e.preventDefault(); setFocus(selectedId); back(); }
+          }}
+        >
           {nodes.length === 0 ? (
             <div className="tree-empty">
               <p>Nenhuma conexão ainda.</p>
               <button className="primary" onClick={() => startNew("connection")}>Criar conexão</button>
             </div>
+          ) : treeView.length === 0 ? (
+            <div className="tree-empty">
+              <p>Esta pasta está vazia.</p>
+              <button className="primary" onClick={() => startNew("connection")}>Criar conexão aqui</button>
+            </div>
           ) : (
             <ConnectionTree
-              nodes={nodes}
+              key={focusId ?? "raiz"}
+              nodes={treeView}
               height={treeHeight}
               search={looksLikeQuickConnect(search) ? "" : search}
               effective={effective}
               onSelect={setSelectedId}
-              onMove={(id, parent, index) => persist(moveNode(nodes, id, parent, index))}
+              onMove={(id, parent, index) => persist(moveNode(nodes, id, realParent(parent, focusId), index))}
               onOpen={(n) => { void openNode(n); if (sidebarMin) setPeek(false); }}
-              onTest={(n) => void testNode(n)}
+              onFiles={(n) => { if (n.kind === "connection") { void openFiles(n); if (sidebarMin) setPeek(false); } }}
               onEdit={(n) => void editNode(n)}
-              onDuplicate={(n) => void duplicateNode(n)}
-              onDelete={(n) => void deleteNodeAsk(n)}
               colors={colors}
               onMenu={(n, x, y) => setNodeMenu({ nodeId: n.id, x, y })}
             />

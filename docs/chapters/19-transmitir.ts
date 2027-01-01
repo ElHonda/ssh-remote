@@ -12,7 +12,8 @@ const chapter: Chapter = {
     await ready(page);
 
     await treeRow(page, "Produção").hover();
-    await treeRow(page, "Produção").getByTitle("Abrir todas").click();
+    await treeRow(page, "Produção").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Abrir todas", exact: true }).click();
     for (const n of ["web-01", "web-02", "db-01"]) {
       await expect(page.locator(".dv-groupview", { has: page.locator(".dv-tab", { hasText: n }) }).locator(".xterm-rows")).toContainText(":~$");
     }

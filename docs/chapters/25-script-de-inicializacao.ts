@@ -42,7 +42,8 @@ const chapter: Chapter = {
     });
 
     await treeRow(page, "Produção").hover();
-    await treeRow(page, "Produção").getByTitle("Editar").click();
+    await treeRow(page, "Produção").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Editar", exact: true }).click();
     const pasta = page.locator(".modal").first();
     await pasta.getByRole("checkbox", { name: "Script de inicialização" }).check();
     await pasta.getByLabel("Script de inicialização padrão").fill("cd /srv\nls");

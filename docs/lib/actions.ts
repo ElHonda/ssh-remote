@@ -56,7 +56,11 @@ export const labeled = (scope: Locator, label: string): Locator => scope.getByLa
 export async function rowAction(page: Page, name: string, action: string): Promise<void> {
   const row = treeRow(page, name);
   await row.hover();
-  await row.getByTitle(action).click();
+  // Só Abrir, Arquivos e Editar (e só em conexões) têm botão na linha; o resto fica no botão direito.
+  const button = row.getByTitle(action, { exact: true });
+  if (await button.count()) return button.click();
+  await row.click({ button: "right" });
+  await page.getByRole("menuitem", { name: action, exact: true }).click();
 }
 
 /** Cria uma conexão pelo diálogo, preenchendo só o essencial. */

@@ -16,11 +16,11 @@ const toItems = (nodes: Node[]): Item[] =>
   }));
 
 export interface RowActions {
+  /** Abrir a conexão (numa pasta, só o menu de contexto abre todas). */
   onOpen: (node: Node) => void;
-  onTest: (node: Node) => void;
+  /** Abrir os arquivos (SFTP/WSL) da conexão. */
+  onFiles: (node: Node) => void;
   onEdit: (node: Node) => void;
-  onDuplicate: (node: Node) => void;
-  onDelete: (node: Node) => void;
   /** Botão direito na linha (x, y = posição do ponteiro). */
   onMenu: (node: Node, x: number, y: number) => void;
 }
@@ -39,7 +39,7 @@ function makeRow(actions: RowActions, effective: Record<string, Effective>, colo
         ref={dragHandle}
         className={"row" + (node.isSelected ? " sel" : "") + (color ? " colored" : "") + (color?.inherited ? " inherited" : "")}
         onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); actions.onMenu(n, e.clientX, e.clientY); }}
-        onDoubleClick={() => actions.onOpen(n)}
+        onDoubleClick={() => (n.kind === "folder" ? node.toggle() : actions.onOpen(n))}
         onDragStart={(e) => startTreeDrag(e, n.id)}
         onDragEnd={endTreeDrag}
       >
@@ -53,13 +53,13 @@ function makeRow(actions: RowActions, effective: Record<string, Effective>, colo
         <span className="name" title={n.kind === "connection" ? `${effective[n.id]?.user.value ?? n.user}@${effective[n.id]?.host?.value ?? n.host}:${effective[n.id]?.port.value ?? n.port}` : n.name}>{n.name}</span>
         {n.kind === "connection" && n.protocol === "wsl" && <span className="badge" title="Distribuição do WSL neste computador">WSL</span>}
         {n.kind === "connection" && n.protocol === "ssh1" && <span className="badge" title="SSH-1 não é suportado">v1</span>}
-        <span className="row-actions">
-          <button title={n.kind === "folder" ? "Abrir todas" : "Conectar"} onClick={stop(actions.onOpen)}><Icon name="play" size={13} /></button>
-          {n.kind === "connection" && <button title="Testar (só autentica)" onClick={stop(actions.onTest)}><Icon name="check" size={13} /></button>}
-          <button title="Duplicar" onClick={stop(actions.onDuplicate)}><Icon name="copy" size={13} /></button>
-          <button title="Editar" onClick={stop(actions.onEdit)}><Icon name="edit" size={13} /></button>
-          <button title="Excluir" className="danger" onClick={stop(actions.onDelete)}><Icon name="trash" size={13} /></button>
-        </span>
+        {n.kind === "connection" && (
+          <span className="row-actions">
+            <button title="Abrir" onClick={stop(actions.onOpen)}><Icon name="play" size={13} /></button>
+            <button title={n.protocol === "wsl" ? "Arquivos (WSL)" : "Arquivos (SFTP)"} onClick={stop(actions.onFiles)}><Icon name="files" size={13} /></button>
+            <button title="Editar" onClick={stop(actions.onEdit)}><Icon name="edit" size={13} /></button>
+          </span>
+        )}
       </div>
     );
   };
@@ -81,8 +81,8 @@ const matches = (node: NodeApi<Item>, term: string) =>
   node.data.name.toLowerCase().includes(term.toLowerCase()) ||
   (node.data.node.kind === "connection" && node.data.node.host.toLowerCase().includes(term.toLowerCase()));
 
-export function ConnectionTree({ nodes, height, search, effective, colors, onSelect, onMove, onOpen, onTest, onEdit, onDuplicate, onDelete, onMenu }: Props) {
-  const Row = useMemo(() => makeRow({ onOpen, onTest, onEdit, onDuplicate, onDelete, onMenu }, effective, colors), [onOpen, onTest, onEdit, onDuplicate, onDelete, onMenu, effective, colors]);
+export function ConnectionTree({ nodes, height, search, effective, colors, onSelect, onMove, onOpen, onFiles, onEdit, onMenu }: Props) {
+  const Row = useMemo(() => makeRow({ onOpen, onFiles, onEdit, onMenu }, effective, colors), [onOpen, onFiles, onEdit, onMenu, effective, colors]);
   return (
     <Tree<Item>
       data={toItems(nodes)}

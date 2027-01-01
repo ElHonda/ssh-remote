@@ -48,7 +48,8 @@ const chapter: Chapter = {
 
     // Prefixo e sufixo do host definidos na pasta.
     await treeRow(page, "Produção").hover();
-    await treeRow(page, "Produção").getByTitle("Editar").click();
+    await treeRow(page, "Produção").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Editar", exact: true }).click();
     const pasta = page.locator(".modal").first();
     await pasta.getByRole("checkbox", { name: "Prefixo do host" }).check();
     await pasta.getByLabel("Prefixo do host", { exact: true }).last().fill("10.20.0.");
