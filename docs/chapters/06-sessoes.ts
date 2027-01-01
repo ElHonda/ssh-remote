@@ -16,7 +16,7 @@ const chapter: Chapter = {
     await typeCommand(page, "ls", "backup.tar.gz");
     await m.step(page, {
       title: "Abrindo uma sessão",
-      text: `Dê **dois cliques** numa conexão (ou clique em **Conectar** na linha). A sessão abre numa aba e o terminal já fica pronto para digitar. O aplicativo usa a senha do cofre e confere a identidade do servidor automaticamente.`,
+      text: `Dê **dois cliques** numa conexão (ou clique em **▶** na linha). A sessão abre numa aba e o terminal já fica pronto para digitar. O aplicativo usa a senha do cofre e confere a identidade do servidor: na **primeira vez** com um servidor novo, mostra a impressão digital da chave e pede que você **confie** (veja *Testes de conexão e segurança*); depois, se a chave mudar, a conexão é bloqueada.`,
       shot: "sessao",
       callouts: [
         { target: page.locator(".dv-tab", { hasText: "web-01" }).first(), label: "A **aba** da sessão, com o nome da conexão." },
@@ -244,7 +244,7 @@ const chapter: Chapter = {
     await expect(tmenu).toBeVisible();
     await m.step(page5, {
       title: "Menu do terminal: copiar e colar",
-      text: `Clique com o **botão direito** no terminal para abrir o menu: **Copiar** (ativo quando há texto selecionado), **Colar**, **Selecionar tudo**, **Buscar**, **Duplicar sessão** e **Fechar aba**. No teclado, **Ctrl+Shift+C** copia e **Ctrl+Shift+V** cola, e **Ctrl+C** continua sendo o interrupt do programa que está rodando.`,
+      text: `Clique com o **botão direito** no terminal para abrir o menu: **Copiar** (ativo quando há texto selecionado), **Colar**, **Selecionar tudo**, **Buscar no terminal**, **Duplicar sessão**, **Túneis desta sessão…**, **Abrir arquivos** (da conexão ou da pasta atual do terminal), **Mouse desta conexão** e **Fechar aba**. No terminal local o menu tem só os quatro primeiros. No teclado, **Ctrl+Shift+C** copia e **Ctrl+Shift+V** cola, e **Ctrl+C** continua sendo o interrupt do programa que está rodando.`,
       shot: "menu-terminal",
       callouts: [
         { target: tmenu.getByRole("menuitem", { name: "Copiar" }), at: "tr", label: "**Copiar** a seleção (dê dois cliques numa palavra para selecioná-la)." },

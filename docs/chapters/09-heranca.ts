@@ -16,7 +16,7 @@ const chapter: Chapter = {
     await expect(dlg.getByRole("heading", { name: "Editar pasta" })).toBeVisible();
     await m.step(page, {
       title: "Definindo os padrões de uma pasta",
-      text: `Edite a pasta e use a seção **Padrões da pasta**. Marque o que a pasta deve definir: **usuário**, **porta**, **autenticação**, **jump host** e **reconexão automática**. O que ficar desmarcado não é definido pela pasta.`,
+      text: `Edite a pasta e use a seção **Padrões da pasta**. Marque o que a pasta deve definir: **usuário**, **porta**, **autenticação**, **jump host**, **reconexão automática**, **esquema de cores do terminal**, **prefixo e sufixo do host** e **script de inicialização**. O que ficar desmarcado não é definido pela pasta.`,
       shot: "padroes-da-pasta",
       crop: dlg,
       callouts: [

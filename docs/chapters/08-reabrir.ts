@@ -23,7 +23,7 @@ const chapter: Chapter = {
     await expect(page.locator(".restore-banner")).toBeVisible();
     await m.step(page, {
       title: "A faixa de reabertura",
-      text: `Ao abrir o aplicativo (e desbloquear o cofre), uma faixa azul informa **quantos terminais estavam abertos** da última vez. Nada é reaberto sozinho: a escolha é sua.`,
+      text: `Ao abrir o aplicativo (e desbloquear o cofre), uma faixa azul informa **quantos terminais estavam abertos** da última vez. Nada é reaberto sozinho: a escolha é sua. As abas que estavam em **janela separada** (recurso experimental) **não são guardadas**, então não voltam.`,
       shot: "faixa",
       crop: [page.locator(".restore-banner"), page.locator(".empty")],
       callouts: [

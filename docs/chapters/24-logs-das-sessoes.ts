@@ -15,11 +15,11 @@ const chapter: Chapter = {
     await expect(rec).toBeVisible();
     await m.step(page, {
       title: "A sessão está sendo gravada",
-      text: `Enquanto uma sessão grava, aparece o selo **REC** no canto do terminal. Passe o mouse para ver o **arquivo** onde ela está sendo gravada e clique para **abrir a pasta** dos logs daquela conexão. Cada sessão (e cada reconexão) gera **um arquivo novo**, com data e hora no nome: \`logs/<conexão>/2026-11-13_142530.log\`.`,
+      text: `Enquanto uma sessão grava, aparece o selo **REC** no canto do terminal. Passe o mouse para ver o **arquivo** onde ela está sendo gravada e clique para **abrir a pasta** dos logs daquela conexão. Cada sessão (e cada reconexão) gera **um arquivo novo**, com data e hora no nome: \`logs/<conexão>/2026-11-13_142530.log\` (no formato **Bruto**, o nome termina em \`.raw.log\`).`,
       shot: "rec",
       crop: page.locator(".pane").first(),
       callouts: [{ target: rec, at: "bl", label: "**REC**: clique para abrir a pasta dos logs." }],
-      notes: [{ kind: "atencao", text: "O log guarda o que **aparece no terminal**, inclusive resultados de comandos, e isso pode incluir **dados sensíveis** (o conteúdo de um arquivo de configuração, por exemplo). Senhas digitadas **sem eco** (como a do `sudo`) **não** são gravadas. Os arquivos ficam com **acesso restrito ao seu usuário**." }],
+      notes: [{ kind: "atencao", text: "O log guarda o que **aparece no terminal**, inclusive resultados de comandos, e isso pode incluir **dados sensíveis** (o conteúdo de um arquivo de configuração, por exemplo). Senhas digitadas **sem eco** (como a do `sudo`) **não** são gravadas. No Linux e no macOS os arquivos ficam com **acesso restrito ao seu usuário**; no Windows valem as permissões da sua pasta de usuário." }],
     });
 
     await page.getByRole("button", { name: "Preferências" }).click();

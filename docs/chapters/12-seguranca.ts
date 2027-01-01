@@ -47,7 +47,7 @@ const chapter: Chapter = {
         { target: trust.locator(".confirm-detail code"), at: "tr", label: "A **impressão digital** (*fingerprint*) da chave do servidor. Compare com a que o administrador informou." },
         { target: trust.getByRole("button", { name: "Confiar e continuar" }), at: "tl", label: "Só confie se a impressão digital conferir." },
       ],
-      text: `Na **primeira vez** que você conecta a um servidor, o aplicativo mostra a **impressão digital** (*fingerprint*) da chave dele e pergunta se você confia. Compare com a que o administrador do servidor informou e responda **Sim** só se forem iguais. A partir daí, o aplicativo memoriza e confere a cada conexão.
+      text: `Na **primeira vez** que você conecta a um servidor, o aplicativo mostra a **impressão digital** (*fingerprint*) da chave dele e pergunta se você confia. Compare com a que o administrador do servidor informou e clique em **Confiar e continuar** só se forem iguais (na dúvida, **Cancelar**). A partir daí, o aplicativo memoriza e confere a cada conexão.
 
 Se a chave de um servidor **mudar** depois, a conexão é **interrompida antes de enviar qualquer senha** e uma mensagem de **ALERTA** explica o que aconteceu.`,
       notes: [
@@ -72,8 +72,12 @@ Se a chave de um servidor **mudar** depois, a conexão é **interrompida antes d
 | \`vault.json\` | as senhas, **criptografadas** pela senha mestra |
 | \`known_hosts.json\` | os servidores em que você já confiou |
 | \`workspace.json\` | as abas abertas da última sessão |
+| \`settings.json\` | as suas preferências |
+| \`snippets.json\` e \`history.json\` | os snippets e os comandos que o assistente lembrou |
+| \`sync.json\` | a configuração da sincronização |
+| \`logs/\` e \`themes/\` | os logs das sessões e os temas importados |
 
-Para fazer **backup**, copie essa pasta. Para recomeçar do zero, feche o aplicativo e apague-a.`,
+Para fazer **backup**, copie essa pasta. A senha mestra que você pediu para **lembrar** fica no cofre do sistema, fora dela. Para recomeçar do zero, feche o aplicativo e apague-a.`,
     });
   },
 };

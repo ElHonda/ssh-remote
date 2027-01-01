@@ -17,7 +17,7 @@ const chapter: Chapter = {
     await expect(dlg.getByRole("heading", { name: "Senha mestra do mRemoteNG" })).toBeVisible();
     await m.step(page, {
       title: "Escolha o arquivo e informe a senha mestra",
-      text: `Clique em **Importar** (a seta para cima) e escolha o arquivo exportado pelo mRemoteNG (\`.xml\`). Se o arquivo usa uma **senha mestra própria**, digite-a; se usa a senha padrão do mRemoteNG, deixe em branco e clique em **Continuar**.`,
+      text: `Clique em **Importar do mRemoteNG** (a seta para cima, na barra de ferramentas) e escolha o arquivo exportado pelo mRemoteNG (\`.xml\`). Se o arquivo usa uma **senha mestra própria**, digite-a; se usa a senha padrão do mRemoteNG, deixe em branco e clique em **Continuar**.`,
       shot: "senha-mestra",
       crop: dlg,
       callouts: [{ target: dlg.getByPlaceholder("Senha"), label: "Senha mestra **do arquivo do mRemoteNG** (em branco = senha padrão)." }],

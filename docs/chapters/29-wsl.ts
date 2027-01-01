@@ -20,7 +20,7 @@ const chapter: Chapter = {
     await expect(dlg.getByLabel("Distribuição do WSL")).toHaveValue("Ubuntu");
     await m.step(page, {
       title: "Cadastrando uma distribuição do WSL",
-      text: `Em **Nova conexão**, troque o **Protocolo** para **WSL**. No lugar do host aparece a lista das **distribuições instaladas** (o aplicativo lê isso do próprio Windows, só leitura), com a **padrão** primeiro. As abas **Acesso** e **Túneis** somem: não há usuário, senha, chave nem salto, porque tudo acontece **neste computador**. Nome, pasta, cor, terminal e logs funcionam como nas outras conexões.`,
+      text: `Em **Nova conexão**, troque o **Protocolo** para **WSL (neste computador)**. No lugar do host aparece a lista das **distribuições instaladas** (o aplicativo lê isso do próprio Windows, só leitura), e a **padrão** vem marcada. As abas **Acesso** e **Túneis** somem: não há usuário, senha, chave nem salto, porque tudo acontece **neste computador**. Nome, pasta, cor, terminal e logs funcionam como nas outras conexões.`,
       shot: "cadastro",
       crop: dlg,
       callouts: [

@@ -16,7 +16,7 @@ const chapter: Chapter = {
       shot: "janela-principal",
       callouts: [
         { target: page.locator(".brand"), at: "br", label: "Nome do aplicativo e estado do **cofre de senhas** (aberto ou bloqueado)." },
-        { target: page.locator(".toolbar"), at: "br", label: "Botões para **nova conexão**, **nova pasta**, **importar do mRemoteNG** e, à direita, o menu **Ajuda** (**?**)." },
+        { target: page.locator(".toolbar"), at: "br", label: "A **barra de ferramentas**: nova conexão, terminal local, nova pasta, importar e exportar conexões, importar do `~/.ssh/config`, alternar o tema, **Preferências** e o menu **Ajuda** (**?**)." },
         { target: page.locator(".search"), label: "Campo de **busca** e de **conexão rápida**." },
         { target: page.locator(".tree"), at: "tr", label: "**Árvore** de pastas e conexões." },
         { target: page.locator(".status"), at: "tr", label: "Barra de **estado**: mostra o resultado das últimas ações." },

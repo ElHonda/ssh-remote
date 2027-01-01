@@ -16,7 +16,7 @@ const chapter: Chapter = {
     await expect(grid).toBeVisible();
     await m.step(page, {
       title: "Abrindo o painel de arquivos",
-      text: `Clique com o **botão direito** numa conexão e escolha **Abrir arquivos (SFTP)** (ou use o mesmo item no menu do terminal). Abre uma **nova aba** com a pasta inicial do seu usuário: **pastas primeiro**, depois os arquivos, com tamanho, data e permissões. **Dois cliques** numa pasta entram nela; a **trilha**, o botão **Pasta acima** (ou **Backspace**) e o campo **Caminho** levam a qualquer lugar.`,
+      text: `Clique com o **botão direito** numa conexão e escolha **Abrir arquivos (SFTP)** (no menu do terminal, o item se chama **Abrir arquivos desta conexão**). Abre uma **nova aba** com a pasta inicial do seu usuário: **pastas primeiro**, depois os arquivos, com tamanho, data e permissões. **Dois cliques** numa pasta entram nela; a **trilha**, o botão **Pasta acima** (ou **Backspace**) e o campo **Caminho** levam a qualquer lugar.`,
       shot: "painel",
       crop: page.locator(".sftp"),
       callouts: [
@@ -40,7 +40,7 @@ const chapter: Chapter = {
       callouts: [{ target: page.getByLabel("Transferências"), at: "tl", label: "Progresso de cada transferência." }],
       notes: [
         { kind: "atencao", text: "Se o arquivo já existir no destino, o aplicativo **pergunta** antes de substituir; nunca sobrescreve em silêncio." },
-        { kind: "dica", text: "Esta **lista** baixa **arquivos**. Para copiar **pastas inteiras**, ou copiar **entre dois servidores**, troque para a visão **Dois painéis** (botão no topo do painel; veja o próximo capítulo)." },
+        { kind: "dica", text: "Esta **lista** envia e baixa arquivos e também **pastas inteiras** (**Enviar pasta** e **Baixar**). Para copiar **entre dois servidores**, troque para a visão **Dois painéis** (botão no topo do painel; veja o próximo capítulo)." },
       ],
     });
 
