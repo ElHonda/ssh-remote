@@ -68,8 +68,8 @@ chegam aos scripts por variáveis de ambiente, e as permissões são só de leit
   build sai **sem assinatura Apple** (adequado para teste e distribuição informal).
 - A Release é criada como **rascunho**; revise e publique no GitHub.
 
-## Publicar o manual (GitHub Pages)
+## Publicar o site e o manual (GitHub Pages)
 
-O workflow **Publicar o manual** (`.github/workflows/pages.yml`) publica `docs/manual/` no GitHub Pages
-(<https://elhonda.github.io/ssh-remote/>) a cada alteração de `src/` ou `docs/` no `main`, e também por acionamento manual. Ele chama o workflow **Gerar o manual**
-(`manual.yml`) e publica o artefato gerado: o manual **não é versionado**; veja [`docs/README.md`](README.md).
+O workflow **Publicar o manual** (`.github/workflows/pages.yml`) publica o **site do projeto** (página inicial e manual por capítulo, ver [`docs/README.md`](README.md))
+no GitHub Pages (<https://elhonda.github.io/ssh-remote/>) a cada alteração de `src/` ou `docs/` no `main`, a cada **release publicada** (para os downloads apontarem para a versão nova) e por acionamento manual.
+Ele chama o workflow **Gerar o manual** (`manual.yml`), monta o site a partir do artefato e publica: o manual **não é versionado**.

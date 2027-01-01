@@ -23,7 +23,24 @@ atualizada à mão quando a interface mudar muito).
 
 **Não edite** esses arquivos: edite os capítulos e gere de novo.
 
-O HTML e o PDF são publicados no **GitHub Pages** pelo workflow `.github/workflows/pages.yml`, a cada alteração de `src/` ou `docs/` no `main`.
+O manual é publicado no **GitHub Pages** pelo workflow `.github/workflows/pages.yml` como um **site do projeto**: a página inicial (apresentação, downloads da última versão, perguntas frequentes) e o manual com **uma página por capítulo**, busca, modo claro e escuro. Ele republica a cada alteração de `src/` ou `docs/` no `main` e a cada release publicada.
+
+### O site (`docs/site/`)
+
+O site sai **dos mesmos capítulos** (`docs/manual/data/*.json`) que o manual embutido no aplicativo, sem texto duplicado. Para editar:
+
+- `docs/site/pages.ts`: a página inicial (textos dos recursos, início rápido, privacidade, escolha das perguntas frequentes) e o modelo das páginas do manual;
+- `docs/site/assets/site.css` e `site.js`: visual (claro e escuro) e comportamento (busca, tema, ampliar imagem, destaque do sistema no download); sem bibliotecas nem recursos externos;
+- `docs/site/release.ts`: como os arquivos da última release viram os botões de download (consultada **na geração**, nunca no navegador de quem visita);
+- `docs/site/check.ts`: conferência que quebra a geração se houver link ou imagem quebrados, imagem sem `alt`, página sem título ou com mais de um `h1`.
+
+```bash
+bash scripts/docs.sh                                   # gera o manual (docs/manual/)
+npx tsx docs/site/build.ts --offline --out site        # monta o site em site/ (sem consultar a release)
+npx tsx e2e/site.ts site                               # testa no navegador (busca, tema, celular); --shots pasta salva capturas
+```
+
+`--check-only` só confere (num diretório temporário). Sem `--offline`, a geração consulta a última release (`GITHUB_TOKEN` opcional) e grava os links de download.
 
 ## Gerar
 
