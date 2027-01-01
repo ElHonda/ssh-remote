@@ -18,7 +18,7 @@ const chapter: Chapter = {
     await expect(statusBar(page)).toContainText("web-01: autenticação OK");
     await m.step(page, {
       title: "Testar sem abrir sessão",
-      text: `O botão **Testar** (o ícone de ✓ na linha) conecta, autentica e **desconecta**. Ele **nunca abre um terminal nem executa comandos** no servidor. Serve para conferir se o endereço, o usuário e a senha estão certos.`,
+      text: `A ação **Testar** (botão direito na conexão, **Testar (só autentica)**) conecta, autentica e **desconecta**. Ele **nunca abre um terminal nem executa comandos** no servidor. Serve para conferir se o endereço, o usuário e a senha estão certos.`,
       shot: "teste-ok",
       crop: page.locator(".status"),
       callouts: [{ target: page.locator(".status .text"), at: "tr", label: "Resultado: **autenticação OK**." }],

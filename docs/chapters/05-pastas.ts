@@ -79,7 +79,7 @@ const chapter: Chapter = {
     await expect(page.getByRole("menu")).toBeVisible();
     await m.step(page, {
       title: "Menu de contexto da árvore",
-      text: `Clique com o **botão direito** numa conexão ou pasta para ver as ações num só lugar. Na **conexão**: conectar, abrir arquivos (SFTP), testar, duplicar, editar, exportar, **colorir** e excluir. Na **pasta**: abrir todas as conexões dela, **Nova conexão aqui**, **Nova subpasta aqui** (que já criam o item dentro dela), duplicar, editar, exportar, colorir e excluir.`,
+      text: `Clique com o **botão direito** numa conexão ou pasta para ver as ações num só lugar. Na **conexão**: conectar, abrir arquivos (SFTP), testar, duplicar, editar, exportar, **colorir** e excluir. Na **pasta**: abrir todas as conexões dela, **Focar nesta pasta** (veja *Deixando uma pasta em evidência*, mais abaixo), **Nova conexão aqui**, **Nova subpasta aqui** (que já criam o item dentro dela), duplicar, editar, exportar, colorir e excluir.`,
       shot: "menu-contexto",
       callouts: [
         { target: page.getByRole("menuitem", { name: "Nova conexão aqui" }), at: "tr", label: "Cria a conexão **já dentro** desta pasta." },

@@ -120,7 +120,7 @@ regras do projeto). Para abrir uma issue, use os [modelos](https://github.com/El
 
 ## Segurança e privacidade
 
-- O botão **Testar** só autentica e desconecta; nenhum comando é executado no host.
+- A ação **Testar** só autentica e desconecta; nenhum comando é executado no host.
 - O aplicativo **só escreve no servidor por ação sua**: o que você digita no terminal, o script de inicialização que você
   mesmo escreveu e as operações de SFTP que você aciona (enviar, editar, mover, apagar, permissões).
 - **Arquivos importados nunca trazem scripts**, e **temas são só dados** (cores): nada neles é executado.

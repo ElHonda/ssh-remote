@@ -233,7 +233,7 @@ ${groups.map((g) => downloadCard(c, g)).join("\n")}
     <h2>Seguro e sem surpresas</h2>
     <ul class="ticks">
       <li><strong>Tudo fica no seu computador.</strong> Conexões, cofre, logs e histórico não vão para nenhum serviço; o aplicativo não tem conta nem telemetria.</li>
-      <li><strong>Só escreve no servidor por ação sua.</strong> O botão Testar apenas autentica e desconecta; nenhum comando é executado no host.</li>
+      <li><strong>Só escreve no servidor por ação sua.</strong> A ação Testar apenas autentica e desconecta; nenhum comando é executado no host.</li>
       <li><strong>Senhas só no cofre cifrado,</strong> nunca em texto. Chave privada: a passphrase é pedida na hora e não é salva.</li>
       <li><strong>Chave de host verificada</strong> antes de qualquer credencial: host desconhecido ou alterado aborta a conexão.</li>
       <li><strong>Arquivos importados nunca trazem scripts,</strong> e temas são só dados.</li>

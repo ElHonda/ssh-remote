@@ -79,7 +79,7 @@ const chapter: Chapter = {
     await expect(statusBar(page)).toContainText("vpn-2fa: autenticação OK");
     await m.step(page, {
       title: "Com a senha guardada, só o código",
-      text: `A conexão **vpn-2fa** tem a senha no cofre: o aplicativo a enviou sozinho e perguntou **apenas o código**. O botão **Testar** também funciona com 2FA: confere que você consegue autenticar, **sem abrir terminal nem executar comandos**.`,
+      text: `A conexão **vpn-2fa** tem a senha no cofre: o aplicativo a enviou sozinho e perguntou **apenas o código**. A ação **Testar** (botão direito na conexão) também funciona com 2FA: confere que você consegue autenticar, **sem abrir terminal nem executar comandos**.`,
       shot: "so-codigo",
       crop: page.locator(".status"),
       callouts: [{ target: page.locator(".status .text"), at: "tr", label: "Resultado do teste, depois de informar só o código." }],
