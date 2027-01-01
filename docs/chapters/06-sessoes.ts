@@ -132,7 +132,7 @@ const chapter: Chapter = {
     await expect(pageL.locator(".xterm-rows").last()).toContainText("$");
     await m.step(pageL, {
       title: "Terminal local: um shell deste computador",
-      text: `O botão **terminal** da barra lateral abre uma aba com um **shell deste computador**, sem SSH e sem conexão salva: **PowerShell** no Windows (**Terminal local**) e o seu **\`$SHELL\`** no Linux e no macOS (**Shell local**). Ele funciona como as outras abas: busca, copiar e colar, cores, renomear com **F2** e **log da sessão** (na pasta *Terminal local*, se o log estiver ligado nas Preferências).`,
+      text: `O botão **terminal** da barra lateral abre uma aba com um **shell deste computador**, sem SSH e sem conexão salva: **PowerShell** no Windows (**Terminal local**; se não houver PowerShell, o **Prompt de Comando**) e o seu **\`$SHELL\`** no Linux e no macOS (**Shell local**). Ele funciona como as outras abas: busca, copiar e colar, cores, renomear com **F2** e **log da sessão** (na pasta *Terminal local*, se o log estiver ligado nas Preferências).`,
       shot: "terminal-local",
       callouts: [
         { target: localBtn, at: "tr", label: "**Terminal local** (no Windows) ou **Shell local** (Linux e macOS)." },

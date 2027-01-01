@@ -34,7 +34,7 @@ const chapter: Chapter = {
     await expect(page.locator(".script-badge")).toHaveCount(0);
     await m.step(page, {
       title: "O que acontece ao conectar",
-      text: `Ao conectar, o aplicativo espera o **primeiro prompt** e digita as linhas como se fossem suas (você as vê na tela). Enquanto roda, aparece o aviso **Script de inicialização: linha X de N**, com o botão **Pular** para interromper o que falta. Se o terminal não voltar ao prompt a tempo, o script **para** e avisa.`,
+      text: `Ao conectar, o aplicativo espera o **primeiro prompt** e digita as linhas como se fossem suas (você as vê na tela). Enquanto roda, aparece o aviso **Script de inicialização: linha X de N**, com o botão **Pular** para interromper o que falta. Se o terminal não voltar ao prompt a tempo, o script **para** e avisa. O script aceita até **100 linhas** e **8000 caracteres**.`,
       shot: "rodando",
       crop: page.locator(".pane").first(),
       callouts: [{ target: page.locator(".xterm").last(), at: "tr", label: "As linhas do script, digitadas na sessão." }],

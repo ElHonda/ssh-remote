@@ -58,7 +58,7 @@ const chapter: Chapter = {
     await second.getByLabel("Verification code").fill("123456");
     await m.step(page, {
       title: "O código de verificação",
-      text: `Em seguida o servidor pede o **código**, geralmente com uma instrução (aqui, “abra o aplicativo autenticador”). Digite o código atual e envie. Se o código estiver errado, a conexão falha com **autenticação recusada** e **Tentar de novo** faz o servidor perguntar outra vez.`,
+      text: `Em seguida o servidor pede o **código**, geralmente com uma instrução (aqui, “abra o aplicativo autenticador”). Digite o código atual e envie. Se o código estiver errado, a conexão falha com **autenticação recusada** e **Tentar de novo** faz o servidor perguntar outra vez. Alguns servidores repetem a pergunta na própria tentativa; o aplicativo responde até **8 rodadas** antes de desistir.`,
       shot: "codigo",
       crop: second,
       callouts: [

@@ -16,7 +16,7 @@ const chapter: Chapter = {
     await expect(grid).toBeVisible();
     await m.step(page, {
       title: "Abrindo o painel de arquivos",
-      text: `Clique com o **botão direito** numa conexão e escolha **Abrir arquivos (SFTP)** (no menu do terminal, o item se chama **Abrir arquivos desta conexão**). Abre uma **nova aba** com a pasta inicial do seu usuário: **pastas primeiro**, depois os arquivos, com tamanho, data e permissões. **Dois cliques** numa pasta entram nela; a **trilha**, o botão **Pasta acima** (ou **Backspace**) e o campo **Caminho** levam a qualquer lugar.`,
+      text: `Clique com o **botão direito** numa conexão e escolha **Abrir arquivos (SFTP)** (no menu do terminal, o item se chama **Abrir arquivos desta conexão**). Abre uma **nova aba** (na última visão que você usou; por padrão, a lista) com a pasta inicial do seu usuário: **pastas primeiro**, depois os arquivos, com tamanho, data e permissões. **Dois cliques** numa pasta entram nela; a **trilha**, o botão **Pasta acima** (ou **Backspace**) e o campo **Caminho** levam a qualquer lugar.`,
       shot: "painel",
       crop: page.locator(".sftp"),
       callouts: [

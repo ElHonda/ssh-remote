@@ -24,7 +24,7 @@ const chapter: Chapter = {
     await dlg.getByRole("checkbox", { name: "db-01" }).uncheck();
     await m.step(page, {
       title: "Escolhendo as sessões",
-      text: `Aperte **Ctrl+Shift+B** (ou clique no ícone de **antena** no canto do painel). A janela lista as **sessões conectadas**: marque as que vão receber a digitação. É preciso **pelo menos duas**. O aviso está ali por um motivo: tudo o que você digitar vai para **todas** as marcadas, **inclusive senhas e comandos destrutivos**.`,
+      text: `Aperte **Ctrl+Shift+B** (ou clique no ícone de **antena** no canto do painel). A janela lista as **sessões abertas** (as que não estão conectadas aparecem desabilitadas): marque as que vão receber a digitação, ou use **Marcar todas** e **Limpar**. É preciso **pelo menos duas**. O aviso está ali por um motivo: tudo o que você digitar vai para **todas** as marcadas, **inclusive senhas e comandos destrutivos**.`,
       shot: "escolher",
       crop: dlg,
       callouts: [

@@ -72,7 +72,7 @@ const chapter: Chapter = {
     await expect(page.locator(".dv-tab", { hasText: "Shell local" })).toHaveCount(1);
     await m.step(page, {
       title: "Terminal local",
-      text: `O botão **terminal** da barra lateral abre um **shell deste computador** sem conexão salva: **Terminal local (PowerShell)** no Windows e **Shell local** (o seu \`$SHELL\`) no Linux e no macOS. Veja também o capítulo *Sessões, abas e painéis*.`,
+      text: `O botão **terminal** da barra lateral abre um **shell deste computador** sem conexão salva: **Terminal local** no Windows (PowerShell, ou o Prompt de Comando se não houver) e **Shell local** (o seu \`$SHELL\`) no Linux e no macOS. Veja também o capítulo *Sessões, abas e painéis*.`,
       shot: "terminal-local",
       callouts: [{ target: btn, at: "tr", label: "**Terminal local** (Windows) ou **Shell local** (Linux e macOS)." }],
     });
