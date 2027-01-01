@@ -20,6 +20,7 @@ on:
     paths:
       - "src/**"
       - "docs/**"
+      - "e2e/site.ts"
       - "index.html"
       - "package.json"
       - "package-lock.json"
@@ -67,6 +68,10 @@ jobs:
           retention-days: 7
       - name: Conferir o manual gerado (capítulos, imagens e âncoras)
         run: npx vitest run src/help
+      - name: Montar o site e conferir (links, imagens e títulos)
+        run: npx tsx docs/site/build.ts --offline --out "$RUNNER_TEMP/site"
+      - name: Testar o site no navegador (busca, tema, ampliar imagem, celular)
+        run: npx tsx e2e/site.ts "$RUNNER_TEMP/site"
       - uses: actions/upload-artifact@v7
         with:
           name: manual

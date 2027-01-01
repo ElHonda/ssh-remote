@@ -148,7 +148,7 @@ describe("workflows do manual (manual.yml e pages.yml)", () => {
     jobs: Record<string, Job>;
   };
   const pages = parse(readFileSync(join(dir, "pages.yml"), "utf8")) as {
-    on: { push?: { branches?: string[]; paths?: string[] } };
+    on: { push?: { branches?: string[]; paths?: string[] }; release?: { types?: string[] } };
     permissions: Record<string, string>;
     jobs: Record<string, Job>;
   };
@@ -193,11 +193,33 @@ describe("workflows do manual (manual.yml e pages.yml)", () => {
     expect(pages.jobs.manual.uses).toBe("./.github/workflows/manual.yml");
     expect(pages.jobs.deploy.needs).toBe("manual");
     expect(pages.permissions).toEqual({ contents: "read" });
-    expect(pages.jobs.deploy.permissions).toEqual({ pages: "write", "id-token": "write" });
+    expect(pages.jobs.deploy.permissions).toEqual({ contents: "read", pages: "write", "id-token": "write" });
     const down = pages.jobs.deploy.steps.find((s) => s.uses?.startsWith("actions/download-artifact"))!;
     expect(down.with?.name).toBe("manual");
+    expect(down.with?.path).toBe("docs/manual");
     const up = pages.jobs.deploy.steps.find((s) => s.uses?.startsWith("actions/upload-pages-artifact"))!;
-    expect(up.with?.path).toBe(down.with?.path);
+    expect(up.with?.path).toBe("site");
+  });
+  it("o site é montado depois de baixar o manual, antes de publicar, e também republica a cada release", () => {
+    const steps = pages.jobs.deploy.steps;
+    const down = steps.findIndex((s) => s.uses?.startsWith("actions/download-artifact"));
+    const build = steps.findIndex((s) => s.run?.includes("docs/site/build.ts"));
+    const up = steps.findIndex((s) => s.uses?.startsWith("actions/upload-pages-artifact"));
+    expect(down).toBeGreaterThan(-1);
+    expect(build).toBeGreaterThan(down);
+    expect(up).toBeGreaterThan(build);
+    expect(steps[build].run).not.toMatch(/\$\{\{/);
+    expect(steps[build].env?.GITHUB_TOKEN).toBe("${{ github.token }}");
+    expect(pages.on.release?.types).toEqual(["published"]);
+  });
+  it("o manual confere o site (links e navegador) antes de publicar o artefato", () => {
+    const steps = manual.jobs.manual.steps;
+    const site = steps.findIndex((s) => s.run?.includes("docs/site/build.ts"));
+    const browser = steps.findIndex((s) => s.run?.includes("e2e/site.ts"));
+    const up = steps.findIndex((s) => s.uses?.startsWith("actions/upload-artifact") && s.with?.name === "manual");
+    expect(site).toBeGreaterThan(steps.findIndex((s) => s.run?.includes("vitest run src/help")));
+    expect(browser).toBeGreaterThan(site);
+    expect(up).toBeGreaterThan(browser);
   });
   it("nada do manual gerado é versionado (o .gitignore o cobre)", () => {
     expect(readFileSync(join(import.meta.dirname, "..", "..", ".gitignore"), "utf8")).toMatch(/^\/docs\/manual\/$/m);
