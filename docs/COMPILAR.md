@@ -57,7 +57,7 @@ Saídas (aba do run, em *Artifacts*, guardadas por 14 dias; o resumo do run list
 | Cada uma | `SHA256SUMS-<plataforma>.txt` |
 
 Como funciona: um job barato em Linux valida a versão e a plataforma e roda os testes do frontend **antes** de gastar minutos nas outras
-plataformas; em paralelo, o workflow **Gerar o manual** (`manual.yml`) gera o manual **uma vez**, com a versão informada;
+plataformas; em seguida, o workflow **Gerar o manual** (`manual.yml`) gera o manual **uma vez**, com a versão informada;
 depois cada plataforma baixa esse manual, estampa a versão (`npm run version:set -- 1.2.3`,
 que altera `package.json`, `tauri.conf.json` e `Cargo.toml` só no ambiente do workflow), compila e empacota. As entradas
 chegam aos scripts por variáveis de ambiente, e as permissões são só de leitura (escrita apenas no job da Release).
