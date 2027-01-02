@@ -11,7 +11,8 @@ const TYPES: Record<string, string> = {
 export async function serveDist(dir: string): Promise<{ url: string; close: () => Promise<void> }> {
   const server: Server = createServer(async (req, res) => {
     const path = normalize(decodeURIComponent((req.url ?? "/").split("?")[0])).replace(/^(\.\.[/\\])+/, "");
-    const file = join(dir, path === "/" ? "index.html" : path);
+    // Como o GitHub Pages: uma pasta (com ou sem a barra final) serve o index.html dela.
+    const file = join(dir, path.endsWith("/") || !extname(path) ? join(path, "index.html") : path);
     try {
       const body = await readFile(file);
       res.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream" }).end(body);

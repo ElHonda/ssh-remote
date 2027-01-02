@@ -18,9 +18,9 @@ const chapter: Chapter = {
       callouts: [
         { target: page.getByPlaceholder("Senha", { exact: true }), label: "A **senha mestra** que protege todas as outras." },
         { target: page.getByPlaceholder("Repita a senha"), label: "Repita para evitar erro de digitação." },
-        { target: page.getByRole("button", { name: "Agora não" }), label: "**Agora não**: usa o aplicativo sem cofre (só conexões por chave ou agente funcionam)." },
+        { target: page.getByRole("button", { name: "Agora não" }), label: "**Agora não**: usa o aplicativo sem cofre (só funcionam as conexões que não precisam de senha salva: por chave, agente, autenticação interativa ou WSL)." },
       ],
-      notes: [{ kind: "atencao", text: "A senha mestra **não pode ser recuperada**. Se você a esquecer, será preciso apagar o cofre e cadastrar as senhas de novo." }],
+      notes: [{ kind: "atencao", text: "A senha mestra **não pode ser recuperada**. Se você a esquecer, será preciso apagar o cofre (o arquivo `vault.json`, veja *Testes de conexão e segurança*) e cadastrar as senhas de novo." }],
     });
 
     await page.getByPlaceholder("Senha", { exact: true }).fill(VAULT_PASSWORD);

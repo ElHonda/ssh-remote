@@ -16,7 +16,7 @@ const chapter: Chapter = {
       shot: "janela-principal",
       callouts: [
         { target: page.locator(".brand"), at: "br", label: "Nome do aplicativo e estado do **cofre de senhas** (aberto ou bloqueado)." },
-        { target: page.locator(".toolbar"), at: "br", label: "Botões para **nova conexão**, **nova pasta**, **importar do mRemoteNG** e, à direita, o menu **Ajuda** (**?**)." },
+        { target: page.locator(".toolbar"), at: "br", label: "A **barra de ferramentas**: nova conexão, terminal local, nova pasta, importar e exportar conexões, importar do `~/.ssh/config`, alternar o tema, **Preferências** e o menu **Ajuda** (**?**)." },
         { target: page.locator(".search"), label: "Campo de **busca** e de **conexão rápida**." },
         { target: page.locator(".tree"), at: "tr", label: "**Árvore** de pastas e conexões." },
         { target: page.locator(".status"), at: "tr", label: "Barra de **estado**: mostra o resultado das últimas ações." },
@@ -26,15 +26,14 @@ const chapter: Chapter = {
 
     await m.step(page, {
       title: "Ações de cada item",
-      text: `Passe o mouse sobre uma conexão ou pasta para ver as ações. Para abrir, basta dar **dois cliques** no nome.`,
+      text: `Passe o mouse sobre uma conexão para ver os **três botões rápidos**. Para abrir, basta dar **dois cliques** no nome. Todo o resto (testar, duplicar, excluir, exportar, cor…) fica no **botão direito**, que numa pasta traz também **Abrir todas**.`,
       shot: "acoes-do-item",
       hover: treeRow(page, "web-01"),
       crop: [treeRow(page, "Produção"), treeRow(page, "db-01")],
       callouts: [
-        { target: treeRow(page, "web-01").getByTitle("Conectar"), label: "**Conectar**: abre a sessão (numa pasta, abre todas as conexões dela)." },
-        { target: treeRow(page, "web-01").getByTitle("Testar (só autentica)"), label: "**Testar**: só confere se consegue autenticar; não executa nenhum comando no servidor." },
+        { target: treeRow(page, "web-01").getByTitle("Abrir"), label: "**Abrir** a sessão no terminal." },
+        { target: treeRow(page, "web-01").getByTitle("Arquivos (SFTP)"), label: "**Arquivos (SFTP)**: enviar e baixar." },
         { target: treeRow(page, "web-01").getByTitle("Editar"), label: "**Editar** os dados da conexão." },
-        { target: treeRow(page, "web-01").getByTitle("Excluir"), label: "**Excluir** (pede confirmação)." },
       ],
       notes: [{ kind: "dica", text: "Uma conexão marcada com **v1** usa SSH-1, que foi removido dos servidores modernos e **não conecta**. Use SSH-2." }],
     });

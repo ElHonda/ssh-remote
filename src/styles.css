@@ -115,6 +115,14 @@ button:disabled { opacity: .45; cursor: default; }
 .search input { flex: 1; min-width: 0; background: transparent; border: 0; outline: 0; color: var(--fg); font: inherit; }
 .search button { width: 20px; height: 20px; color: var(--muted); }
 
+.focus-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 2px; margin: 0 10px 6px; padding: 3px 4px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); font-size: 12px; }
+.focus-bar button { height: 22px; padding: 0 6px; border-radius: 5px; color: var(--muted); max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.focus-bar button:hover { background: var(--hover); color: var(--fg); }
+.focus-bar button.cur { color: var(--fg); font-weight: 600; cursor: default; }
+.focus-bar > button:first-child { width: 22px; padding: 0; display: grid; place-items: center; }
+.focus-crumb { display: inline-flex; align-items: center; min-width: 0; }
+.focus-crumb .sep { color: var(--muted); padding: 0 1px; }
+.tree:focus { outline: 0; }
 .tree { flex: 1; min-height: 0; overflow: hidden; border-top: 1px solid var(--line); padding-top: 4px; }
 .tree-empty { display: grid; gap: 12px; justify-items: center; padding: 40px 20px; color: var(--muted); text-align: center; }
 .tree-empty p { margin: 0; }

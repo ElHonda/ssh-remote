@@ -1,7 +1,8 @@
-# Publica o manual do usuário no GitHub Pages.
+# Publica o site do projeto (página inicial + manual do usuário) no GitHub Pages.
 #
-# O manual é GERADO pelo workflow "Gerar o manual" (manual.yml) e não é versionado; este só o publica. Roda a cada push
-# no `main` que mexa em src/ ou docs/ (a documentação acompanha a interface) e também por acionamento manual
+# O manual é GERADO pelo workflow "Gerar o manual" (manual.yml) e não é versionado; aqui ele vira o site (docs/site/).
+# Roda a cada push no `main` que mexa em src/ ou docs/ (a documentação acompanha a interface), a cada release publicada
+# (para os botões de download apontarem para a versão nova) e também por acionamento manual
 # (Actions > "Publicar o manual" > Run workflow).
 # Requer Settings > Pages > Source: "GitHub Actions" (já configurado neste repositório).
 name: Publicar o manual
@@ -19,6 +20,8 @@ on:
       - "scripts/docs.sh"
       - ".github/workflows/manual.yml"
       - ".github/workflows/pages.yml"
+  release:
+    types: [published]
   workflow_dispatch:
 
 # Só leitura por padrão; o job de publicação pede o que precisa para si.
@@ -44,15 +47,27 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     permissions:
+      contents: read
       pages: write
       id-token: write
     steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
       - uses: actions/download-artifact@v8
         with:
           name: manual
-          path: site
-      - name: Conferir que o manual existe
-        run: test -f site/index.html
+          path: docs/manual
+      # Consulta a última release publicada (links de download) e confere links, imagens e títulos; falha se algo quebrar.
+      - name: Montar o site
+        run: npx tsx docs/site/build.ts --out site
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - name: Conferir que o site existe
+        run: test -f site/index.html && test -f site/manual/index.html
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:

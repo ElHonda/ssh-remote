@@ -1,6 +1,6 @@
 import { expect } from "@playwright/test";
 import type { Chapter } from "../lib/manual";
-import { labSeed } from "../lib/seeds";
+import { LAB_ROOTS, conn, folder, labSeed } from "../lib/seeds";
 import { labeled, modal, ready, rowAction, statusBar, treeRow } from "../lib/actions";
 
 const chapter: Chapter = {
@@ -65,7 +65,7 @@ const chapter: Chapter = {
     await expect(treeRow(page, "db-01 (cópia)")).toBeVisible();
     await m.step(page, {
       title: "Duplicando uma conexão ou pasta",
-      text: `Clique em **Duplicar** (o ícone de duas folhas na linha) para criar uma **cópia** logo abaixo do original, com o nome “… (cópia)”. É o jeito mais rápido de ter **duas conexões para o mesmo host** (por exemplo, com usuários diferentes): a cópia já leva a **senha salva** do cofre e as demais opções, e você ajusta o que for preciso em **Editar**. Duplicar uma **pasta** copia tudo o que há dentro dela.`,
+      text: `Clique com o **botão direito** na conexão e em **Duplicar** para criar uma **cópia** logo abaixo do original, com o nome “… (cópia)”. É o jeito mais rápido de ter **duas conexões para o mesmo host** (por exemplo, com usuários diferentes): a cópia já leva a **senha salva** do cofre e as demais opções, e você ajusta o que for preciso em **Editar**. Duplicar uma **pasta** copia tudo o que há dentro dela.`,
       shot: "duplicar",
       crop: [treeRow(page, "db-01"), treeRow(page, "db-01 (cópia)")],
       callouts: [
@@ -79,7 +79,7 @@ const chapter: Chapter = {
     await expect(page.getByRole("menu")).toBeVisible();
     await m.step(page, {
       title: "Menu de contexto da árvore",
-      text: `Clique com o **botão direito** numa conexão ou pasta para ver as ações mais usadas num só lugar: abrir, testar, duplicar, editar, **colorir** e excluir. Numa pasta há também **Nova conexão aqui** e **Nova subpasta aqui**, que já criam o item dentro dela.`,
+      text: `Clique com o **botão direito** numa conexão ou pasta para ver as ações num só lugar. Na **conexão**: conectar, abrir arquivos (SFTP), testar, duplicar, editar, exportar, **colorir** e excluir. Na **pasta**: abrir todas as conexões dela, **Focar nesta pasta** (veja *Deixando uma pasta em evidência*, mais abaixo), **Nova conexão aqui**, **Nova subpasta aqui** (que já criam o item dentro dela), duplicar, editar, exportar, colorir e excluir.`,
       shot: "menu-contexto",
       callouts: [
         { target: page.getByRole("menuitem", { name: "Nova conexão aqui" }), at: "tr", label: "Cria a conexão **já dentro** desta pasta." },
@@ -125,10 +125,40 @@ const chapter: Chapter = {
     await expect(statusBar(page)).toContainText("excluído");
     await m.step(page, {
       title: "Excluindo",
-      text: `Use o botão **Excluir** (lixeira) que aparece ao passar o mouse. O aplicativo pede confirmação; ao excluir uma **pasta**, tudo o que está dentro dela também é excluído (com o cofre aberto, as senhas dessas conexões são apagadas junto).`,
+      text: `Clique com o **botão direito** no item e escolha **Excluir**. O aplicativo pede confirmação; ao excluir uma **pasta**, tudo o que está dentro dela também é excluído (com o cofre aberto, as senhas dessas conexões são apagadas junto).`,
       shot: "excluido",
       crop: [treeRow(page, "Produção"), treeRow(page, "bastiao")],
       notes: [{ kind: "atencao", text: "Excluir não pode ser desfeito. Para só reorganizar, mova o item em vez de excluí-lo." }],
+    });
+
+    // Pasta em evidência: outra página, com uma árvore mais fundo para a trilha ter o que mostrar.
+    const clientes = folder({ id: "cli", name: "Clientes" }, [
+      folder({ id: "cli-a", name: "Cliente A" }, [
+        conn({ id: "cli-a-vpn", name: "a-vpn", host: "10.50.0.1", user: "ana", secret_ref: "bastiao" }),
+        folder({ id: "cli-a-front", name: "Frontend" }, [conn({ id: "cli-a-nginx", name: "a-nginx", host: "10.50.0.2", user: "ana", secret_ref: "bastiao" })]),
+      ]),
+      folder({ id: "cli-b", name: "Cliente B" }, [conn({ id: "cli-b-app", name: "b-app", host: "10.60.0.1", user: "beto", secret_ref: "bastiao" })]),
+    ]);
+    const page2 = await m.open(labSeed({ roots: [...LAB_ROOTS, clientes] }), { width: 1280, height: 900 });
+    await ready(page2);
+    await treeRow(page2, "Cliente A").click({ button: "right" });
+    await page2.getByRole("menuitem", { name: "Focar nesta pasta", exact: true }).click();
+    const bar = page2.getByRole("navigation", { name: "Pasta em evidência" });
+    await expect(bar).toBeVisible();
+    await expect(treeRow(page2, "Cliente B")).toHaveCount(0);
+    await m.step(page2, {
+      title: "Deixando uma pasta em evidência",
+      text: `Com muitas pastas, a árvore fica grande. Clique com o **botão direito** numa pasta e escolha **Focar nesta pasta** (ou selecione a pasta e aperte **Alt+→**): a barra lateral passa a mostrar **só o que há dentro dela**. A busca também procura só ali, e uma conexão ou pasta nova cai dentro da pasta em evidência.\n\nAcima da árvore aparece a **trilha** (**Todas › Clientes › Cliente A**). Clique em qualquer trecho para voltar até ele, no botão **↑** (ou **Alt+←**) para subir um nível, ou em **Todas** para ver tudo de novo.`,
+      shot: "em-evidencia",
+      crop: [bar, treeRow(page2, "a-vpn")],
+      callouts: [
+        { target: bar.getByRole("button", { name: "Subir um nível" }), at: "tr", label: "**Subir um nível**." },
+        { target: bar.getByRole("button", { name: "Todas" }), at: "br", label: "**Todas**: volta a ver todas as pastas." },
+      ],
+      notes: [
+        { kind: "dica", text: "Para tirar um item da pasta em evidência, **arraste-o** para um trecho da trilha (por exemplo, **Todas**)." },
+        { kind: "dica", text: "É só um jeito de **ver** a árvore, neste computador: não muda as conexões salvas nem o que é sincronizado. O aplicativo lembra a pasta em evidência da próxima vez que abrir." },
+      ],
     });
   },
 };

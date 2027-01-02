@@ -58,7 +58,8 @@ const chapter: Chapter = {
 
     // Ida e volta: apaga uma conexão e importa o arquivo.
     await treeRow(page, "bastiao").hover();
-    await treeRow(page, "bastiao").getByTitle("Excluir").click();
+    await treeRow(page, "bastiao").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Excluir", exact: true }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Excluir" }).click();
     await expect(treeRow(page, "bastiao")).toBeHidden();
     await page.getByTitle("Importar do mRemoteNG").click();

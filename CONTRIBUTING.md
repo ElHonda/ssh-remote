@@ -42,6 +42,7 @@ mise run docs                                                                   
 - O **manual é gerado e não é versionado** (`docs/manual/` está no `.gitignore`): edite só os capítulos em `docs/chapters/` (e o simulador em `docs/mock/`). **Não commite capturas**: o CI as gera.
 - O teste do `.app` zipado em `scripts/ci/collect.test.ts` (macOS) precisa do comando `zip`: sem ele é **pulado** fora do CI (no CI ele é obrigatório).
 - Em cada pull request o workflow **Verificar** roda os tipos e o `vitest`. Se o pull request mexe em `src/` ou `docs/`, o workflow **Gerar o manual** também roda: ele **gera o manual de verdade** (Playwright contra o app simulado), confere os capítulos e deixa o resultado no artefato **manual** do pull request, para você ver as capturas sem elas estarem no diff. Se um capítulo falhar (um botão renomeado, por exemplo), a mensagem aponta o elemento que sumiu: ajuste o capítulo em `docs/chapters/`. O `main` publica o manual no GitHub Pages a cada alteração.
+- O **site do projeto** (página inicial e manual por capítulo) mora em `docs/site/` e é montado do mesmo manual; o workflow **Gerar o manual** também confere os links e testa o site no navegador (`e2e/site.ts`). Detalhes em [`docs/README.md`](docs/README.md).
 - O pull request é avaliado **pela ponta** do branch (é ela que passa nas verificações); o repositório usa *merge commit*, então commits intermediários podem não compilar isoladamente.
 
 ## Regras do projeto

@@ -17,7 +17,7 @@ painéis livres, cofre de senhas cifrado, arquivos por SFTP, túneis e muito mai
 ## Recursos
 
 **Conexões**
-- **Árvore de pastas** com busca, cores, arrastar e soltar, e **herança por campo** (usuário, porta, autenticação, jump host, reconexão, script de inicialização, prefixo/sufixo de host).
+- **Árvore de pastas** com busca, cores, arrastar e soltar, e **herança por campo** (usuário, porta, autenticação, jump host, reconexão, script de inicialização, esquema de cores do terminal, prefixo/sufixo de host).
 - **Conexão rápida** (`user@host:porta`), duplicar, abrir uma pasta inteira em grade e **reabrir** a última sessão.
 - **Importar** do mRemoteNG (`confCons.xml`, com prévia) e do `~/.ssh/config`; **exportar** em JSON (sem senhas).
 - **Sincronizar entre computadores** por uma pasta compartilhada (arquivo cifrado, mesclagem sem perder dados).
@@ -109,8 +109,8 @@ mise run dev                 # app com hot reload
 | `src-tauri/` | backend em Rust: SSH (`russh`), SFTP, cofre, importadores, túneis, sincronização, temas |
 | `e2e/` | cenários de interface (Playwright) contra o backend simulado |
 | `docs/` | manual (gerado), exemplos de temas e guias; `docs/mock` é o backend simulado |
-| `scripts/` | automações de CI e de versão |
-| `tests/` | dados fictícios (fixtures) dos testes |
+| `scripts/` | automações de CI e de versão, ícones, diagnóstico (`doctor`) e testes de integração |
+| `tests/` | dados fictícios (fixtures) e o ambiente Docker dos testes de integração |
 
 ## Contribuindo
 
@@ -120,12 +120,12 @@ regras do projeto). Para abrir uma issue, use os [modelos](https://github.com/El
 
 ## Segurança e privacidade
 
-- O botão **Testar** só autentica e desconecta; nenhum comando é executado no host.
+- A ação **Testar** só autentica e desconecta; nenhum comando é executado no host.
 - O aplicativo **só escreve no servidor por ação sua**: o que você digita no terminal, o script de inicialização que você
   mesmo escreveu e as operações de SFTP que você aciona (enviar, editar, mover, apagar, permissões).
 - **Arquivos importados nunca trazem scripts**, e **temas são só dados** (cores): nada neles é executado.
 - Senhas ficam **só no cofre** cifrado, nunca em `connections.json`. SSH-1 é importado e marcado, mas não conecta.
-- Os **logs de sessão** e o **histórico de comandos** ficam em texto no seu computador (o log é criado só com acesso do seu usuário); o aviso e as opções de desligar estão nas Preferências.
+- Os **logs de sessão** e o **histórico de comandos** ficam em texto no seu computador (no Linux e no macOS o log é criado só com acesso do seu usuário; no Windows valem as permissões da sua pasta); o aviso e as opções de desligar estão nas Preferências.
 
 Encontrou uma vulnerabilidade? **Não abra uma issue pública**: siga a [política de segurança](SECURITY.md).
 

@@ -39,7 +39,7 @@ const chapter: Chapter = {
       ],
       notes: [
         { kind: "dica", text: "A ordem (**mais recentes** ou **mais usados**) também vale para o texto cinza e fica guardada. Dá para trocá-la em **Preferências > Assistente de comandos > Ordem das sugestões**. Comandos **fixados** (tela *Gerenciar comandos…*) vêm sempre primeiro." },
-        { kind: "atencao", text: "O **Ctrl+Espaço** só age no prompt de um **shell**. Em programas de tela cheia (vim, less, htop…) ele segue para o programa, e depois de editar a linha com setas, Tab ou Home/End o app avisa que **pausou** (ele não vê o cursor do servidor)." },
+        { kind: "atencao", text: "O **Ctrl+Espaço** só age no prompt de um **shell**. Em programas de tela cheia (vim, less, htop…) ele segue para o programa, e, ao editar a linha com setas, Tab ou Home/End, o app pode **pausar** e avisar (ele não vê o cursor do servidor)." },
       ],
     });
     await page.keyboard.press("Escape");
@@ -62,7 +62,7 @@ const chapter: Chapter = {
         { kind: "atencao", text: "**Senhas não são lembradas**: o que você digita depois de um pedido de senha (sudo, ssh…) é ignorado, assim como comandos com **tokens, chaves ou senhas** (por exemplo, \\`export API_TOKEN=…\\`, \\`curl -u usuario:senha\\`, \\`mysql -pSenha\\`) e linhas que **começam com espaço**. Mesmo assim, o histórico fica em um arquivo **sem criptografia** neste computador: se preferir não guardar, use **Só enquanto o aplicativo está aberto**." },
         { kind: "atencao", text: "Só ficam na lista os comandos que **não deram erro**: depois de cada comando, o aplicativo olha a saída e **descarta** o que mostrou mensagens como *command not found*, *No such file or directory*, *Permission denied* ou erros do shell. Ele **não vê o código de saída** (isso exigiria configurar o servidor), então é uma **leitura da mensagem**: um comando que falha **sem escrever nada** ainda é lembrado. Para tirar esse tipo de comando, use **Del** na lista ou a tela *Gerenciar comandos…*." },
         { kind: "dica", text: "O **↑** e o **↓** são **sempre do terminal** (o histórico do servidor): o assistente só usa o **→** (texto cinza) e o **Ctrl+Espaço** (lista)." },
-        { kind: "dica", text: "O assistente só age quando tem **certeza** do que está na linha. Se você edita com as **setas**, **Home/End** ou **Tab**, ele deixa aquela linha de lado (não sugere e não grava), porque não vê o cursor do servidor (o aviso diz qual tecla causou isso). O app ignora as respostas automáticas do terminal (cores, posição do cursor), que não são teclas. Também fica **desligado** em programas de tela cheia (vim, less, htop) e em prompts que não são de shell (python, mysql…)." },
+        { kind: "dica", text: "O assistente só age quando tem **certeza** do que está na linha. Se você edita com as **setas**, **Home/End** ou **Tab**, ele pausa naquela linha (não sugere e não grava), porque não vê o cursor do servidor (o aviso diz qual tecla causou isso). Ele relê a tela e **volta sozinho** quando a linha é o prompt mais um texto com o cursor **no fim** (é o que costuma acontecer depois do **Tab**); com o cursor no meio da linha, continua pausado até você apagar a linha ou apertar **Enter**. O app ignora as respostas automáticas do terminal (cores, posição do cursor), que não são teclas. Também fica **desligado** em programas de tela cheia (vim, less, htop) e em prompts que não são de shell (python, mysql…)." },
       ],
     });
 

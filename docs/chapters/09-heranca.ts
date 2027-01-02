@@ -16,7 +16,7 @@ const chapter: Chapter = {
     await expect(dlg.getByRole("heading", { name: "Editar pasta" })).toBeVisible();
     await m.step(page, {
       title: "Definindo os padrões de uma pasta",
-      text: `Edite a pasta e use a seção **Padrões da pasta**. Marque o que a pasta deve definir: **usuário**, **porta**, **autenticação**, **jump host** e **reconexão automática**. O que ficar desmarcado não é definido pela pasta.`,
+      text: `Edite a pasta e use a seção **Padrões da pasta**. Marque o que a pasta deve definir: **usuário**, **porta**, **autenticação**, **jump host**, **reconexão automática**, **esquema de cores do terminal**, **prefixo e sufixo do host** e **script de inicialização**. O que ficar desmarcado não é definido pela pasta.`,
       shot: "padroes-da-pasta",
       crop: dlg,
       callouts: [
@@ -48,7 +48,8 @@ const chapter: Chapter = {
 
     // Prefixo e sufixo do host definidos na pasta.
     await treeRow(page, "Produção").hover();
-    await treeRow(page, "Produção").getByTitle("Editar").click();
+    await treeRow(page, "Produção").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Editar", exact: true }).click();
     const pasta = page.locator(".modal").first();
     await pasta.getByRole("checkbox", { name: "Prefixo do host" }).check();
     await pasta.getByLabel("Prefixo do host", { exact: true }).last().fill("10.20.0.");
@@ -90,8 +91,8 @@ const chapter: Chapter = {
     await rowAction(page, "web-01", "Testar (só autentica)");
     await expect(statusBar(page)).toContainText("web-01: autenticação OK");
     await m.step(page, {
-      title: "Conferindo com o botão Testar",
-      text: `O botão **Testar** usa exatamente os valores efetivos (os herdados incluídos) e só confere se a **autenticação** funciona, sem executar nenhum comando no servidor.`,
+      title: "Conferindo com o Testar",
+      text: `A ação **Testar** (botão direito na conexão) usa exatamente os valores efetivos (os herdados incluídos) e só confere se a **autenticação** funciona, sem executar nenhum comando no servidor.`,
       shot: "teste-ok",
       crop: page.locator(".status"),
       callouts: [{ target: page.locator(".status .text"), at: "tr", label: "Resultado do teste: **autenticação OK**." }],

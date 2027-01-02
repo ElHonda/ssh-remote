@@ -110,7 +110,7 @@ const chapter: Chapter = {
     await expect(about).toContainText("Versão 0.1.0");
     await m.step(page, {
       title: "Sobre o aplicativo",
-      text: `A tela **Sobre** mostra a **versão** do aplicativo e a versão para a qual este manual foi gerado. Informe a versão ao pedir suporte.`,
+      text: `A tela **Sobre** mostra a **versão** do aplicativo e, se o manual foi escrito para outra versão, avisa qual. Informe a versão ao pedir suporte.`,
       shot: "sobre",
       crop: about,
       callouts: [{ target: about.getByText(/^Versão/), label: "Versão do aplicativo." }],

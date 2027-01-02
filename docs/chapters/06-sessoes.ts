@@ -16,7 +16,7 @@ const chapter: Chapter = {
     await typeCommand(page, "ls", "backup.tar.gz");
     await m.step(page, {
       title: "Abrindo uma sessão",
-      text: `Dê **dois cliques** numa conexão (ou clique em **Conectar** na linha). A sessão abre numa aba e o terminal já fica pronto para digitar. O aplicativo usa a senha do cofre e confere a identidade do servidor automaticamente.`,
+      text: `Dê **dois cliques** numa conexão (ou clique em **▶** na linha). A sessão abre numa aba e o terminal já fica pronto para digitar. O aplicativo usa a senha do cofre e confere a identidade do servidor: na **primeira vez** com um servidor novo, mostra a impressão digital da chave e pede que você **confie** (veja *Testes de conexão e segurança*); depois, se a chave mudar, a conexão é bloqueada.`,
       shot: "sessao",
       callouts: [
         { target: page.locator(".dv-tab", { hasText: "web-01" }).first(), label: "A **aba** da sessão, com o nome da conexão." },
@@ -40,16 +40,17 @@ const chapter: Chapter = {
     const page2 = await m.open(labSeed());
     await ready(page2);
     await treeRow(page2, "Produção").hover();
-    await treeRow(page2, "Produção").getByTitle("Abrir todas").click();
+    await treeRow(page2, "Produção").click({ button: "right" });
+    await page2.getByRole("menuitem", { name: "Abrir todas", exact: true }).click();
     await expect(page2.locator(".dv-tab")).toHaveCount(3);
     await expect(page2.locator(".xterm-rows").first()).toContainText(":~$");
     await m.step(page2, {
       title: "Abrindo uma pasta inteira",
-      text: `Clique em **Abrir todas** (o botão ▶ numa pasta) para abrir **todas as conexões dela de uma vez**. Elas se distribuem numa **grade** de painéis do mesmo tamanho, ideal para acompanhar vários servidores lado a lado.`,
+      text: `Clique com o **botão direito** na pasta e escolha **Abrir todas** para abrir **todas as conexões dela de uma vez**. Elas se distribuem numa **grade** de painéis do mesmo tamanho, ideal para acompanhar vários servidores lado a lado.`,
       shot: "pasta-em-grade",
       hover: treeRow(page2, "Produção"),
       callouts: [
-        { target: treeRow(page2, "Produção").getByTitle("Abrir todas"), label: "**Abrir todas** as conexões da pasta." },
+        { target: treeRow(page2, "Produção"), label: "Botão direito na pasta, **Abrir todas**." },
         { target: page2.locator(".dv-tab", { hasText: "web-01" }).first(), label: "Cada painel tem a sua aba e o seu terminal." },
       ],
     });
@@ -131,7 +132,7 @@ const chapter: Chapter = {
     await expect(pageL.locator(".xterm-rows").last()).toContainText("$");
     await m.step(pageL, {
       title: "Terminal local: um shell deste computador",
-      text: `O botão **terminal** da barra lateral abre uma aba com um **shell deste computador**, sem SSH e sem conexão salva: **PowerShell** no Windows (**Terminal local**) e o seu **\`$SHELL\`** no Linux e no macOS (**Shell local**). Ele funciona como as outras abas: busca, copiar e colar, cores, renomear com **F2** e **log da sessão** (na pasta *Terminal local*, se o log estiver ligado nas Preferências).`,
+      text: `O botão **terminal** da barra lateral abre uma aba com um **shell deste computador**, sem SSH e sem conexão salva: **PowerShell** no Windows (**Terminal local**; se não houver PowerShell, o **Prompt de Comando**) e o seu **\`$SHELL\`** no Linux e no macOS (**Shell local**). Ele funciona como as outras abas: busca, copiar e colar, cores, renomear com **F2** e **log da sessão** (na pasta *Terminal local*, se o log estiver ligado nas Preferências).`,
       shot: "terminal-local",
       callouts: [
         { target: localBtn, at: "tr", label: "**Terminal local** (no Windows) ou **Shell local** (Linux e macOS)." },
@@ -243,7 +244,7 @@ const chapter: Chapter = {
     await expect(tmenu).toBeVisible();
     await m.step(page5, {
       title: "Menu do terminal: copiar e colar",
-      text: `Clique com o **botão direito** no terminal para abrir o menu: **Copiar** (ativo quando há texto selecionado), **Colar**, **Selecionar tudo**, **Buscar**, **Duplicar sessão** e **Fechar aba**. No teclado, **Ctrl+Shift+C** copia e **Ctrl+Shift+V** cola, e **Ctrl+C** continua sendo o interrupt do programa que está rodando.`,
+      text: `Clique com o **botão direito** no terminal para abrir o menu: **Copiar** (ativo quando há texto selecionado), **Colar**, **Selecionar tudo**, **Buscar no terminal**, **Duplicar sessão**, **Túneis desta sessão…**, **Abrir arquivos** (da conexão ou da pasta atual do terminal), **Mouse desta conexão** e **Fechar aba**. No terminal local o menu tem só os quatro primeiros. No teclado, **Ctrl+Shift+C** copia e **Ctrl+Shift+V** cola, e **Ctrl+C** continua sendo o interrupt do programa que está rodando.`,
       shot: "menu-terminal",
       callouts: [
         { target: tmenu.getByRole("menuitem", { name: "Copiar" }), at: "tr", label: "**Copiar** a seleção (dê dois cliques numa palavra para selecioná-la)." },

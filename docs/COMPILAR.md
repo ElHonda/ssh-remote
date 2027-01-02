@@ -57,7 +57,7 @@ Saídas (aba do run, em *Artifacts*, guardadas por 14 dias; o resumo do run list
 | Cada uma | `SHA256SUMS-<plataforma>.txt` |
 
 Como funciona: um job barato em Linux valida a versão e a plataforma e roda os testes do frontend **antes** de gastar minutos nas outras
-plataformas; em paralelo, o workflow **Gerar o manual** (`manual.yml`) gera o manual **uma vez**, com a versão informada;
+plataformas; em seguida, o workflow **Gerar o manual** (`manual.yml`) gera o manual **uma vez**, com a versão informada;
 depois cada plataforma baixa esse manual, estampa a versão (`npm run version:set -- 1.2.3`,
 que altera `package.json`, `tauri.conf.json` e `Cargo.toml` só no ambiente do workflow), compila e empacota. As entradas
 chegam aos scripts por variáveis de ambiente, e as permissões são só de leitura (escrita apenas no job da Release).
@@ -68,8 +68,8 @@ chegam aos scripts por variáveis de ambiente, e as permissões são só de leit
   build sai **sem assinatura Apple** (adequado para teste e distribuição informal).
 - A Release é criada como **rascunho**; revise e publique no GitHub.
 
-## Publicar o manual (GitHub Pages)
+## Publicar o site e o manual (GitHub Pages)
 
-O workflow **Publicar o manual** (`.github/workflows/pages.yml`) publica `docs/manual/` no GitHub Pages
-(<https://elhonda.github.io/ssh-remote/>) a cada alteração de `src/` ou `docs/` no `main`, e também por acionamento manual. Ele chama o workflow **Gerar o manual**
-(`manual.yml`) e publica o artefato gerado: o manual **não é versionado**; veja [`docs/README.md`](README.md).
+O workflow **Publicar o manual** (`.github/workflows/pages.yml`) publica o **site do projeto** (página inicial e manual por capítulo, ver [`docs/README.md`](README.md))
+no GitHub Pages (<https://elhonda.github.io/ssh-remote/>) a cada alteração de `src/` ou `docs/` no `main`, a cada **release publicada** (para os downloads apontarem para a versão nova) e por acionamento manual.
+Ele chama o workflow **Gerar o manual** (`manual.yml`), monta o site a partir do artefato e publica: o manual **não é versionado**.

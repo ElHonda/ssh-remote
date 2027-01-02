@@ -69,7 +69,7 @@ const chapter: Chapter = {
       ],
       notes: [
         { kind: "dica", text: "Ative a opção por conexão no diálogo **Editar**, ou deixe a **pasta** definir para todas as conexões dela." },
-        { kind: "atencao", text: "Só **quedas de rede** são repetidas sozinhas. Se você digitou `exit`, se a senha foi recusada ou se a chave do servidor mudou, o aplicativo **não** tenta de novo." },
+        { kind: "atencao", text: "Só **quedas e falhas de rede** (inclusive ao conectar: tempo esgotado ou conexão recusada) são repetidas sozinhas. Se você digitou `exit`, se a senha foi recusada ou se a chave do servidor mudou, o aplicativo **não** tenta de novo." },
       ],
     });
     await auto.clock.resume();

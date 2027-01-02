@@ -16,7 +16,7 @@ const chapter: Chapter = {
     await expect(dlg.getByRole("heading", { name: "Nova conexão" })).toBeVisible();
     await m.step(page, {
       title: "O diálogo de nova conexão",
-      text: `Clique em **＋** na barra lateral (ou em **Criar conexão**, quando a lista está vazia). O formulário tem **abas** na lateral: **Geral** (nome, pasta, host, descrição e cor), **Acesso** (usuário, porta, autenticação e jump host), **Terminal** (mouse, reconexão e script de inicialização) e **Logs**. Os campos obrigatórios são **Nome**, **Host** e **Usuário**.`,
+      text: `Clique em **＋** na barra lateral (ou em **Criar conexão**, quando a lista está vazia). O formulário tem **abas** na lateral: **Geral** (nome, pasta, host, descrição e cor), **Acesso** (usuário, porta, autenticação e jump host), **Terminal** (mouse, reconexão e script de inicialização), **Túneis** (redirecionamento de portas) e **Logs**. Os campos obrigatórios são **Nome**, **Host** e **Usuário**.`,
       shot: "dialogo",
       crop: dlg,
       callouts: [

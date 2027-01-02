@@ -32,14 +32,14 @@ const chapter: Chapter = {
     await expect(prefs).toBeVisible();
     await m.step(page, {
       title: "A janela de Preferências",
-      text: `Clique em **Preferências** (a engrenagem) para ajustar o aplicativo. As opções ficam em **abas** na lateral: **Aparência**, **Terminal**, **Assistente de comandos**, **Logs das sessões** e **Segurança**. Não há botão de salvar: cada mudança vale **imediatamente** e é gravada sozinha.`,
+      text: `Clique em **Preferências** (a engrenagem) para ajustar o aplicativo. As opções ficam em **abas** na lateral: **Aparência**, **Terminal**, **Assistente de comandos**, **Logs das sessões**, **Sincronização** e **Segurança**. Não há botão de salvar: cada mudança vale **imediatamente** e é gravada sozinha.`,
       shot: "preferencias",
       crop: prefs,
       callouts: [
         { target: prefs.getByRole("radiogroup", { name: "Tema da interface" }), at: "tl", label: "**Tema da interface**: SSH Remote, Dracula, Nord… ou **Sistema** (acompanha o computador). Veja o capítulo *Temas*." },
         { target: prefs.getByLabel("Esquema de cores"), at: "tl", label: "**Esquema de cores** do terminal (independente do tema)." },
         { target: prefs.getByLabel("Família da fonte"), at: "tl", label: "**Família** e tamanho da fonte do terminal." },
-        { target: prefs.getByRole("tablist"), at: "tr", label: "As **abas** das Preferências: Terminal (mouse e aviso ao fechar), Assistente, Logs e **Segurança** (senha mestra)." },
+        { target: prefs.getByRole("tablist"), at: "tr", label: "As **abas** das Preferências: Terminal (mouse e aviso ao fechar), Assistente, Logs, Sincronização e **Segurança** (senha mestra)." },
       ],
       notes: [{ kind: "dica", text: "Escolheu **Não perguntar novamente** ao fechar uma aba e mudou de ideia? O aviso volta na aba **Terminal** (opção *Perguntar antes de fechar uma sessão ativa*)." }],
     });

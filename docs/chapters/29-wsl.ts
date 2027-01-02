@@ -20,7 +20,7 @@ const chapter: Chapter = {
     await expect(dlg.getByLabel("Distribuição do WSL")).toHaveValue("Ubuntu");
     await m.step(page, {
       title: "Cadastrando uma distribuição do WSL",
-      text: `Em **Nova conexão**, troque o **Protocolo** para **WSL**. No lugar do host aparece a lista das **distribuições instaladas** (o aplicativo lê isso do próprio Windows, só leitura), com a **padrão** primeiro. As abas **Acesso** e **Túneis** somem: não há usuário, senha, chave nem salto, porque tudo acontece **neste computador**. Nome, pasta, cor, terminal e logs funcionam como nas outras conexões.`,
+      text: `Em **Nova conexão**, troque o **Protocolo** para **WSL (neste computador)**. No lugar do host aparece a lista das **distribuições instaladas** (o aplicativo lê isso do próprio Windows, só leitura), e a **padrão** vem marcada. As abas **Acesso** e **Túneis** somem: não há usuário, senha, chave nem salto, porque tudo acontece **neste computador**. Nome, pasta, cor, terminal e logs funcionam como nas outras conexões.`,
       shot: "cadastro",
       crop: dlg,
       callouts: [
@@ -72,7 +72,7 @@ const chapter: Chapter = {
     await expect(page.locator(".dv-tab", { hasText: "Shell local" })).toHaveCount(1);
     await m.step(page, {
       title: "Terminal local",
-      text: `O botão **terminal** da barra lateral abre um **shell deste computador** sem conexão salva: **Terminal local (PowerShell)** no Windows e **Shell local** (o seu \`$SHELL\`) no Linux e no macOS. Veja também o capítulo *Sessões, abas e painéis*.`,
+      text: `O botão **terminal** da barra lateral abre um **shell deste computador** sem conexão salva: **Terminal local** no Windows (PowerShell, ou o Prompt de Comando se não houver) e **Shell local** (o seu \`$SHELL\`) no Linux e no macOS. Veja também o capítulo *Sessões, abas e painéis*.`,
       shot: "terminal-local",
       callouts: [{ target: btn, at: "tr", label: "**Terminal local** (Windows) ou **Shell local** (Linux e macOS)." }],
     });

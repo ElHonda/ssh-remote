@@ -77,11 +77,11 @@ const chapter: Chapter = {
     await expect(syncing.getByRole("status").first()).toContainText("novos");
     await m.step(page, {
       title: "Sincronizar pastas",
-      text: `**Sincronizar →** (ou **← Sincronizar**) compara a **pasta aberta de um lado** com a do outro e mostra uma **prévia**: quantos arquivos são **novos**, **alterados** (tamanho diferente) ou **mais novos** (data posterior), o tamanho total e a lista. Só ao clicar em **Copiar** o aplicativo copia o que falta, criando as pastas necessárias. Depois disso, sincronizar de novo diz **Nada a copiar**.`,
+      text: `**Sincronizar →** (ou **← Sincronizar**) compara a **pasta aberta de um lado** com a do outro e mostra uma **prévia**: quantos arquivos são **novos**, **alterados** (tamanho diferente) ou **mais novos** (mesmo tamanho e data posterior), o tamanho total e a lista. Só ao clicar em **Copiar** o aplicativo copia o que falta, criando as pastas necessárias. Depois disso, sincronizar de novo diz **Nada a copiar**.`,
       shot: "sincronizar",
       crop: syncing,
       callouts: [{ target: syncing.getByRole("button", { name: /Copiar \d+ arquivos/ }), at: "tl", label: "Só aqui algo é copiado." }],
-      notes: [{ kind: "atencao", text: "A sincronização **nunca apaga** nada no destino: o que só existe lá fica como está, e um arquivo **mais novo no destino não é sobrescrito**. É de **uma via** (da pasta de origem para a de destino); para o outro sentido, use o outro botão." }],
+      notes: [{ kind: "atencao", text: "A sincronização **nunca apaga** nada no destino: o que só existe lá fica como está. Mas ela **substitui** um arquivo que exista nos dois lados com **tamanho diferente**, **mesmo que o do destino seja mais novo**; com o mesmo tamanho, só copia se o da origem for mais recente. Confira a prévia antes de copiar. É de **uma via** (da pasta de origem para a de destino); para o outro sentido, use o outro botão." }],
     });
     await syncing.getByRole("button", { name: "Cancelar" }).click();
 
